@@ -66,6 +66,7 @@ SELECTOR_DEPOSIT = "7fde1952"
 ALLOWED_METHODS = {
     "eth_requestAccounts", "eth_accounts", "eth_chainId", "eth_call", "eth_getCode",
     "eth_getBlockByNumber", "eth_blockNumber", "eth_sendTransaction", "eth_getTransactionReceipt",
+    "wallet_switchEthereumChain", "wallet_requestPermissions",
 }
 
 # The local deployment's registration (vault/script/WebDepositorLocal.s.sol): denominations and relay fees of
@@ -193,6 +194,11 @@ INIT_WALLET = r"""
   window.__sent = [];
   window.__chain = '0xaa36a7';
   window.__acct = window.__account;
+  // How the stand-in answers the two prompts: a switch announced before its answer ('before', as EIP-1193 leaves
+  // open) or after it ('after'), a network it does not know ('unknown'), a user who says no ('reject'); permissions
+  // asked again ('ok') or not implemented ('unsupported'). `unpermitted`: as MetaMask 13.61.1 after a page had it add a
+  // network: the account is listed, and a transaction from it is refused (4100) until the permission is asked again.
+  window.__switchMode = 'before'; window.__permsMode = 'ok'; window.__unpermitted = false;
   window.__listeners = { chainChanged: [], accountsChanged: [] };
   var d = document.createElement('div'); d.id = '__wallet_calls'; d.style.display = 'none';
   function mount(){ document.documentElement.appendChild(d); window.__mounted = true; }
@@ -212,6 +218,19 @@ INIT_WALLET = r"""
       if (window.__mounted) d.dataset.calls = window.__webCalls.join(' ');
       if (r.method === 'eth_requestAccounts' || r.method === 'eth_accounts') return [window.__acct];
       if (r.method === 'eth_chainId') return window.__chain;
+      if (r.method === 'wallet_switchEthereumChain' || r.method === 'wallet_requestPermissions') {
+        var mode = r.method === 'wallet_switchEthereumChain' ? window.__switchMode : window.__permsMode;
+        var bad = { unknown: [4902, 'Unrecognized chain ID'], reject: [4001, 'User rejected the request'], unsupported: [-32601, 'The method does not exist'] }[mode];
+        if (bad) { var no = new Error(bad[1]); no.code = bad[0]; throw no; }
+        if (r.method === 'wallet_requestPermissions') { window.__unpermitted = false; return [{ parentCapability: 'eth_accounts' }]; }
+        var to = r.params[0].chainId;
+        if (mode === 'before') window.__switch('chain', to, true);
+        else { window.__chain = to; setTimeout(function () { window.__switch('chain', to, true); }, 400); }
+        return null;
+      }
+      if (r.method === 'eth_sendTransaction' && window.__unpermitted) {
+        var un = new Error('The requested account and/or method has not been authorized by the user.'); un.code = 4100; throw un;
+      }
       if (r.method === 'eth_sendTransaction') {
         var tx = (r.params || [])[0] || {};
         window.__sent.push(JSON.stringify(tx));
@@ -622,6 +641,60 @@ def main():
         check(deposit_logs()[3]["commitment"] == tp["commitment"], "p: the Deposit event carries this ticket's C")
         pg.switch("account", ACCOUNT, False)
 
+        # ---- (q) the wallet on another network than the ticket's: the page asks it to switch, when its button is pressed
+        log("\n(q) the wallet is on another network: the page asks it to switch")
+        switches = lambda: len([m for m in pg.calls() if m == "wallet_switchEthereumChain"])
+        for mode, what in (("before", "announces the switch before it answers"), ("after", "announces it after it answered")):
+            pg.switch("chain", "0x1", False)
+            page.evaluate("(m) => { window.__switchMode = m; }", mode)
+            pg.fill_ticket(ticket(4))
+            n = switches()
+            pg.check()
+            check("the wallet is on chain 1" in pg.refusal() and page.locator("#switchchain").is_visible() and switches() == n
+                  and "chain 11155111 (Sepolia)" in pg.text("#switchchain"),
+                  f"q: refused, and a button names the ticket's network; the wallet was not asked yet ({mode})")
+            page.click("#switchchain")
+            wait_until(lambda: pg.text("#status").startswith("checked:"), "the check after the switch")
+            time.sleep(1.0)  # a late chainChanged must not drop the summary it agrees with
+            check(pg.refusal() == "" and page.locator("#senddeposit").is_visible() and not page.locator("#switchchain").is_visible()
+                  and switches() == n + 1, f"q: a wallet that {what}: checked again by itself, the deposit can be sent")
+            check("chain 11155111 (Sepolia)" in pg.text("#wnote"), "q: the connection line names the new network")
+        for mode, needle in (("unknown", "does not know chain 11155111"), ("reject", "4001")):
+            pg.switch("chain", "0x1", False)
+            page.evaluate("(m) => { window.__switchMode = m; }", mode)
+            pg.check()
+            page.click("#switchchain")
+            wait_until(lambda: needle in pg.refusal(), f"the refusal of a switch ({mode})")
+            check("nothing was sent" in pg.refusal() and not page.locator("#senddeposit").is_visible(), f"q: {mode}: said so; nothing was sent")
+        pg.switch("chain", "0xaa36a7", True)
+        wait_until(lambda: "press Check again" in pg.text("#status"), "the page to react to the switch made in the wallet")
+        check("chain 11155111 (Sepolia)" in pg.text("#wnote") and not page.locator("#switchchain").is_visible(),
+              "q: a switch made in the wallet itself: the connection line follows, the button goes")
+        page.evaluate("() => { window.__switchMode = 'before'; }")
+
+        # ---- (r) the wallet lists the account and refuses its transactions (4100): Connect, pressed again, asks again
+        log("\n(r) the wallet has not allowed the account on this network (4100)")
+        page.evaluate("() => { window.__unpermitted = true; }")
+        pg.check()
+        check(pg.refusal() == "", "r: the checks pass (the wallet lists the account)")
+        pg.send_deposit()
+        pg.assert_refused("press Connect again", "r")
+        check(deposit_count(ACCOUNT) == 4, "r: the vault still holds 4 deposits")
+        perms = lambda: len([m for m in pg.calls() if m == "wallet_requestPermissions"])
+        n = perms()
+        page.click("#connect")
+        wait_until(lambda: pg.text("#status") == "connected", "the second connection")
+        check(perms() == n + 1, "r: Connect, pressed again, made the wallet ask its user (wallet_requestPermissions)")
+        pg.check()
+        pg.send_deposit()
+        check("leaf index 4" in pg.text("#result") and deposit_count(ACCOUNT) == 5, "r: the deposit is in: leaf index 4")
+        page.evaluate("() => { window.__permsMode = 'unsupported'; }")
+        asked = len([m for m in pg.calls() if m == "eth_requestAccounts"])
+        page.click("#connect")
+        wait_until(lambda: len([m for m in pg.calls() if m == "eth_requestAccounts"]) == asked + 1, "the fall-back")
+        wait_until(lambda: pg.text("#status") == "connected", "the connection")
+        check(pg.refusal() == "", "r: a wallet without wallet_requestPermissions is asked with eth_requestAccounts")
+
         # ---- (i) the page's hygiene: no request of its own, only allowed wallet methods
         log("\n(i) the page's own traffic and the wallet methods")
         origins = sorted({u.split("/")[0] + "//" + u.split("/")[2] for u in requests})
@@ -639,7 +712,7 @@ def main():
 
         browser.close()
 
-    log("\nall 16 case groups passed")
+    log("\nall 18 case groups passed")
     OUT_TXT.write_text("\n".join(log_lines) + "\n")
     print(f"\nwrote web/depositor/results/{OUT_TXT.name}")
     print(f"wrote web/depositor/results/{OUT_PNG.name} ({OUT_PNG.stat().st_size} bytes)")

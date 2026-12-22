@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEPOSIT_REFUSALS, revertDataOf, walletError, costOf, burnRecipient, lockGroup, refusedBy } from '../bridge.js';
+import { DEPOSIT_REFUSALS, revertDataOf, walletError, costOf, burnRecipient, lockGroup, refusedBy, walletConnect } from '../bridge.js';
 import { keccak } from '../eth.js';
 import { hex } from '../lez.js';
 
@@ -22,6 +22,76 @@ test('wallet errors in plain words: declined, already waiting, not allowed, disc
   assert.match(walletError({ code: 4901, message: 'the transaction names chain 0x1' }), /not connected to the network/);
   assert.match(walletError({ code: -32000, message: 'insufficient funds for gas * price + value' }), /Sepolia ETH does not cover .* testers' page/);
   assert.equal(walletError(new Error('No browser wallet (EIP-1193) in this page')), 'No browser wallet (EIP-1193) in this page');
+});
+
+/** MetaMask 13.61.1's answers as metamask_test.py met them with the extension itself: which networks it knows, on which
+ *  of them this page may use the account, and whether it asked its user (`asked`). A switch gives the account there too; a
+ *  network added on a page's request does not. `no`: what its user declines; `lacks`: a method it does not have. */
+function metamaskLike({ chain = 1, known = [1, 11155111], no = null, lacks = null } = {}) {
+  const w = { chain, known: new Set(known), allowed: new Set(), asked: [] };
+  const err = (code, message) => { throw Object.assign(new Error(message), { code }); };
+  const ask = (m) => { w.asked.push(m); if (no === m) err(4001, 'User rejected the request.'); };
+  w.request = async ({ method, params }) => {
+    if (method === lacks) err(-32601, 'the method does not exist');
+    if (method === 'eth_chainId') return '0x' + w.chain.toString(16);
+    if (method === 'eth_requestAccounts') {
+      if (!w.allowed.size) { ask(method); w.allowed.add(1).add(w.chain); }
+      return ['0xF39Fd6e51aad88F6F4ce6aB8827279cffFb92266'];
+    }
+    if (method === 'wallet_requestPermissions') { ask(method); w.allowed.add(w.chain); return [{ parentCapability: 'eth_accounts' }]; }
+    const id = Number(params[0].chainId);
+    if (method === 'wallet_switchEthereumChain') {
+      if (id === w.chain) return null;
+      if (!w.known.has(id)) err(4902, 'Unrecognized chain ID');
+      ask(method); w.allowed.add(id); w.chain = id; return null;
+    }
+    if (method === 'wallet_addEthereumChain') { ask(method); w.known.add(id); w.chain = id; return null; }
+    if (method === 'eth_sendTransaction') { if (!w.allowed.has(w.chain)) err(4100, 'not authorized'); return '0x01'; }
+    throw new Error(method);
+  };
+  return w;
+}
+const send = (w) => w.request({ method: 'eth_sendTransaction', params: [{}] });
+
+test('connecting a wallet that keeps its permission per network: the account may be used on the bridge\'s network after it', async () => {
+  const account = '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266';
+  // Sepolia, which MetaMask knows: one connection and one switch are asked for, nothing more.
+  let w = metamaskLike();
+  assert.deepEqual(await walletConnect(w, { evmChainId: 11155111, evmRpc: 'http://x' }), { account, chain: 11155111 });
+  assert.deepEqual(w.asked, ['eth_requestAccounts', 'wallet_switchEthereumChain']);
+  assert.equal(await send(w), '0x01');
+  // Already there: only the connection.
+  w = metamaskLike({ chain: 11155111 });
+  await walletConnect(w, { evmChainId: 11155111 });
+  assert.deepEqual(w.asked, ['eth_requestAccounts']);
+  // A network it does not know: added, then the permission on it asked for; without that request it refuses (4100).
+  const B = { evmChainId: 31337, evmRpc: 'http://127.0.0.1:8545' };
+  w = metamaskLike();
+  assert.deepEqual(await walletConnect(w, B), { account, chain: 31337 });
+  assert.deepEqual(w.asked, ['eth_requestAccounts', 'wallet_addEthereumChain', 'wallet_requestPermissions']);
+  assert.equal(await send(w), '0x01');
+  w.allowed.delete(31337);
+  await assert.rejects(send(w), (e) => /press Connect again and allow it/.test(walletError(e)));
+  // eth_requestAccounts alone is answered without asking and changes nothing; Connect pressed again asks.
+  await walletConnect(w, B);
+  await assert.rejects(send(w), { code: 4100 });
+  await walletConnect(w, B, true);
+  assert.equal(await send(w), '0x01');
+});
+
+test('connecting: a refusal stands, a wallet without the permission request is asked the old way', async () => {
+  const B = { evmChainId: 31337, evmRpc: 'http://127.0.0.1:8545' };
+  await assert.rejects(walletConnect(metamaskLike({ no: 'wallet_requestPermissions' }), B), { code: 4001 });
+  await assert.rejects(walletConnect(metamaskLike({ no: 'eth_requestAccounts' }), B), { code: 4001 });
+  // The network declined: the wallet stays where it was, and connectWallet says which chain it is on.
+  let w = metamaskLike({ no: 'wallet_addEthereumChain' });
+  assert.equal((await walletConnect(w, B)).chain, 1);
+  assert.deepEqual(w.asked, ['eth_requestAccounts', 'wallet_addEthereumChain']);
+  w = metamaskLike({ no: 'wallet_switchEthereumChain' });
+  assert.equal((await walletConnect(w, { evmChainId: 11155111, evmRpc: 'http://x' })).chain, 1);
+  w = metamaskLike({ chain: 31337, known: [1, 31337], lacks: 'wallet_requestPermissions' });
+  assert.equal((await walletConnect(w, B, true)).chain, 31337);
+  assert.deepEqual(w.asked, ['eth_requestAccounts']);
 });
 
 test('the vault\'s refusals by name, wherever the wallet put the revert data', () => {

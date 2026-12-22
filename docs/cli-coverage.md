@@ -405,7 +405,7 @@ workflow runs the browser suites.
 | Endpoints under faults | `e2e/netfault/run.sh SEED`; `many.sh`; `attacks/attacks.sh` | `e2e/netfault/test_autoresume.py` (none) | Offline (local anvil) | G7, G8 |
 | The mini-app's endpoint switch inside Logos Core (U9) | `e2e/endpoints/run.sh build`, then `live NAME` | map: box | Box; scenario E online | — |
 | The finality-rule simulator | `cd docs/design/finality-rule/sim && python3 experiments.py` (25 min on 14 processes); `python3 test_sim.py` | none | Offline | G8 |
-| The web depositor (MetaMask) | `python3 web/depositor/serve.py`; `bash web/depositor/test/run.sh` (local anvil, Playwright) | none | Offline (Playwright) | G8 |
+| The web depositor (MetaMask) | `python3 web/depositor/serve.py`; `bash web/depositor/test/run.sh` (local anvil, Playwright; with `metamask`: the real extension, downloaded once) | none | Offline (Playwright) | G8 |
 | The test network's host (the owner) | `deploy/testnet/deploy.sh status`, `deploy.sh programs verify`; `provision.sh`, `install*.sh`; `deploy/testnet/host/bin/*` | `deploy/testnet/tests/test_gateway.py`, `test_units.py`, `test_install_web.py`, `test_web_config.py`, `test_checkpoint_parent.py` (CI `verify`); `test_prover_client.py`, `test_gateway_gasdrop.py` (CI `links`) | Host and AWS; the tests offline | — |
 
 ---

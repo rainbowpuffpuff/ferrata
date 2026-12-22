@@ -131,7 +131,7 @@ export function walletError(e) {
   const code = e?.code;
   if (code === 4001 || /user (rejected|denied)|rejected the request/i.test(msg)) return 'You declined it in your browser wallet, so it was not sent.';
   if (code === -32002) return 'Your browser wallet already has a request waiting: open the wallet, finish or reject that request, then try again.';
-  if (code === 4100) return 'Your browser wallet has not allowed this page to use the account: connect again and allow it.';
+  if (code === 4100) return 'Your browser wallet has not allowed this page to use the account on this network: press Connect again and allow it.';
   if (code === 4900 || code === 4901) return 'Your browser wallet is not connected to the network: check it, then try again.';
   if (/insufficient funds/i.test(msg)) {
     return 'Your browser wallet\'s Sepolia ETH does not cover the amount, its fees and the gas, so it was not sent: get some Sepolia ETH first (the testers\' page, Limits, names public faucets).';
@@ -141,6 +141,40 @@ export function walletError(e) {
   if (r) return `${who} refuses it (${r.name}): ${r.why}. It was not sent.`;
   if (/revert/i.test(msg)) return `${who} refuses it (${msg}). It was not sent.`;
   return msg;
+}
+
+/** The browser wallet's account for this page and the chain it is on, after asking it to go to the bridge's chain
+ *  (EIP-3326), the network added first if the wallet does not know it (EIP-3085). MetaMask 13.61.1 keeps the permission
+ *  to use an account per network, and once it has given one it answers eth_requestAccounts without asking its user; a
+ *  network added on this page's request starts without it (every transaction there is refused with 4100). So after adding
+ *  one, and with `again` (Connect pressed once more), the permission itself is asked for (EIP-2255), which MetaMask puts
+ *  to its user; a wallet without that request is asked with eth_requestAccounts. */
+export async function walletConnect(P, B, again = false) {
+  const chainNow = async () => Number(BigInt(await P.request({ method: 'eth_chainId' })));
+  const accounts = async (ask) => {
+    if (ask) {
+      try { await P.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] }); }
+      catch (e) { if (e?.code === 4001 || e?.code === -32002) throw e; }   // declined, or one already waits: that stands
+    }
+    return P.request({ method: 'eth_requestAccounts' });
+  };
+  let accts = await accounts(again);
+  let chain = await chainNow();
+  if (chain !== Number(B.evmChainId)) {
+    const want = '0x' + Number(B.evmChainId).toString(16);
+    const toIt = () => P.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: want }] });
+    let added = false;
+    try { await toIt(); } catch (e) {
+      if (e?.code === 4902 && B.evmRpc) {
+        await P.request({ method: 'wallet_addEthereumChain', params: [{ chainId: want, chainName: B.evmChainName ?? `chain ${B.evmChainId}`,
+          rpcUrls: [B.evmRpc], nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 } }] }).then(() => { added = true; }, () => {});
+        await toIt().catch(() => {});
+      }
+    }
+    chain = await chainNow();
+    if (added && chain === Number(B.evmChainId)) accts = await accounts(true);
+  }
+  return { account: String(accts[0]).toLowerCase(), chain };
 }
 
 /** The review's gas line, priced now from the wallet's endpoint (never a remembered price), rounded up to the gwei;
@@ -338,28 +372,13 @@ export function mountBridge(root, c) {
   };
   const provider = () => (typeof window !== 'undefined' ? window.ethereum : null);
   const totalOf = (i) => vault.denominations[i] + vault.fees[i].mint + vault.fees[i].relay;
-  async function connectWallet() {
+  async function connectWallet(again = false) {
     P = provider();
     if (!P) throw new Error('No browser wallet (EIP-1193) in this page: install MetaMask or another, then reload.');
-    const accts = await P.request({ method: 'eth_requestAccounts' });
+    const { account, chain } = await walletConnect(P, B, again);
     const before = depositor;
-    depositor = String(accts[0]).toLowerCase();
+    depositor = account;
     if (before && before !== depositor && plan) clearDeposit();   // a review made for another account is void
-    let chain = Number(BigInt(await P.request({ method: 'eth_chainId' })));
-    if (chain !== Number(B.evmChainId)) {
-      // Ask the wallet to switch (EIP-3326), adding the network first if it does not know it (EIP-3085).
-      const want = '0x' + Number(B.evmChainId).toString(16);
-      try {
-        await P.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: want }] });
-      } catch (e) {
-        if (e?.code === 4902 && B.evmRpc) {
-          await P.request({ method: 'wallet_addEthereumChain', params: [{ chainId: want, chainName: B.evmChainName ?? `chain ${B.evmChainId}`,
-            rpcUrls: [B.evmRpc], nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 } }] }).catch(() => {});
-          await P.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: want }] }).catch(() => {});
-        }
-      }
-      chain = Number(BigInt(await P.request({ method: 'eth_chainId' })));
-    }
     if (chain !== Number(B.evmChainId)) throw new Error(`Your wallet is on chain ${chain}; the vault is on chain ${B.evmChainId}. Switch networks in your wallet.`);
     const code = await P.request({ method: 'eth_getCode', params: [B.vault, 'latest'] });
     if (!code || code === '0x') throw new Error(`No contract at the vault address on chain ${chain}.`);
@@ -381,7 +400,11 @@ export function mountBridge(root, c) {
   const clearDeposit = () => { plan = null; go.disabled = true; sum.textContent = ''; };
   denom.onchange = clearDeposit;
   kind.onchange = () => { clearDeposit(); kindNote.hidden = kind.value !== 'private'; };
-  connect.onclick = exclusive(async () => { out.textContent = ''; try { await connectWallet(); } catch (e) { fail(e); } });
+  let pressed = false;   // Connect pressed before in this page: the wallet's user is asked again, whatever it allowed then
+  connect.onclick = exclusive(async () => {
+    const again = pressed; pressed = true; out.textContent = '';
+    try { await connectWallet(again); } catch (e) { fail(e); }
+  });
   assetSel.onchange = exclusive(async () => {
     syncMint(); sum.textContent = ''; go.disabled = true; plan = null; out.textContent = ''; denom.textContent = '';
     if (P) { try { await connectWallet(); } catch (e) { fail(e); } }
