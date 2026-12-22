@@ -1250,6 +1250,12 @@ impl Chain {
                     i["eth_balance_wei"] = json!(crate::evm::dec(&v.balance(&depositor)?));
                 }
                 i["eth"] = v.report();
+                // The relayer the release is handed to on this path (none: the user's release_sender sends it).
+                i["eth_relayer"] = if e["relayer"].is_null() {
+                    Value::Null
+                } else {
+                    json!({ "module": e["relayer"]["module"], "address": e["relayer"]["address"] })
+                };
                 i
             }
             None => self.post("module.info", json!({}))?,
