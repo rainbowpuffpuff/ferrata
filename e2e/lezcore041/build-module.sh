@@ -5,7 +5,7 @@
 # whose manifests are switched to LEZ v0.4.1 as modules/scripts/v040-calls.sh and the desktop's modcheck switch them
 # (lez/scripts/lez-select.sh v0.4.1; cli/wallet's and the calls crate's LEZ paths and RISC Zero 3.1.0).
 #
-#   e2e/lezcore041/build-module.sh OUT
+#   [TREE=<commit>] [UNTIL=native-tests] e2e/lezcore041/build-module.sh OUT
 #
 # OUT/src: the copy, beside the repository (its LEZ paths name ../upstream/lez-v0.4.1, which must be there);
 # OUT/build: the module's repository for Nix; OUT/lgx-ferrata_bridge_module: the package; OUT/logs: one log a step.
@@ -22,9 +22,10 @@ run() { local n=$1 t0; shift; t0=$(date +%s); if "$@" > "$L/$n.log" 2>&1; then s
 # The copy sits beside the repository, so that the manifests' ../upstream/ paths resolve as in the repository.
 SRC="$(dirname "$REPO")/$(basename "$OUT")-src"
 [ -f "$(dirname "$REPO")/upstream/lez-$TAG/Cargo.toml" ] || { echo "LEZ $TAG is not at $(dirname "$REPO")/upstream/lez-$TAG" >&2; exit 1; }
-COMMIT="$(git -C "$REPO" rev-parse HEAD)"
+# TREE (default HEAD): another commit of the repository, e.g. `git stash create` for the working tree's tracked files.
+COMMIT="$(git -C "$REPO" rev-parse "${TREE:-HEAD}^{commit}")"
 rm -rf "$SRC"; mkdir -p "$SRC"
-git -C "$REPO" archive HEAD | tar -x -C "$SRC"
+git -C "$REPO" archive "$COMMIT" | tar -x -C "$SRC"
 ln -sfn "$SRC" "$OUT/src"
 say "the committed tree at $COMMIT copied to $SRC"
 M="$SRC/modules/ferrata_bridge_module"
@@ -47,6 +48,7 @@ run sdk nix build "$BUILDER#rust-sdk-src" -o "$M/logos-rust-sdk-src"
 run lockfile bash -c "cd '$M/rust-lib' && cargo metadata --format-version 1 > /dev/null && git -C '$REPO' diff --no-index --stat '$REPO/modules/ferrata_bridge_module/rust-lib/Cargo.lock' Cargo.lock || true"
 # -p alone would leave out the feature the root package asks for (resolver 2): named here.
 run native-tests bash -c "cd '$M/rust-lib' && RISC0_DEV_MODE=1 cargo test --release --locked -p ferrata-bridge-calls --features lez-041"
+if [ "${UNTIL:-}" = native-tests ]; then say "stopped after the native tests (UNTIL=native-tests)"; exit 0; fi
 prepare() {
   local B="$OUT/build"
   rm -rf "$B"; mkdir -p "$B"
