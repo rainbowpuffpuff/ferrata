@@ -842,10 +842,12 @@ def _unread_literal(u):
 # runs it), the workflows (their jobs' steps are traced below), and this test and the row map; and four tools no heavy
 # job runs, each run by the light jobs' tests: scripts/lez-read.py (test_lez040_decode.py; it imports verifylib),
 # scripts/site-manifest.py (verify's site checks), deploy/testnet/site-delta.py (test_site_delta.py) and the wallet's
-# local server deploy/testnet/web/wallet/test/serve.py (test_serve_site.py; the msg job's node tests do not start it).
+# local server deploy/testnet/web/wallet/test/serve.py (test_serve_site.py; the msg job's node tests do not start it);
+# and one no job runs at all, scripts/idl-messages-testnet041.py (by hand: it reads the public testnet's blocks).
 NOT_HEAVY_CODE = [":!docs", ":!*.md", ":!site", ":!e2e/runs", ":!**/results/**", ":!bench/report",
                   ":!deploy/testnet/web/build", ":!deploy/testnet/tests", ":!scripts/verifylib", ":!scripts/verify*",
-                  ":!scripts/lez-read.py", ":!scripts/site-manifest.py", ":!deploy/testnet/site-delta.py",
+                  ":!scripts/lez-read.py", ":!scripts/idl-messages-testnet041.py", ":!scripts/site-manifest.py",
+                  ":!deploy/testnet/site-delta.py",
                   ":!deploy/testnet/web/wallet/test/serve.py",
                   ":!scripts/test_*.py", ":!scripts/check-*.py", ":!scripts/ci/check-row-tests.py",
                   ":!scripts/ci/check-portable.py", ":!scripts/ci/check-actions-pinned.py", ":!scripts/ci/pin-actions.py",

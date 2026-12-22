@@ -26,7 +26,9 @@ checkpoint, until it is checked (§2.1); two thirds of each sync committee, for 
 role outside its conditions (§3); and the soundness of the proofs the system accepts: the vault's verifier, and LEZ's
 check of privacy-preserving transactions, on which every Ferrata program's public state rests, an instance's
 included, because LEZ applies a private transaction's calls to public actors on the strength of its proof alone (§5;
-RISC Zero 3.0.x is under advisory: the [security note](security/risc0-groth16-advisory-2026-11-21/README.md)).
+RISC Zero 3.0.x is under advisory: the [security note](security/risc0-groth16-advisory-2026-11-21/README.md); since
+15 December 2026 so is 3.1.0, which both sides of the public LEZ testnet run use: the
+[note of 22 December](security/risc0-advisory-2026-12-15/README.md)).
 
 **Where each clause is answered.**
 
@@ -666,7 +668,9 @@ built, and the test or recorded run that shows the mitigation.
   the ranges of RISC Zero's advisory GHSA-g6qg-9j8p-7j87, whose Groth16 verifier accepts a receipt with a substituted
   claim digest. Whether a forged receipt passes LEZ's check has not been tested: we built none, and it is for Logos to
   confirm ([security note](security/risc0-groth16-advisory-2026-11-21/README.md) §3 and its correction of 23
-  November 2026). GHSA-mm6c-35cm-g4x2, about the Solidity verifiers, does not reach LEZ.
+  November 2026). GHSA-mm6c-35cm-g4x2, about the Solidity verifiers, does not reach LEZ. LEZ v0.4.1, which the public
+  LEZ testnet runs, locks risc0-zkvm 3.1.0, in the range of RISC Zero's advisory of 15 December 2026
+  (GHSA-2hwm-f3w3-mqh4: [note of 22 December](security/risc0-advisory-2026-12-15/README.md)).
   A private transaction acts on public actors through the calls its journal lists as crossing to the public side
   (`BoundaryStep::PrivateToPublic`, LEZ's `lee/state_machine/core/src/execution_state.rs:132-137`). LEZ replays each
   of them on the public side as the journal states it, its receiver, message and sender and the authorizations and
