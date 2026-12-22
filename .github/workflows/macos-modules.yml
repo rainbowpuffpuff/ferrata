@@ -1,0 +1,132 @@
+name: macos-modules
+
+# RFP-022 Supportability #2: "The modules work on both Linux and MacOS platforms." macos.yml builds the six modules'
+# packages for darwin-arm64 and asks five of them for their version; this workflow makes all six do their work on
+# macOS: modules/scripts/check.sh, the script that builds, installs, loads and drives them on Linux, run whole on
+# GitHub's macOS runners. Each module's calls through a headless Logos Core are compared with the same calls made
+# natively and with what each request must produce; then the modules' own jobs run through it: a mainnet log attested
+# in LEZ's state machine (e2e.sh), the bridge module against the mini-app's devnet (bridge_e2e.sh), the attestor on
+# the zone of four's records, the updater on recorded light-client data, the monitor against a vault on a local anvil,
+# the relayer on an anvil fork of Sepolia and on the mini-app's devnet. Nothing is sent to a public network; proofs are
+# RISC Zero dev mode but where a script says real.
+#
+# The harness's scripts use GNU coreutils, sed, tar and bash 4; macOS has BSD tools and bash 3.2, so the job installs
+# GNU's from Homebrew first (macos.yml's own scripts do without: scripts/ci/check-portable.py). The modules are what is
+# tested here, not the harness. Started by hand, and when this file changes on testnet-041.
+# Third-party actions are pinned by commit, the same ones as macos.yml and ci.yml.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [testnet-041]
+    paths: [.github/workflows/macos-modules.yml]
+
+concurrency:
+  group: macos-modules-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  at-work:
+    name: at-work (${{ matrix.group }})
+    runs-on: macos-15
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false # each module's result on its own
+      matrix:
+        include:
+          - group: attest-bridge
+            modules: ferrata_attest_module ferrata_bridge_module
+            bridge_e2e: "1" # and the bridge module against the mini-app's devnet: imports, claims, burns, releases
+          - group: attestor-monitor
+            modules: ferrata_attestor_module ferrata_monitor_module
+          - group: updater
+            modules: ferrata_updater_module
+          - group: relayer
+            modules: ferrata_relayer_module
+    env:
+      CARGO_BUILD_JOBS: "3"
+      CARGO_INCREMENTAL: "0"
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: GNU tools and bash 5 (the harness's), and room on the disk
+        run: |
+          set -euo pipefail
+          df -h / | tail -n 1
+          sudo rm -rf "$HOME/Library/Android" /Library/Developer/CoreSimulator/Profiles/Runtimes 2>/dev/null || true
+          brew install --quiet bash coreutils findutils gawk gnu-sed gnu-tar grep jq
+          for f in coreutils findutils gawk gnu-sed gnu-tar grep; do echo "$(brew --prefix)/opt/$f/libexec/gnubin" >> "$GITHUB_PATH"; done
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          df -h / | tail -n 1
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+        with:
+          targets: riscv32im-unknown-none-elf
+      # lez/ and cli/ build with their own rust-toolchain.toml.
+      - name: Rust 1.98.1 beside it, and what this machine is
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          sw_vers; uname -srm; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          bash --version | head -n 1; sed --version | head -n 1; date --version | head -n 1; tar --version | head -n 1
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
+      - name: Install Nix
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.3.6
+      - name: Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ github.workspace }}/../upstream
+          key: upstream-lez-1806e87-e3edf47-logos-blockchain-d480efc6
+      # Do not share the Linux jobs' cache key: a restored directory of guest toolchains is host-specific.
+      - name: Cache RISC Zero's macOS guest-build toolchains
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-macos-arm64-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: Fetch the upstream sources
+        run: scripts/fetch-upstream.sh
+      - name: RISC Zero toolchains (the updater's guests, the relayer's wrap)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: this job's read-only token
+        run: scripts/ci/install-risc0.sh
+      - name: The vault's libraries (the monitor's and the relayer's local vaults)
+        working-directory: vault
+        run: '[ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.1.0'
+      - name: The release guest (the bridge module runs it)
+        if: matrix.bridge_e2e == '1'
+        working-directory: bridge
+        run: PATH="$HOME/.risc0/bin:$PATH" cargo build --release --locked -p methods
+      - name: The modules at work in a headless Logos Core (modules/scripts/check.sh)
+        env:
+          MODULES: ${{ matrix.modules }}
+          BRIDGE_E2E: ${{ matrix.bridge_e2e || '0' }}
+          DAEMONS_E2E_IN: portable # the packages a user installs
+          LOGOS_TMPDIR: /tmp/lc
+        run: |
+          set -euo pipefail
+          ulimit -s 65520 2>/dev/null || ulimit -s hard
+          export RISC0_HOME="$HOME/risc0-home-lez" PATH="$HOME/.risc0/bin:$PATH"
+          if [ "$BRIDGE_E2E" = 1 ]; then RELEASE_ELF=$(find "$PWD/bridge/target/riscv-guest" -name release.bin | head -n 1); export RELEASE_ELF; fi
+          bash modules/scripts/check.sh out/check
+      - name: The report
+        if: always()
+        run: |
+          cat out/check/report/summary.md 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" | tail -n 60
+          df -h / | tail -n 1
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: modules-at-work-${{ matrix.group }}
+          path: out/check/report
+          if-no-files-found: warn

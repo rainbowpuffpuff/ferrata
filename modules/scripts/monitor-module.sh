@@ -53,7 +53,8 @@ fail_on() { # REPLY OK_VERDICT...: exit 1 with the reply's error unless its verd
 host_pid() {
   local p a
   for p in $(pgrep -f logos_host 2>/dev/null); do
-    a=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) || continue
+    if [ -d /proc/self ]; then a=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) || continue
+    else a="$(ps -ww -o args= -p "$p" 2>/dev/null) " || continue; fi # macOS has no /proc
     case "$a" in *"--name $M "*"$SESSION/"*) echo "$p"; return 0 ;; esac
   done
   return 1

@@ -95,7 +95,8 @@ python3 -I scripts/ci/ci_model.py --compare-yq      # needs yq (mikefarah, v4)
 ## check-portable.py
 
 **The shell that runs on macOS is portable** (RFP-022 Supportability #2): the `run:` steps of
-`.github/workflows/macos.yml`, every shell script they run (followed through `ci_model.py`'s trace), and the
+`.github/workflows/macos.yml` (not `macos-modules.yml`, whose job installs GNU's tools and bash 5 first), every shell
+script they run (followed through `ci_model.py`'s trace), and the
 owner's publish script `modules/scripts/release-publish.sh` with what it calls, are checked line by line for
 GNU-only commands and options (`sed -i`, `sed -r`, `find -printf`, `tar --wildcards`, `sha256sum` without the
 `shasum` fallback, `readlink -f`, `stat -c`, `date -d`, `grep -P`, `xargs -r`, `nproc`, `timeout`...) and for

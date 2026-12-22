@@ -192,7 +192,8 @@ for _ in $(seq 1 100); do
 done
 rss_pid=$mon_pid
 if [ -n "${MONITOR_CMD:-}" ]; then rss_pid=$("$mon" host-pid); fi
-rss_kb=$(awk '/^VmRSS:/ {print $2}' "/proc/$rss_pid/status")
+if [ -d /proc/self ]; then rss_kb=$(awk '/^VmRSS:/ {print $2}' "/proc/$rss_pid/status")
+else rss_kb=$(ps -o rss= -p "$rss_pid" | tr -d ' '); fi # macOS has no /proc
 polls_before_kill=$(jq .polls "$state")
 check "S5 a second monitor on the same state file is refused while the first runs" '! "$mon" "${margs[@]}" --max-polls 1 2> "$run/second.err" && grep -q "held by another monitor" "$run/second.err"'
 kill -9 "$mon_pid"; wait "$mon_pid" 2>/dev/null || true; mon_pid=
