@@ -132,9 +132,10 @@ Item {
             tab("deposit");
             verify(host.app.destKind === "private" && el("deposit.kind.private").checked, "private destination pre-selected");
             verify(host.app.delayOn, "the random delay on by default");
-            // No relayer pays the claim's LEZ fee in the mini-app yet (js/privacy.js OWN_FEE): the box is off and disabled,
-            // and the indicator says so ("Elevated", the fee-payer correlation), never "Minimal".
-            verify(!host.app.relayerOn && !el("deposit.relayer").enabled, "no relayer pays the claim's fee on this path");
+            // The gas drop is on by default (as the ferrata tool's), but this devnet stand-in has none: no relayer pays the
+            // claim's LEZ fee on this path (js/privacy.js OWN_FEE), and the indicator says so ("Elevated", the fee-payer
+            // correlation), never "Minimal". (The module's chain-service path: e2e/runs/miniapp-gasdrop-v041-1.)
+            verify(host.app.relayerOn && !host.app.gasDropPays, "the gas drop on by default; none pays on the devnet stand-in");
             verify(has(el("deposit.leaks.summary").text, "Elevated"), el("deposit.leaks.summary").text);
             shot("07-deposit-defaults");
             click("deposit.review");

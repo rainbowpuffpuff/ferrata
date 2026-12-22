@@ -16,6 +16,14 @@
 //!   `lez::visible_calls`), the wallet's own private accounts after a sync, and the module's messages sent
 //!   as public transactions or as private ones executed and proven by the wallet.
 //!
+//! The gas drop (RFP-022 U.5, Priv.7): `module.gas_drop` reads the network's gas-drop relayer from the origin of the
+//! sequencer in use, as `ferrata claim` does by default (`ferrata_cli::gasdrop_net`), and answers the claim's `fee payer:`
+//! line in the tool's words (`flow::claim_fee_payer_line`). `module.submit` with `gas_drop` (`{"for": "claim"}` or
+//! `{"for": "burn"}`) pays a private claim's LEZ fee from that relayer's sealed credit to a
+//! one-time account (`Ledger::gas_drop_fee_payer`: the receipt proven, the job posted to the published inbox, the credit
+//! awaited), and a private burn's from what a drop left (`flow::drop_remainder`), as the tool's claim and burn do; with no
+//! `gas_drop` the private account that proves pays, and the reply's `fee_payer` says so.
+//!
 //! The endpoints are this service's (RFP-022 U.9): `module.set_endpoints {eth_rpc?, sequencer?, dry_run?}` switches the
 //! Ethereum RPC and the LEZ sequencer it reads and sends through, each only after the new one answered for this
 //! deployment (the chain, the vault and its `lezConfigId`; the configuration on the zone), both or neither; a refused
@@ -121,6 +129,13 @@ struct Args {
     log: PathBuf,
     #[arg(long, default_value = "dev")]
     proofs: String,
+    /// The gas-drop guest (ELF) to prove a claim's receipt with, instead of the one the network serves
+    /// (`/relayer/gas-drop/guest`); its image id must be the published one.
+    #[arg(long)]
+    gas_drop_elf: Option<PathBuf>,
+    /// Seconds a claim waits for the relayer's credit (the tool's `--gas-drop-wait`).
+    #[arg(long, default_value_t = 600)]
+    gas_drop_wait: u64,
     /// A LEZ role's key, by its label in the run's key derivation (`lez/live/driver/src/keys.rs`, the crown's
     /// `crown/admin` and `crown/freeze-authority`), imported into the LEZ wallet so that the module's LEZ admin messages
     /// can be signed and sent in the run. Repeatable. A stand-in for the role's own wallet: a message one of these keys
@@ -524,6 +539,7 @@ impl Chain {
             "module.inputs" => self.inputs(params).await,
             "module.private" => self.private(params).await,
             "module.submit" => self.submit(params).await,
+            "module.gas_drop" => self.gas_drop_info(params).await,
             "module.role_gate" => Ok(self.gate.describe()),
             "module.role_pending" => Ok(self.gate.pending()),
             "module.role_status" => self.gate.status(params),
@@ -986,6 +1002,110 @@ impl Chain {
         })
     }
 
+    /// The network's gas-drop relayer, read as `ferrata claim` reads it by default (`gasdrop_net::discover` at the
+    /// origin of the sequencer in use; `claim_choice`): `published` its terms, or `null` when the network publishes
+    /// none (404, 410: the private account that proves pays). Any other answer is an error that names the opt-out.
+    /// `fee_payer`: the claim's line in the tool's words for that choice.
+    async fn gas_drop_info(&self, params: &Value) -> Result<Value> {
+        if params["no_gas_drop"] == true {
+            // The opt-out (the tool's `--no-gas-drop`): nothing is read from the network.
+            return Ok(json!({ "published": null, "opted_out": true, "fee_payer": flow::claim_fee_payer_line(None),
+                              "burn_fee_payer": flow::burn_fee_payer_line(None) }));
+        }
+        let rpc = self.a.sequencer.clone();
+        let info = ferrata_cli::gasdrop_net::info_url(&rpc).unwrap_or_default();
+        let p = ferrata_cli::gasdrop_net::claim_choice(ferrata_cli::gasdrop_net::discover(&rpc).await, &info)?;
+        Ok(json!({
+            "published": p.as_ref().map(|p| json!({
+                "relayer": hx(&p.relayer), "source": p.source, "inbox": p.inbox, "image_id": hx(&p.image_id),
+                "amount": p.amount.to_string(), "covers": p.covers, "describe": p.describe(),
+            })),
+            "terms_url": info,
+            "fee_payer": flow::claim_fee_payer_line(p.as_ref().map(Some)),
+        }))
+    }
+
+    /// Before a private claim or burn is sent with `gas_drop`: its fee payer made a gas drop's one-time account, as the
+    /// tool's claim and burn do. A claim: the network's relayer read again (it must be the one the claim names), the
+    /// guest (the network's, or `--gas-drop-elf` at the published image id), the receipt proven over the claim's witness
+    /// under the root the zone holds for its leaf count, with the nullifier computed here from that witness (neither
+    /// taken from the module), handed to the published inbox, the credit awaited. A burn: the drop's one-time account that
+    /// holds the most of what its credit left; with none, the account that proves pays only where the network publishes
+    /// no relayer (404, 410), else the burn stops naming the opt-out. Returns what the reply carries.
+    async fn gas_drop_payer(&mut self, gd: &Value, message: &BridgeMessage) -> Result<Value> {
+        use ferrata_cli::gasdrop_net::{self as g, Inbox};
+        let rpc = self.a.sequencer.clone();
+        let info = g::info_url(&rpc).unwrap_or_default();
+        let record = self.a.lez_wallet.join("ferrata-gas-drops.json");
+        match gd["for"].as_str() {
+            Some("claim") => {
+                let BridgeMessage::ClaimPrivately { relayer: named, leaf_count, .. } = message else {
+                    bail!("gas_drop for a claim: the message is not ClaimPrivately");
+                };
+                let named = named.context("gas_drop for a claim: the claim names no relayer (the gas drop's relayer is paid the relay fee)")?;
+                let p = g::claim_choice(g::discover(&rpc).await, &info)?.ok_or_else(|| {
+                    anyhow!("the network at {info} publishes no gas-drop relayer now (404/410): ask module.gas_drop again; the claim then pays its LEZ fee from your private account that proves")
+                })?;
+                ensure!(named == p.relayer, "the claim names relayer {} but the network's gas-drop relayer is now {}: build the claim again", hx(&named), hx(&p.relayer));
+                // The binary that will prove the claim must be the program the zone runs: checked before a relayer is
+                // asked for a gas drop, which a refused proof would waste (the tool's order).
+                self.seq.check_bridge_binary(self.ctx.program).await?;
+                let elf = match &self.a.gas_drop_elf {
+                    Some(e) => {
+                        let id = g::image_id_of(&std::fs::read(e).with_context(|| format!("--gas-drop-elf {}", e.display()))?)?;
+                        ensure!(id == p.image_id, "--gas-drop-elf {} is guest {}, but the network's relayer verifies receipts of {}", e.display(), hx(&id), hx(&p.image_id));
+                        e.clone()
+                    }
+                    None => g::fetch_guest(&p, &self.a.lez_wallet).await?,
+                };
+                let state = self.seq.actor_state(bw::root_actor(self.ctx.program, &self.ctx.cid, *leaf_count)).await?;
+                let root = match bw::BridgeState::try_from_slice(&state) {
+                    Ok(bw::BridgeState::Root(r)) => r.root,
+                    _ => bail!("root(cid, {leaf_count}) is not on the zone: the claim's root"),
+                };
+                let claim = flow::claim_input_of(&self.ctx, root, message)?;
+                let w = &claim.witness;
+                let c = inbound::commitment(&w.s, w.kind, &w.dest);
+                let leaf = inbound::deposit_leaf(w.leaf_index, &w.depositor, &w.token, &w.amount, &c);
+                let nullifier = inbound::nullifier(&w.s, &inbound::deposit_id(&claim.chain_id, &claim.vault, w.leaf_index, &leaf));
+                let ask = lez::GasDropAsk {
+                    claim,
+                    nullifier,
+                    relayer: p.relayer,
+                    inbox: Inbox::Url(p.inbox.clone()),
+                    elf,
+                    record,
+                    wait_secs: self.a.gas_drop_wait,
+                };
+                let done = self.seq.gas_drop_fee_payer(&ask).await?;
+                Ok(json!({
+                    "fee_payer": flow::claim_fee_payer_line(Some(Some(&p))),
+                    "gas_drop": {
+                        "relayer": hx(&p.relayer), "published_at": p.source, "one_time": hx(done.one_time.value()),
+                        "credit": done.credit.to_string(), "sealed": done.sealed, "job": done.job, "resumed": done.resumed,
+                        "asked_before": done.asked_before, "receipt_prove_s": done.prove_secs, "secs": done.secs,
+                    },
+                }))
+            }
+            Some("burn") => {
+                ensure!(matches!(message, BridgeMessage::Burn { .. }), "gas_drop for a burn: the message is not Burn");
+                let drop_payer = flow::drop_remainder(&mut self.seq, &record).await?;
+                match drop_payer {
+                    Some((id, left)) => {
+                        self.seq.set_private_fee_payer(id).await?;
+                        Ok(json!({ "fee_payer": flow::burn_fee_payer_line(drop_payer),
+                                   "gas_drop": { "one_time": hx(id.value()), "left": left.to_string() } }))
+                    }
+                    None => {
+                        g::burn_without_remainder(g::discover(&rpc).await, &info)?;
+                        Ok(json!({ "fee_payer": flow::burn_fee_payer_line(None), "gas_drop": null }))
+                    }
+                }
+            }
+            other => bail!("gas_drop.for: claim or burn, not {other:?}"),
+        }
+    }
+
     /// Sends the module's message: a public transaction signed by the wallet, or, when the call's root is
     /// a private account of the wallet, a private transaction executed and proven by LEZ's wallet; then
     /// waits for the block that applies it.
@@ -1032,7 +1152,6 @@ impl Chain {
             // (another process of the wallet, the gas drop's stand-in, may have changed it).
             self.seq.wallet.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the LEZ wallet: {e}"))?;
         }
-        let t0 = Instant::now();
         // `payer`: a public account of this wallet that pays the LEZ fee and co-signs, when the call's own signer is
         // unfunded (a LEZ admin message's role account in this run).
         let payer = match params["payer"].as_str() {
@@ -1040,9 +1159,24 @@ impl Chain {
             None => None,
         };
         let next = payer.or(self.seq.payer);
+        // A private claim's or burn's fee payer: a gas drop's one-time account (`gas_drop`), else the account that proves.
+        let mut drop = Value::Null;
+        if private && !params["gas_drop"].is_null() {
+            let message = call.message.clone();
+            drop = match self.gas_drop_payer(&params["gas_drop"], &message).await {
+                Ok(d) => d,
+                Err(e) => {
+                    self.seq.private_fee_payer = None;
+                    return Err(e);
+                }
+            };
+        }
+        // The proof's time (`prove_ms`): the call proven and sent, a gas drop's own steps not counted (`gas_drop.secs`).
+        let t0 = Instant::now();
         let saved = std::mem::replace(&mut self.seq.payer, next);
         let hash = self.seq.submit(&call).await;
         self.seq.payer = saved;
+        self.seq.private_fee_payer = None;
         let hash = hash?;
         let send_ms = t0.elapsed().as_millis() as u64;
         let (block, reverted, tx) = self.wait_applied(&hash, since).await?;
@@ -1055,6 +1189,12 @@ impl Chain {
             }),
             LeeTransaction::Public(_) => None,
         };
+        let fee_payer = match (&drop["fee_payer"], private, &call.message) {
+            (Value::String(_), _, _) => drop["fee_payer"].clone(),
+            (_, true, BridgeMessage::ClaimPrivately { .. }) => json!(flow::claim_fee_payer_line(None)),
+            (_, true, BridgeMessage::Burn { .. }) => json!(flow::burn_fee_payer_line(None)),
+            _ => Value::Null,
+        };
         Ok(json!({
             "settled": !reverted,
             "private": private,
@@ -1063,6 +1203,8 @@ impl Chain {
             "block": block,
             "reverted": reverted,
             "tx_bytes": tx_bytes,
+            "fee_payer": fee_payer,
+            "gas_drop": drop["gas_drop"],
             "proof": if private { json!({ "mode": proof_mode(), "prove_ms": send_ms, "receipt_bytes": receipt_bytes, "tx_bytes": tx_bytes,
                 "by": "LEZ's wallet library (send_privacy_preserving_tx_with_pre_check): executed and proven on this machine, verified by the sequencer" }) } else { Value::Null },
         }))

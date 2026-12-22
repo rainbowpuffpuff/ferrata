@@ -283,6 +283,9 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
             crate::jobs::start(kind, params, move |_| crate::net::confirm(&id))
         }
         "info" => c.info(),
+        // The fee payer a private claim and burn get (the network's gas-drop relayer by default; `no_gas_drop` opts out),
+        // in the tool's words: what the view shows before the person claims.
+        "gas_drop" => c.gas_drop(params),
         "registry" => c.registry(),
         "price" => match eth_path() {
             Some(e) => c.vault(&e)?.price(&[0u8; 20], params["denomination"].as_u64().unwrap_or(0) as u8),
@@ -1050,9 +1053,10 @@ impl Chain {
             .map_err(|e| format!("{method}: {authority}: {e}"))?
             .next()
             .ok_or_else(|| format!("{method}: no address for {authority}"))?;
+        // A private transaction is proven before it is sent: minutes on a CPU. With a gas drop, the chain service first
+        // proves the drop's receipt and waits for the relayer's credit (itself a proven private transfer): up to 2 h.
+        let timeout = Duration::from_secs(if params.get("gas_drop").is_some_and(|g| !g.is_null()) { 7200 } else { 1800 });
         let body = json!({ "method": method, "params": params }).to_string();
-        // A private transaction is proven before it is sent: minutes on a CPU.
-        let timeout = Duration::from_secs(1800);
         let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(10))
             .map_err(|e| format!("{method}: the chain service {addr} does not answer: {e}"))?;
         stream.set_read_timeout(Some(timeout)).map_err(|e| e.to_string())?;
@@ -1103,17 +1107,32 @@ impl Chain {
     /// Sends the module's message. A private one (its first account the wallet's private account) on the
     /// `lez_core` path: executed, proven and sent by LEZ's wallet inside Logos Core, then the block that applied
     /// it read by the chain service (`module.tx`, the plain path's view) beside `lez_core`'s own status. Else, or
-    /// when `lez_core` sent nothing, the chain service sends it (`module.submit`).
-    fn submit(&self, message: &Value, accounts: &Value, root_index: &Value, what: &str) -> Result<Value, String> {
+    /// when `lez_core` sent nothing, the chain service sends it (`module.submit`). With `gas_drop` (a private claim's or
+    /// burn's, [`Chain::gas_drop`]) the chain service sends it with a gas drop's one-time account as the fee payer: it
+    /// proves the gas-drop receipt, hands it to the relayer and waits for the credit first (the tool's claim and burn).
+    fn submit(&self, message: &Value, accounts: &Value, root_index: &Value, what: &str, gas_drop: Option<&Value>) -> Result<Value, String> {
         let private = accounts[0]["kind"] == "private_self";
         let plain = || -> Result<Value, String> {
-            if private {
+            if gas_drop.is_some() {
+                crate::jobs::phase("gas drop", json!({ "by": "the chain service (seqnet-chain): the gas-drop receipt proven and handed to the network's relayer, its sealed credit awaited, then the call proven with that one-time account paying the fee" }));
+            } else if private {
                 crate::jobs::phase("proving", json!({ "by": "the chain service (seqnet-chain): LEZ's wallet library executes and proves it, then sends it" }));
             }
-            let sent = self.post("module.submit", json!({ "message": message, "accounts": accounts, "root_index": root_index, "what": what }))?;
+            let mut req = json!({ "message": message, "accounts": accounts, "root_index": root_index, "what": what });
+            if let Some(g) = gas_drop {
+                req["gas_drop"] = g.clone();
+            }
+            let sent = self.post("module.submit", req)?;
             crate::jobs::phase("sent", json!({ "tx_hash": sent["tx_hash"], "block": sent["block"], "by": "the chain service" }));
             Ok(sent)
         };
+        if gas_drop.is_some() {
+            let mut sent = plain()?;
+            if crate::lez::active() {
+                sent["lez"] = json!({ "via": "the chain service", "why": "a gas drop's one-time account pays the fee: the module's lez_core send (send_generic_private_transaction_with_accounts) names no other fee payer" });
+            }
+            return Ok(sent);
+        }
         if !(private && crate::lez::active()) {
             let mut sent = plain()?;
             if crate::lez::active() {
@@ -1490,6 +1509,21 @@ impl Chain {
         }))
     }
 
+    /// The gas drop of a private claim and burn (RFP-022 U.5, Priv.7), as the tool's (`ferrata claim` and `burn`, EVIDENCE
+    /// row 258): on by default. The chain service reads the network's gas-drop relayer from its sequencer's origin
+    /// (`<origin>/relayer/gas-drop`, `module.gas_drop`); `no_gas_drop: true` (the tool's `--no-gas-drop`) opts out, and
+    /// the private account that proves then pays. `fee_payer` is the tool's `fee payer:` line for that choice (what the
+    /// relayer learns, or what paying yourself reveals). Only "none published" (404, 410) leaves the fee to your own
+    /// account by default: any other answer stops here, naming the opt-out.
+    fn gas_drop(&self, params: &Value) -> Result<Value, String> {
+        if self.network() {
+            return Err("no gas drop in the network session: its claim and burn are public, paid by your public account (the faucet's LGO); a gas drop pays a private claim's LEZ fee".into());
+        }
+        let no = params["no_gas_drop"] == true;
+        self.post("module.gas_drop", json!({ "no_gas_drop": no }))
+            .map_err(|e| format!("{e} (in the mini-app the opt-out is no_gas_drop: the view's \"gas drop\" box unchecked, confirmed)"))
+    }
+
     fn claim(&self, params: &Value) -> Result<Value, String> {
         let leaf = params["leaf_index"].as_u64().ok_or("claim needs leaf_index")?;
         let private = params["private"].as_bool().unwrap_or(true);
@@ -1521,6 +1555,13 @@ impl Chain {
         }
         if self.network() && d["kind"] != "public" {
             return Err(format!("leaf {leaf} was deposited to your private account /{}: {}", d["account"], crate::net::PRIVATE_NEEDS_PROOF));
+        }
+        // A private claim's fee payer: the network's gas-drop relayer by default (the claim names it and pays it the
+        // relay fee), else, opted out or none published, the private account that proves.
+        let drop = if private && !self.network() { Some(self.gas_drop(params)?) } else { None };
+        let published = drop.as_ref().map(|d| d["published"].clone()).filter(|p| !p.is_null());
+        if let Some(p) = &published {
+            req["relayer"] = p["relayer"].clone();
         }
         if self.network() {
             // The claim's layout is the deployment's program's: the test network's B1 names a fee-schedule range.
@@ -1574,7 +1615,8 @@ impl Chain {
             rec["destination"] = json!(format!("your public account /{a}"));
             return Ok(json!({ "to_approve": rec }));
         }
-        let sent = self.submit(&c["message"], &c["accounts"], &c["root_index"], &what)?;
+        let gd = published.as_ref().map(|_| json!({ "for": "claim" }));
+        let sent = self.submit(&c["message"], &c["accounts"], &c["root_index"], &what, gd.as_ref())?;
         let a = d["account"].as_u64().unwrap_or(0);
         let balance = if private && d["kind"] == "private" {
             self.private_holding(a)?.0.to_string()
@@ -1597,6 +1639,10 @@ impl Chain {
             "accounts": c["accounts"],
             "made_by": sent_by(&sent, "ferrata_bridge_module claim (the tool's claim with LEZ state)"),
             "lez": sent["lez"],
+            // The tool's `fee payer:` line (the chain service's, as sent), and the gas drop it used.
+            "fee_payer": if sent["fee_payer"].is_null() { drop.as_ref().map_or(Value::Null, |d| d["fee_payer"].clone()) } else { sent["fee_payer"].clone() },
+            "gas_drop": sent["gas_drop"],
+            "relayer": published.as_ref().map_or(Value::Null, |p| p["relayer"].clone()),
             "public_on_lez": ["the nullifier N (its account)", "the token and denomination", "the root read", "the relayer"],
             "hidden": ["the destination account (an alias appears)", "the leaf index", "the depositor", "the private balance"],
         }))
@@ -1654,7 +1700,11 @@ impl Chain {
             pda(&c.account_id, &c.program_account_id, cs.as_bytes()),
             pda(&u.account_id, &u.program_account_id, us.as_bytes()),
         ]);
-        let sent = self.submit(&b["message"], &accounts, &json!(0), &format!("Burn (private) with tag counter {i}"))?;
+        // Its fee payer: what a claim's gas drop left in its one-time account, by default (the tool's burn); with none, the
+        // chain service lets the account that proves pay only when the network publishes no relayer. `no_gas_drop`: the
+        // account that proves pays.
+        let gd = (params["no_gas_drop"] != true).then(|| json!({ "for": "burn" }));
+        let sent = self.submit(&b["message"], &accounts, &json!(0), &format!("Burn (private) with tag counter {i}"), gd.as_ref())?;
         let burn_index = inputs["burns"].as_array().map_or(0, |v| v.len());
         Ok(json!({
             "settled": sent["settled"],
@@ -1673,6 +1723,8 @@ impl Chain {
             "proof": sent["proof"],
             "made_by": sent_by(&sent, "ferrata_bridge_module burn (the note and the Burn message)"),
             "lez": sent["lez"],
+            "fee_payer": sent["fee_payer"],
+            "gas_drop": sent["gas_drop"],
             "public_on_lez": ["the note: r, memo, mac, c_out (the recipient encrypted)", "the token and denomination", "the time"],
             "hidden": ["the holder (a private account: an alias appears)", "the Ethereum recipient (encrypted in the memo)"],
         }))

@@ -691,8 +691,10 @@ from, ran on LEZ v0.4.0-rc3 with real proofs (M0 check 2, EVIDENCE row 124: a cl
 relayer's check made offline with `ferrata-gasdrop relay`). The daemon's own drop, the sealed credit and its sweep
 inside the private claim included, ran on LEZ v0.4.0-rc1's own sequencer (`e2e/runs/seqnet-robust-1/` to `-4/`,
 dev-mode proofs; the in-process harness does not model LEZ's native token program, so its tests' credit is a
-stand-in). Not built: the gas drop for burns and in the mini-app's claim (`ferrata_bridge_module`), and a handover of
-the job to a relayer other than through a shared inbox directory.
+stand-in). The mini-app's private claim and burn ask the network's relayer as the `ferrata` tool does
+(`ferrata_bridge_module`'s `gas_drop`, through its chain service): on LEZ v0.4.1's sequencer with real proofs, the
+claim's fee paid by the drop's one-time account and the burn's by what it left (EVIDENCE row 345). Not built: the gas
+drop for burns, and a handover of the job to a relayer other than through a shared inbox directory.
 
 ### 6.5 Wrapping
 
@@ -908,8 +910,9 @@ checkpoints after a sunset until holders have released ([`bridge.md`](../design/
 ## 12. What is not built
 
 The relayer module's root imports on a running LEZ sequencer (the standalone daemon ran them on rc1's sequencer,
-`e2e/runs/seqnet-robust-1/`; the module's ran on the mini-app's devnet, §6.6); the gas drop for burns and in the
-mini-app's claim (the daemon's sealed credit ran on rc1's sequencer, §6.4, EVIDENCE row 205); `verify_checkpoint` as an API of Logos Core's Ethereum module (its execution check runs through `verified_proxy_module`); the attestation side's `monitor`; job clean-up; the acceptance run with its adversarial daemon at 100 updates on a sequencer (in process it runs with it on 246 recorded updates, CI's `lez/updater/tests/recorded.rs`; on a sequencer two honest daemons alone ran 106, §3.4);
+`e2e/runs/seqnet-robust-1/`; the module's ran on the mini-app's devnet, §6.6); the gas drop for burns (the daemon's
+sealed credit ran on rc1's sequencer, §6.4, EVIDENCE row 205; the mini-app's claim and burn ask the network's relayer,
+row 345); `verify_checkpoint` as an API of Logos Core's Ethereum module (its execution check runs through `verified_proxy_module`); the attestation side's `monitor`; job clean-up; the acceptance run with its adversarial daemon at 100 updates on a sequencer (in process it runs with it on 246 recorded updates, CI's `lez/updater/tests/recorded.rs`; on a sequencer two honest daemons alone ran 106, §3.4);
 the amortised costs at the recommended cadence with real proving (milestones A4, B4); a deployment on a LEZ network
 Logos runs. Sources: [`attestation.md`](../design/attestation.md) §15; [`bridge.md`](../design/bridge.md) §1, §18.6,
 §19; [`lez/BRIDGE-RESULTS.md`](../../lez/BRIDGE-RESULTS.md) §9.

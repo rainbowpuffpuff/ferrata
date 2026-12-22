@@ -539,17 +539,53 @@ pub struct GasDropOpts {
     pub wait_secs: u64,
 }
 
+/// A private claim's `fee payer:` line (U.5, Priv.7): `Some(Some(p))` the network's published relayer `p` (the
+/// default), `Some(None)` a relayer the user named (`--gas-drop-inbox`), `None` no gas drop (`--no-gas-drop`, or the
+/// network publishes none). The mini-app's chain service (`seqnet-chain`) answers with the same words.
+pub fn claim_fee_payer_line(drop: Option<Option<&crate::gasdrop_net::Published>>) -> String {
+    match drop {
+        Some(Some(p)) => format!(
+            "fee payer: a fresh one-time private account, credited (sealed) by the network's gas-drop {} and swept in the claim's proof; the claim names that relayer, so the deposit's registered relay fee (the same amount whoever is named; without a relayer it goes to the configuration's fee recipient) is paid to it; the relayer learns a time, that account and the address you post from, never which deposit (reading its terms told the network's host this address prepares a claim, as the history reads do); --no-gas-drop pays from your own private account instead",
+            p.describe()
+        ),
+        Some(None) => "fee payer: a fresh one-time private account, credited by the relayer (sealed) and swept in the claim's proof; the relayer learns a time and that account, never which deposit".to_string(),
+        None => "fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a relayer's gas drop avoids that (on by default when the network publishes a relayer; --gas-drop-inbox names one)".to_string(),
+    }
+}
+
+/// A private burn's `fee payer:` line: from a gas drop's one-time account and what its credit left, or the account that
+/// proves. The mini-app's chain service answers with the same words.
+pub fn burn_fee_payer_line(drop_payer: Option<(AccountId, u128)>) -> String {
+    match drop_payer {
+        Some((id, left)) => format!(
+            "fee payer: the one-time account {} of a gas drop, from the {left} native LEZ its relayer's credit left after your claim; nothing is asked of any relayer, and on the zone the burn shows no link to that account or that claim; --no-gas-drop pays from your own private account instead",
+            hx(id.value())
+        ),
+        None => "fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a claim's gas drop (on by default when the network publishes a relayer) leaves enough in its one-time account to pay a burn".to_string(),
+    }
+}
+
 /// The gas-drop receipt's claim part: the private claim's witness under its root, with the configuration's
 /// chain and vault (the claim proves the same statement).
 fn claim_input(ctx: &Context, plan: &lez::ClaimPlan) -> Result<ferrata_bridge_core::encoding::ClaimInput> {
+    claim_input_of(ctx, plan.root, &plan.call.message)
+}
+
+/// [`claim_input`] for a `ClaimPrivately` message built elsewhere (the mini-app's module, sent by the chain service
+/// `seqnet-chain`) under the imported root `root`.
+pub fn claim_input_of(
+    ctx: &Context,
+    root: Hash,
+    message: &ferrata_lez_bridge_wire::BridgeMessage,
+) -> Result<ferrata_bridge_core::encoding::ClaimInput> {
     use ferrata_bridge_core::{encoding::ClaimInput, inbound::ClaimWitness, tree::MerklePath};
-    let ferrata_lez_bridge_wire::BridgeMessage::ClaimPrivately { witness: w, .. } = &plan.call.message else {
+    let ferrata_lez_bridge_wire::BridgeMessage::ClaimPrivately { witness: w, .. } = message else {
         bail!("a gas drop pays a private claim's fee: this claim is not private");
     };
     let siblings: [Hash; 32] = w.path.clone().try_into().map_err(|_| anyhow!("the claim's path is not 32 siblings"))?;
     let kind = DestKind::from_byte(w.kind).ok_or_else(|| anyhow!("the claim's destination kind {}", w.kind))?;
     Ok(ClaimInput {
-        root: plan.root,
+        root,
         chain_id: chain_id_u256(ctx.chain_id),
         vault: ctx.vault,
         witness: ClaimWitness {
@@ -750,14 +786,7 @@ pub async fn claim_row<L: Ledger>(
     });
     out.extend(privacy::render(if private { &privacy::CLAIM } else { &privacy::CLAIM_PLAINTEXT }, &leaks));
     if private {
-        out.line(match drop {
-            Some(GasDropOpts { published: Some(p), .. }) => format!(
-                "fee payer: a fresh one-time private account, credited (sealed) by the network's gas-drop {} and swept in the claim's proof; the claim names that relayer, so the deposit's registered relay fee (the same amount whoever is named; without a relayer it goes to the configuration's fee recipient) is paid to it; the relayer learns a time, that account and the address you post from, never which deposit (reading its terms told the network's host this address prepares a claim, as the history reads do); --no-gas-drop pays from your own private account instead",
-                p.describe()
-            ),
-            Some(_) => "fee payer: a fresh one-time private account, credited by the relayer (sealed) and swept in the claim's proof; the relayer learns a time and that account, never which deposit".to_string(),
-            None => "fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a relayer's gas drop avoids that (on by default when the network publishes a relayer; --gas-drop-inbox names one)".to_string(),
-        });
+        out.line(claim_fee_payer_line(drop.map(|g| g.published.as_ref())));
     }
     out.line(format!("public: {}", lez::reveals(&plan.call)));
     if held && !o.no_delay {
@@ -1065,7 +1094,7 @@ pub async fn private_holding<L: Ledger>(
 
 /// The gas drop's one-time account (in `record`, beside LEZ's wallet) that holds the most native LEZ, if any holds
 /// some: an account whose credit is still pending holds none until its claim sweeps it.
-async fn drop_remainder<L: Ledger>(ledger: &mut L, record: &Path) -> Result<Option<(AccountId, u128)>> {
+pub async fn drop_remainder<L: Ledger>(ledger: &mut L, record: &Path) -> Result<Option<(AccountId, u128)>> {
     let book: serde_json::Map<String, serde_json::Value> = match std::fs::read(record) {
         Ok(b) => serde_json::from_slice(&b).with_context(|| format!("reading {}", record.display()))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -1197,13 +1226,7 @@ pub async fn burn<L: Ledger>(
         _ => None,
     };
     if !o.public {
-        out.line(match drop_payer {
-            Some((id, left)) => format!(
-                "fee payer: the one-time account {} of a gas drop, from the {left} native LEZ its relayer's credit left after your claim; nothing is asked of any relayer, and on the zone the burn shows no link to that account or that claim; --no-gas-drop pays from your own private account instead",
-                hx(id.value())
-            ),
-            None => "fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a claim's gas drop (on by default when the network publishes a relayer) leaves enough in its one-time account to pay a burn".to_string(),
-        });
+        out.line(burn_fee_payer_line(drop_payer));
     }
     // No drop left: the account that proves pays only where the network publishes no relayer (404, 410), or with
     // --no-gas-drop; an unreadable network stops the burn (review F1).

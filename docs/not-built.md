@@ -91,8 +91,7 @@ The design notes specify these; there is no code for them here:
 Changes in [the v3 specification](design/spec/bridge-spec-v3-changes.md) that the prototypes do not
 implement yet:
 - rule (A) (D13): Δ_g of 3 h when participation is partial (a deployment parameter);
-- inbound (D13): the gas drop in the mini-app's claim and burn (the `ferrata` tool's claim and burn use the network's
-  relayer by default, [EVIDENCE](EVIDENCE.md) row 258); the gas drop for burns (the relayer daemon's sealed credit and its sweep inside the `ferrata` tool's
+- inbound (D13): the gas drop for burns (the relayer daemon's sealed credit and its sweep inside the `ferrata` tool's
   private claim ran on LEZ v0.4.0-rc1's sequencer with dev-mode proofs, EVIDENCE row 205); the sealed credit to a private one-time account and its sweep inside
   the private claim ran on LEZ v0.4.0-rc3 with real proofs (EVIDENCE row 124: `ferrata-gasdrop`, crown-driver; the
   gas-drop receipt binding `(N, oneTimeAddress, relayer)` is built and the relayer checks it; refunds drawing on the release cap are in the vault; `ImportRoot` attesting slots 0 and 1, and claims refusing
