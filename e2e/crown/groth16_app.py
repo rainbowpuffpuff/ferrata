@@ -1,6 +1,6 @@
 """ferrata-groth16: the Groth16 step of a RISC Zero 3.1 wrap, RISC Zero's own prover image run as a Modal function.
 
-risc0-groth16 3.0.6 (risc0-zkvm 3.1.0) runs `docker run --rm -v <dir>:/mnt risczero/risc0-groth16-prover:v2026-10-20.1`
+risc0-groth16 3.0.7 (risc0-zkvm 3.2.0) runs `docker run --rm -v <dir>:/mnt risczero/risc0-groth16-prover:v2026-12-01.1`
 (`src/prove/docker.rs`): the image reads /mnt/input.json (the identity_p254 seal as JSON, `ferrata-e2e p254` writes it)
 and writes /mnt/proof.json (`ferrata-e2e groth16` turns it into the Groth16 receipt and the 260-byte seal). The same
 image runs here as a plain function, without Docker: no wrap needs the laptop, and the image is x86-only anyway.
@@ -23,7 +23,7 @@ import modal
 
 APP_NAME = "ferrata-groth16"
 # risc0-groth16 3.0.6, src/prove/docker.rs; pinned by its digest (Docker Hub's index of the tag, read 23 November 2026).
-PROVER_IMAGE = "risczero/risc0-groth16-prover:v2026-10-20.1@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47"
+PROVER_IMAGE = "risczero/risc0-groth16-prover:v2026-12-01.1@sha256:400f9671d1d89daeb1f6e9c4f5694cb7ac4b89e8d0e13945375dca0083815ac7"
 
 image = modal.Image.from_registry(PROVER_IMAGE, add_python="3.12").entrypoint([])
 app = modal.App(APP_NAME)

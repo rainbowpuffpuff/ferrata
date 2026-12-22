@@ -6,7 +6,7 @@
     ferrata-bridge-prover check
 
 It calls `prove_bytes(program, input, meta, groth16=True)` of the Modal app `ferrata-prover` (gpu-prover/modal_app.py,
-deployed with bin-31/ in a workspace that holds NO secret; its token, MODAL_TOKEN_ID and MODAL_TOKEN_SECRET in
+deployed with bin-32/, or with bin-31/ for a vault on verifier 3.1.0, in a workspace that holds NO secret; its token, MODAL_TOKEN_ID and MODAL_TOKEN_SECRET in
 /etc/ferrata/bridge-prover.env, is that workspace's): STARK and Groth16 on one GPU, the 260-byte seal the vault takes. The program is RISC Zero 3.1's
 (docs/image-ids.md `*_31`, sha256 checked here): release_31 for a release input (the CLI's `ferrata release
 --input-out`), checkpoint_b_0_3_5_31 for a rule (B) checkpoint input of this zone (Logos Blockchain 0.3.5-rc.1).

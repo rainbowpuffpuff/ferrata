@@ -544,6 +544,10 @@ impl Job {
             builder.write_slice(&u32::try_from(self.input.len())?.to_le_bytes());
         }
         builder.write_slice(self.input.as_slice());
+        // A smaller segment (19 instead of 20) halves the GPU memory a CUDA r0vm needs; the claim proven is the same.
+        if let Ok(p) = std::env::var("FERRATA_SEGMENT_PO2") {
+            builder.segment_limit_po2(p.parse()?);
+        }
         builder.build()
     }
 }

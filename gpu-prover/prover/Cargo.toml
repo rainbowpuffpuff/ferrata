@@ -1,7 +1,7 @@
 [package]
 name = "ferrata-modal"
 version = "0.1.0"
-description = "Proves ferrata-checkpoint fixtures with uploaded guest binaries (risc0-zkvm 3.1.0, in-process prover, CUDA with --features cuda, CPU with --features prove) and verifies the receipts"
+description = "Proves ferrata-checkpoint fixtures with uploaded guest binaries (risc0-zkvm 3.2.0, in-process prover, CUDA with --features cuda, CPU with --features prove) and verifies the receipts"
 edition = "2021"
 # Built with Rust 1.93.0 since RISC Zero 3.1 (modal_app.py RUST_TOOLCHAIN); before, RISC Zero's own toolchain at
 # the v3.0.5 tag (1.89).
