@@ -1,0 +1,60 @@
+Synced to block 370 in 39.028974ms
+Latest block is 370
+Syncing to block 371. Blocks to sync: 1
+Synced to block 371 in 44.837451ms
+Latest block is 372
+Syncing to block 372. Blocks to sync: 1
+Synced to block 372 in 28.233847ms
+Syncing to block 373. Blocks to sync: 1
+Synced to block 373 in 27.663791ms
+Latest block is 374
+Syncing to block 374. Blocks to sync: 1
+Synced to block 374 in 25.301339ms
+Syncing to block 375. Blocks to sync: 1
+Synced to block 375 in 33.585238ms
+Latest block is 375
+Syncing to block 376. Blocks to sync: 1
+Synced to block 376 in 29.305323ms
+Latest block is 377
+Syncing to block 377. Blocks to sync: 1
+Synced to block 377 in 34.429604ms
+Syncing to block 378. Blocks to sync: 1
+Synced to block 378 in 29.057299ms
+Latest block is 379
+Syncing to block 379. Blocks to sync: 1
+Synced to block 379 in 51.247271ms
+Latest block is 379
+gas drop: the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6 receives the relayer's credit (transaction 7d650f059f691c6e33d4c52341b6eeaedde26d1ca199cc282eecb0c2f23b2276)
+Syncing to block 479. Blocks to sync: 100
+Synced to block 479 in 24.742288053s
+Syncing to block 526. Blocks to sync: 47
+Synced to block 526 in 6.936746589s
+Syncing to block 538. Blocks to sync: 12
+Synced to block 538 in 1.921613402s
+Syncing to block 539. Blocks to sync: 1
+Synced to block 539 in 208.346812ms
+(the dry run above: the LEZ fee paid by the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6, from the credit it claims)
+Syncing to block 639. Blocks to sync: 100
+Synced to block 639 in 30.090665975s
+Syncing to block 739. Blocks to sync: 100
+Synced to block 739 in 25.029128147s
+Syncing to block 839. Blocks to sync: 100
+Synced to block 839 in 18.270328782s
+Syncing to block 847. Blocks to sync: 8
+Synced to block 847 in 3.618213969s
+Syncing to block 874. Blocks to sync: 27
+Synced to block 874 in 5.899627335s
+Syncing to block 877. Blocks to sync: 3
+Synced to block 877 in 408.143005ms
+Latest block is 878
+Syncing to block 878. Blocks to sync: 1
+Synced to block 878 in 151.329443ms
+(the dry run above: the LEZ fee paid by the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6, from the credit it claims)
+Syncing to block 978. Blocks to sync: 100
+Synced to block 978 in 24.992915417s
+Syncing to block 1078. Blocks to sync: 100
+Synced to block 1078 in 8.444143999s
+Syncing to block 1124. Blocks to sync: 46
+Synced to block 1124 in 2.908032345s
+Syncing to block 1138. Blocks to sync: 14
+Synced to block 1138 in 2.101129208s

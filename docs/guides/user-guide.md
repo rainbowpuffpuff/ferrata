@@ -570,9 +570,9 @@ end-to-end test, which CI runs on every push (row 84).
 [`docs/not-built.md`](../not-built.md); at this commit)
 
 - a wallet integration beyond the mini-app; the anonymity-set view in a wallet (the `ferrata` tool shows it, §9);
-- the gas drop in the mini-app's claim and burn: the `ferrata` tool's claim and burn pay their LEZ fees from the
-  network's relayer by default on LEZ v0.4.0-rc1's sequencer with dev-mode proofs (EVIDENCE rows 205, 258), and a
-  private claim paid its fee from a relayer's sealed credit on v0.4.0-rc3 with real proofs (row 124);
+- a gas-drop relayer on the test network we run (its deploy is written out for the owner): the `ferrata` tool's and
+  the mini-app's private claims and burns ask the network's relayer by default (EVIDENCE rows 258, 345; the mini-app's
+  on LEZ v0.4.1 with real proofs), and where the network publishes none your own private account pays the LEZ fee;
 - the relayer's root imports on a running LEZ sequencer through its Logos module (the standalone daemon ran them:
   `e2e/runs/seqnet-robust-1/`; the module's ran on the mini-app's devnet: rows 106, 107);
 - a transfer that credits a private recipient privately (transfers between holders are built: rows 74, 75); the

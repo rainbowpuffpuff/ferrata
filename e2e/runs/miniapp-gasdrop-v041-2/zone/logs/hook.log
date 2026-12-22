@@ -1,0 +1,16 @@
+[hook 16:03:50] == anvil (no fork)
+[hook 16:03:50] ok: anvil (no fork): anvil Version: on port 18557, chain id 11155111, a block every 2 s, no fork
+[hook 16:03:50] == zone: programs and the stand-in instance
+[hook 16:04:59] ok: zone: programs and the stand-in instance: attestation program 0x2a01b42b09… and bridge program 0xb6cafbf73b… deployed through LEZ's loader; stand-in instance 0xb3bd7fedbc… (bootstrap slot 11845696); zone tip 24
+[hook 16:04:59] == vault deployed on the fork
+[hook 16:05:39] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 16:05:39] == deposit (private, 0.01 ETH)
+[hook 16:05:42] ok: deposit (private, 0.01 ETH): 0.01 ETH to the user's private /0, Ethereum tx 0xd36de7260d2be08b39f13eeeebeeef5dcf94043ac2eb09e8c521d0d4bcdd1cd7; the vault's tree holds 1 leaf
+[hook 16:05:42] == operator import
+[hook 16:06:13] ok: operator import: bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 56): 3 of 3 applied
+[hook 16:06:13] == the network's gas-drop relayer (gasdrop.sh) and gateway
+[hook 16:12:08] ok: the network's gas-drop relayer (gasdrop.sh) and gateway: relayer 0x8bbbaaf68a0141dcd8d6099e8e3e4e9c78cb91a53322f4422d5bb5e98ef4cb1a: public /0 funded, private /0 funded in 346 s ({"amount":"400000000","dev_mode":false,"fee_paid_in_the_proof":"0","from_public_0":"AQTeNeAKtenbsyuJcuw6NayvrpvNkNg4QmTUzzsrMEmX","private_balance_after":"40000); running; the gateway publishes it at http://127.0.0.1:39351/relayer/gas-drop (50000000 native LEZ per drop, guest 0xce3ad533d2c72b38c9779f1c692dd784e3fd754612808696e1362da49c7f8125)
+[hook 16:12:08] == the chain service (seqnet-chain, sequencer: the gateway)
+[hook 16:12:09] ok: the chain service (seqnet-chain, sequencer: the gateway): seqnet-chain on 127.0.0.1:44703, its sequencer http://127.0.0.1:39351/rpc, proofs real
+[hook 16:12:19] == the mini-app's private claim (gas drop by default)
+[hook 17:02:10] ok: the mini-app's private claim (gas drop by default): claim 12bdf72b1f76fb7b8edf3ce37f0e871ce866d896396f871f07c64a402d95d1b4 and burn 5348048d9ffa81624723419de1ddfd572fbedc2b16bb3ea13e6170e77b01537d settled with real proofs in 2906 s; fee payers: the drop's one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3; the user's own native LEZ 0/0 before and after

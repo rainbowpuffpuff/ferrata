@@ -44,13 +44,18 @@ function step(name, ownRelease) {
     };
 }
 
-// Who pays a claim's LEZ fee when no relayer does (RFP-022 U.05's fee-payer correlation). The module's claim names no
-// relayer and no gas drop on any of its paths (the chain service's, lez_core's, a test network's): the private account
-// that proves pays it, as the `ferrata` tool does with --no-gas-drop (cli/src/flow.rs, its `fee payer:` line).
-var OWN_FEE = "Your own account pays the claim's LEZ fee (the private account that proves a private claim; a plaintext claim's public account): its native LEZ came from somewhere (a faucet, a purchase or another account of yours), which can link the claim to you. A relayer's gas drop avoids that (the ferrata tool's default when the network publishes a relayer); the mini-app has none yet.";
+// Who pays a private claim's and burn's LEZ fee (RFP-022 U.05's fee-payer correlation, Priv.7). By default a relayer's
+// gas drop (`relayer` true): the network's gas-drop relayer, which the module's chain service reads from its sequencer's
+// origin as the `ferrata` tool does (cli/src/flow.rs, its `fee payer:` lines; EVIDENCE row 258), in the tool's words
+// about what the relayer learns (GAS_DROP; tests/privacy-test.mjs holds them to flow.rs's). The view also shows the
+// module's own line for the claim it would send (`gas_drop`). Opted out (the box unchecked and acknowledged: the tool's
+// --no-gas-drop), with no relayer published, or for a plaintext claim, the user's own account pays (OWN_FEE).
+var GAS_DROP = "Gas drop (on by default, as in the ferrata tool): a fresh one-time private account, credited (sealed) by the network's gas-drop relayer, pays the LEZ fee and is swept in the claim's proof; the claim names that relayer, so the deposit's registered relay fee is paid to it; the relayer learns a time, that account and the address you post from, never which deposit. A later burn pays from what that credit left; nothing is asked of any relayer for it.";
+var OWN_FEE = "Your own account pays the claim's LEZ fee (the private account that proves a private claim; a plaintext claim's public account): its native LEZ came from somewhere (a faucet, a purchase or another account of yours), which can link the claim to you. A relayer's gas drop avoids that for a private claim and burn (on by default when the network publishes a relayer, as in the ferrata tool).";
+var OWN_BURN_FEE = "Your own private account pays the burn's LEZ fee: its native LEZ came from somewhere (a faucet, a purchase or another account of yours), which can link the burn to you. A claim's gas drop leaves enough in its one-time account to pay a burn (on by default).";
 
-// level: 0 fine, 1 a correlation the user accepts, 2 a direct link. `relayer`: a relayer pays the claim's LEZ fee on
-// this path (none does in the mini-app yet: the view passes false).
+// level: 0 fine, 1 a correlation the user accepts, 2 a direct link. `relayer`: a relayer's gas drop pays a private
+// claim's LEZ fee (the view's box, on by default, and the network publishes a relayer).
 function leaks(c) {
     var out = [];
     out.push({ level: 0, text: "Fixed denomination: your deposit looks like every other deposit of " + c.denominationText + "." });
@@ -63,7 +68,7 @@ function leaks(c) {
     else
         out.push({ level: 1, text: "No delay: a claim minutes after a deposit narrows the deposits it could be to those made just before." });
     if (c.relayer)
-        out.push({ level: 0, text: "Permissionless relayer: a relayer submits and pays the LEZ fee; no fee payment ties the claim to you." });
+        out.push({ level: 0, text: GAS_DROP });
     else
         out.push({ level: 1, text: OWN_FEE });
     if (c.account >= 8)
@@ -94,6 +99,10 @@ function burnLeaks(c) {
         out.push({ level: 0, text: "Released through a relayer: the recipient needs no ETH for gas." });
     else
         out.push({ level: 1, text: "You send the release yourself: your gas payer is linked to the recipient." });
+    // The burn's LEZ fee (a private burn): from what a claim's gas drop left, by default (`lezFeeDrop`), else your own.
+    if (c.kind === "private" && c.lezFeeDrop !== undefined)
+        out.push(c.lezFeeDrop ? { level: 0, text: "Burn's LEZ fee: from what a claim's gas drop left in its one-time account; nothing is asked of any relayer, and on the zone the burn shows no link to that account or that claim." }
+                              : { level: 1, text: OWN_BURN_FEE });
     if (c.delay === undefined || c.delay)
         out.push({ level: 0, text: "Delayed release: held for " + (c.delayHours || "a random number of") + " h after the burn, so the release's time does not point at your burn." });
     else
@@ -115,8 +124,8 @@ function claimLeaks(c) {
         out.push({ level: 1, text: "Claiming before your random delay ends: the claim's time narrows which deposits it could be." });
     else if (c.held)
         out.push({ level: 0, text: "Held by your random delay: the claim will not follow the deposit closely in time." });
-    if (c.relayer)
-        out.push({ level: 0, text: "Submitted by a permissionless relayer: no fee payment ties the claim to you." });
+    if (c.relayer && c.mode === "private")
+        out.push({ level: 0, text: GAS_DROP });
     else
         out.push({ level: 1, text: OWN_FEE });
     return out;

@@ -231,11 +231,19 @@ Rectangle {
     // The clock the delays are held against: the wall clock, moved on by the devnet's "let the delay
     // pass" (which also moves anvil's clock); in Logos it is the wall clock alone.
     property real clockOffset: 0
-    // Whether a relayer pays the claim's LEZ fee. On every path of the module the claim names no relayer and no gas drop:
-    // the user's own account pays it, the private account that proves a private claim or a plaintext claim's public
-    // account (js/privacy.js OWN_FEE). Off, and its box disabled, until the module asks
-    // the network's gas-drop relayer as the `ferrata` tool does by default (RFP-022 U.05 stays in part until then).
-    property bool relayerOn: false
+    // Whether a relayer's gas drop pays a private claim's and burn's LEZ fee (RFP-022 U.05, Priv.7): on by default, as the
+    // `ferrata` tool's (`ferrata claim` and `burn`, EVIDENCE row 258). The module's chain service reads the network's
+    // gas-drop relayer from its sequencer's origin (the module's `gas_drop`; `gasDrop` holds its answer: the relayer, and
+    // the tool's `fee payer:` line). Unchecked (the tool's --no-gas-drop, the module's `no_gas_drop`) the claim and burn
+    // wait for the acknowledgement below the box (`feeAcknowledged`); the private account that proves then pays. A
+    // plaintext claim and the network session's claim and burn are public: their own public account pays.
+    property bool relayerOn: true
+    property bool feeAcknowledged: false
+    property var gasDrop: null
+    // Whether a gas drop pays on this path, for the indicator: the box on, the module's chain-service path (not the devnet
+    // stand-in, which has none, nor the network session, whose claim and burn are public), and the network publishing a
+    // relayer once the module has been asked.
+    readonly property bool gasDropPays: relayerOn && transport === "module" && !netOpen && !(gasDrop && (gasDrop.published === null || gasDrop.error))
     property var heldUntil: ({})
     property string depositText: ""
     // The module refused a deposit while the person's earlier one is broadcast and not mined yet: the view offers to send
@@ -361,7 +369,20 @@ Rectangle {
         }
         finish(true, (r && r.result !== undefined) ? r.result : r);
     }
-    function refreshInfo(done) { call("info", {}, function (ok, v) { if (ok) { info = v; showEndpoints(); } if (done) done(ok, v); }); }
+    function refreshInfo(done) { call("info", {}, function (ok, v) { if (ok) { info = v; showEndpoints(); if (gasDrop === null) refreshGasDrop(); } if (done) done(ok, v); }); }
+    // The module's answer on a private claim's fee payer (`gas_drop`: the network's gas-drop relayer, none published, or
+    // the opt-out), with the tool's `fee payer:` line. Asked once a session answers, and again when the box changes.
+    function refreshGasDrop() {
+        if (transport !== "module" || netOpen) { gasDrop = null; return; }
+        call("gas_drop", { no_gas_drop: !relayerOn }, function (ok, v) { gasDrop = ok ? v : { error: String(lastError) }; }, true);
+    }
+    // Who pays the claim's LEZ fee, as the approval shows it: the module's line when it has answered.
+    function feePayerText() {
+        if (claimMode !== "private" || netOpen) return "you: the claim's public account pays the LEZ fee";
+        if (gasDrop && gasDrop.fee_payer) return gasDrop.fee_payer;
+        if (gasDrop && gasDrop.error) return "not known: the module could not read the network's gas-drop relayer (" + gasDrop.error + "); the claim stops unless you uncheck the gas drop";
+        return relayerOn ? "a gas drop of the network's relayer, if the network publishes one (read when the claim is sent)" : "you: your private account pays the LEZ fee";
+    }
     // Inside Logos: the fields and the property values follow the endpoints in use (info), unless the person is editing.
     function showEndpoints() {
         if (transport !== "module" || !info) return;
@@ -878,11 +899,12 @@ Rectangle {
                         PlainLabel { text: "(within the recovery window of 8 accounts)"; color: "#4a5563" }
                     }
                     CheckBox { objectName: "deposit.delay"; text: "Hold the claim for a random delay (recommended): " + delayHours + " h"; checked: delayOn; onClicked: delayOn = checked }
-                    CheckBox { objectName: "deposit.relayer"; text: "Claim through a permissionless relayer that pays the LEZ fee: not in the mini-app yet (your own account pays it: the private one that proves a private claim, a plaintext claim's public one; the ferrata tool's gas drop does this)"; checked: relayerOn; enabled: false }
+                    CheckBox { objectName: "deposit.relayer"; visible: transport === "module" && !netOpen; text: "Gas drop (recommended): the network's relayer pays a private claim's and burn's LEZ fee, through a sealed credit to a fresh one-time account (the ferrata tool's default)"; checked: relayerOn; enabled: !netOpen; onClicked: { relayerOn = checked; feeAcknowledged = false; feeAck.checked = false; refreshGasDrop(); } }
+                    CheckBox { id: feeAck; objectName: "deposit.relayer.ack"; visible: !relayerOn && !netOpen; text: "I understand: my own private account then pays the LEZ fee, and where its native LEZ came from (a faucet or a purchase) can link my claim and burn to me"; checked: false; onClicked: feeAcknowledged = checked }
                 }
                 LeakList {
                     objectName: "deposit.leaks"; summaryName: "deposit.leaks.summary"
-                    items: Privacy.leaks({ kind: destKind, delay: delayOn, delayHours: delayHours, relayer: relayerOn, account: destAccount, denominationText: denomText(denomIndex) })
+                    items: Privacy.leaks({ kind: destKind, delay: delayOn, delayHours: delayHours, relayer: gasDropPays, account: destAccount, denominationText: denomText(denomIndex) })
                 }
                 StepTable { step: "deposit" }
                 Note {
@@ -951,7 +973,7 @@ Rectangle {
                     Button {
                         objectName: "claim.submit"
                         text: claimJob && !jobOver(claimJob) ? "Proof being made (job " + claimJob.id + ")" : (claimMode === "private" ? "Claim privately" : "Claim in plaintext")
-                        enabled: busy === 0 && !jobRunning() && claimLeaf >= 0 && connectedAccount !== "" && (claimMode === "private" || plainAcknowledged) && (!held(claimLeaf) || skipDelay)
+                        enabled: busy === 0 && !jobRunning() && claimLeaf >= 0 && connectedAccount !== "" && (claimMode === "private" || plainAcknowledged) && (!held(claimLeaf) || skipDelay) && (relayerOn || feeAcknowledged || claimMode !== "private" || netOpen)
                         onClicked: reviewClaim()
                     }
                     RowLayout {
@@ -963,8 +985,9 @@ Rectangle {
                 }
                 LeakList {
                     objectName: "claim.leaks"; summaryName: "claim.leaks.summary"
-                    items: Privacy.claimLeaks({ mode: claimMode, kind: depositOf(claimLeaf) ? depositOf(claimLeaf).kind : "", held: claimLeaf >= 0 && held(claimLeaf), skipDelay: skipDelay, relayer: relayerOn })
+                    items: Privacy.claimLeaks({ mode: claimMode, kind: depositOf(claimLeaf) ? depositOf(claimLeaf).kind : "", held: claimLeaf >= 0 && held(claimLeaf), skipDelay: skipDelay, relayer: gasDropPays })
                 }
+                PlainLabel { objectName: "claim.feePayer"; visible: transport === "module" && !netOpen && claimMode === "private"; text: "Fee payer: " + feePayerText().replace(/^fee payer: /, ""); wrapMode: Text.WordWrap; Layout.fillWidth: true; color: "#4a5563" }
                 PlainLabel { objectName: "claim.result"; text: claimText; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 StepTable { step: "claim" }
                 Item { Layout.fillHeight: true }
@@ -1002,7 +1025,7 @@ Rectangle {
                     Button {
                         objectName: "burn.submit"
                         text: burnJob && !jobOver(burnJob) ? "Proof being made (job " + burnJob.id + ")" : "Burn " + denomText(burnDenom)
-                        enabled: busy === 0 && !jobRunning() && connectedAccount !== "" && (burnKind === "private" || burnPublicAcknowledged) && (!netOpen || recipient.trim() !== "")
+                        enabled: busy === 0 && !jobRunning() && connectedAccount !== "" && (burnKind === "private" || burnPublicAcknowledged) && (!netOpen || recipient.trim() !== "") && (relayerOn || feeAcknowledged || burnKind !== "private" || netOpen)
                         onClicked: reviewBurn()
                     }
                     RowLayout {
@@ -1014,7 +1037,7 @@ Rectangle {
                 }
                 LeakList {
                     objectName: "burn.leaks"; summaryName: "burn.leaks.summary"
-                    items: Privacy.burnLeaks({ kind: burnKind, freshRecipient: !info || recipient.toLowerCase() !== String(info.user.depositor).toLowerCase(), relayer: !logosEth(), delay: releaseDelayOn, delayHours: releaseDelayHours })
+                    items: Privacy.burnLeaks({ kind: burnKind, freshRecipient: !info || recipient.toLowerCase() !== String(info.user.depositor).toLowerCase(), relayer: !logosEth(), delay: releaseDelayOn, delayHours: releaseDelayHours, lezFeeDrop: transport === "module" && !netOpen ? gasDropPays : undefined })
                 }
                 PlainLabel { objectName: "burn.result"; text: burnText; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Box {
@@ -1311,7 +1334,7 @@ Rectangle {
                 objectName: "page.privacy"
                 spacing: 8
                 Heading { text: "What is public and what is private" }
-                Note { text: "The defaults are the recommended choices: fixed denominations, a private destination, a random delay before the claim, a relayer for the release where the path has one, a fresh recipient. Not yet in the mini-app: a relayer that pays the claim's LEZ fee (the ferrata tool's gas drop); here your own account pays it (the private one that proves a private claim, a plaintext claim's public one), which can link the claim to where its native LEZ came from. What stays linkable even then: the token, the denomination and the time window; a public account's history; a recipient you reuse." + (logosEth() ? " On this path (Ethereum through Logos Core's send stack) the release is sent from your own release account, not by a relayer: that account is linked to the recipient on Ethereum." : "") }
+                Note { text: "The defaults are the recommended choices: fixed denominations, a private destination, a random delay before the claim, a relayer for the release where the path has one, a fresh recipient, and a gas drop: the network's gas-drop relayer pays a private claim's and burn's LEZ fee through a sealed credit to a fresh one-time account, as the ferrata tool does (it learns a time, that account and the address you post from, never which deposit). Unchecked, or where the network publishes no relayer, your own private account pays it, which can link the claim to where its native LEZ came from; a plaintext claim's public account always pays its own. What stays linkable even then: the token, the denomination and the time window; a public account's history; a recipient you reuse." + (logosEth() ? " On this path (Ethereum through Logos Core's send stack) the release is sent from your own release account, not by a relayer: that account is linked to the recipient on Ethereum." : "") }
                 RowLayout { StepTable { step: "deposit" } StepTable { step: "claim" } }
                 RowLayout { StepTable { step: "burn" } StepTable { step: "release"; ownRelease: logosEth(); tableName: "privacy.steps.release" } }
                 Item { Layout.fillHeight: true }
@@ -1427,10 +1450,10 @@ Rectangle {
         var d = depositOf(claimLeaf);
         propose({
             title: claimMode === "private" ? "Private claim on LEZ" : "Plaintext claim on LEZ",
-            rows: [["Requested by", "Ferrata Bridge (ferrata_bridge_ui)"], ["Account", d ? d.kind + " LEZ account /" + d.account : "?"], ["Asset", "wrapped ETH"], ["Amount", d ? Fmt.eth(d.amount) : "?"], ["Destination", "the bridge program, configuration " + Fmt.short(info ? info.config_id : "")], ["Submitted by", relayerOn ? "a permissionless relayer" : claimMode === "private" ? "you: your private account pays the LEZ fee" : "you: the claim's public account pays the LEZ fee"]],
+            rows: [["Requested by", "Ferrata Bridge (ferrata_bridge_ui)"], ["Account", d ? d.kind + " LEZ account /" + d.account : "?"], ["Asset", "wrapped ETH"], ["Amount", d ? Fmt.eth(d.amount) : "?"], ["Destination", "the bridge program, configuration " + Fmt.short(info ? info.config_id : "")], ["Submitted by", "you"], ["Fee payer", feePayerText()]],
             effects: claimMode === "private" ? ["Proves the claim in the LEZ wallet; spends the deposit's nullifier", "Mints the denomination to your account; does not say which deposit"] : ["Spends the deposit's nullifier in public", "Mints the denomination to your account, naming the deposit"]
         }, function () {
-            step("claim", { leaf_index: claimLeaf, private: claimMode === "private" });
+            step("claim", { leaf_index: claimLeaf, private: claimMode === "private", no_gas_drop: !relayerOn });
         });
     }
     // The claim's reply (the call's, or its job's once done).
@@ -1456,7 +1479,7 @@ Rectangle {
         }, function () {
             // The release's random delay goes with the burn: the module keeps it with the job and returns it in the reply.
             step("burn", { account: 0, amount: denomAmount(burnDenom), recipient: recipient, private: burnKind === "private",
-                           release_delay_ms: releaseDelayOn ? releaseDelayHours * 3600 * 1000 : 0 });
+                           release_delay_ms: releaseDelayOn ? releaseDelayHours * 3600 * 1000 : 0, no_gas_drop: !relayerOn });
         });
     }
     // The burn's reply (the call's, or its job's once done). The release is held for the delay the burn was started with

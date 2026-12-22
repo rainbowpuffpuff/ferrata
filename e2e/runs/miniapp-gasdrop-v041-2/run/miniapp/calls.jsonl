@@ -1,0 +1,10 @@
+{"method": "open", "params": {"chain": "http://127.0.0.1:44703/"}}
+{"method": "scan", "params": {}}
+{"method": "gas_drop", "params": {}}
+{"method": "gas_drop", "params": {"no_gas_drop": true}}
+{"method": "claim", "params": {"leaf_index": 0, "private": true}, "wait": 7000}
+{"method": "job", "params": {"id": "$previous"}}
+{"method": "scan", "params": {}}
+{"method": "burn", "params": {"account": 0, "amount": "1000000000000000", "recipient": "0x00000000000000000000000000000000000B0B01", "private": true}, "wait": 7000}
+{"method": "job", "params": {"id": "$previous"}}
+{"method": "scan", "params": {}}

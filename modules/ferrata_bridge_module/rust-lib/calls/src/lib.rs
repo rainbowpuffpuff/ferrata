@@ -164,7 +164,9 @@ pub fn wallet_as(caller: &str, request: &str) -> String {
 ///
 /// A network session's approval id is random, so a calls file may write `"pending_id": "$previous"` after a
 /// claim or burn and `"id": "$previous"` after `confirm`. With `"wait": true` on `confirm`, the same client polls
-/// its job privately before the next input line; the following `job` line therefore returns its terminal state.
+/// its job privately before the next input line; the following `job` line therefore returns its terminal state. A line
+/// without a client (the chain service's session) takes `"wait": SECONDS` on a call that starts a job, and
+/// `"id": "$previous"` on the `job` line after it, alike.
 pub fn wallet_calls(calls: &str) -> Vec<String> {
     let mut clients: std::collections::HashMap<String, ViewClient> = std::collections::HashMap::new();
     let mut previous = Value::Null;
@@ -233,7 +235,34 @@ pub fn wallet_calls(calls: &str) -> Vec<String> {
                 reply
             }
         } else {
-            wallet(line)
+            // A line of the chain service's session: `"wait": SECONDS` on a call that starts a job (a private claim or burn
+            // proven on a CPU takes minutes) polls that job before the next line, up to SECONDS; `"id": "$previous"` names
+            // the previous reply's job (a `job` line then returns its terminal state).
+            let mut v = v.clone();
+            let wait = v.get("wait").and_then(Value::as_u64);
+            if let Some(o) = v.as_object_mut() {
+                o.remove("wait");
+            }
+            if v["params"]["id"] == "$previous" {
+                v["params"]["id"] = previous["result"]["job"]["id"].clone();
+            }
+            let reply = wallet(&v.to_string());
+            if let Some(secs) = wait {
+                if let Some(id) = serde_json::from_str::<Value>(&reply).ok().and_then(|r| r["result"]["job"]["id"].as_u64()) {
+                    let until = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+                    loop {
+                        let job: Value = serde_json::from_str(&wallet(&json!({ "method": "job", "params": { "id": id } }).to_string()))
+                            .unwrap_or(Value::Null);
+                        let done = job["result"]["running"].as_bool() == Some(false)
+                            || (job["ok"].as_bool() == Some(false) && job.get("error").is_some());
+                        if done || std::time::Instant::now() >= until {
+                            break;
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                    }
+                }
+            }
+            reply
         };
         previous =
             serde_json::from_str(reply.split(" (a new phrase of ").next().unwrap_or(&reply)).unwrap_or(Value::Null);
