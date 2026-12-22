@@ -15,6 +15,9 @@
 # Roles from the params' _vault and the run's inputs (deploy/testnet041/inputs.json): freeze authority, two watchers.
 # Windows: deploy.sh's testnet defaults (rule (A)'s deltaFloor 3 h 01 min, revoke window 1 day, max freeze 30 days,
 # min release delay 0, release delay 120 s); FERRATA_DELTA overrides deltaFloor. Gas: eip8037's rule, margin 125 %.
+# FERRATA_INPUTS names other inputs than deploy/testnet041/inputs.json, FERRATA_DEPLOYMENT the record's name (default
+# testnet041-A). Inputs with sepolia.groth16Verifier use that deployed verifier (RISC Zero's own 3.2.0): 7 transactions,
+# not 8, and the vault is the deployer's third, not its fourth.
 # OUT receives deploy.txt (deploy.sh's output), the record, the network journal and summary.json (addresses, gas).
 set -euo pipefail
 : "${FERRATA_HOME:=$(getent passwd "$(id -un)" | cut -d: -f6)}"   # the real home (env.sh points HOME elsewhere)
@@ -22,12 +25,14 @@ here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 [ $# = 4 ] || { echo "usage: deploy-vault.sh fork|sepolia RPC PARAMS OUT" >&2; exit 2; }
 what=$1; rpc=$2; params="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"; mkdir -p "$4"; out="$(cd "$4" && pwd)"
 keys="${FERRATA_KEYS_DIR:-$FERRATA_HOME/ferrata-testnet041/keys}/sepolia"
-inputs="$here/inputs.json"
+inputs="${FERRATA_INPUTS:-$here/inputs.json}"; deployment="${FERRATA_DEPLOYMENT:-testnet041-A}"
 for t in cast forge jq python3; do command -v "$t" > /dev/null || { echo "no $t on PATH" >&2; exit 1; }; done
 [ -f "$keys/deployer" ] && [ -f "$keys/deployer.pass" ] || { echo "no deployer key under $keys" >&2; exit 1; }
 deployer="$(jq -r .sepolia.deployer "$inputs")"
 vault="$(jq -r ._vault.address "$params")"
 n_vault="$(jq -r ._vault.nonce "$params")"
+first="$(jq -r '._vault.firstNonce // (._vault.nonce - 3)' "$params")"
+g16="$(jq -r '._vault.groth16Verifier // empty' "$params")"; sends=$((n_vault - first + 5))
 [ "$(jq -r ._vault.deployer "$params")" = "$deployer" ] || { echo "the params are of another deployer" >&2; exit 1; }
 host="$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.urlsplit(sys.argv[1]).hostname or "")' "$rpc")"
 chain="$(cast chain-id --rpc-url "$rpc")"
@@ -37,17 +42,17 @@ case "$what" in
     [ "$chain" != 11155111 ] || { echo "fork: chain id 11155111: start anvil with --chain-id 31337, so no signature is valid on Sepolia" >&2; exit 1; }
     cast rpc --rpc-url "$rpc" anvil_setBalance "$deployer" 0xde0b6b3a7640000 > /dev/null   # 1 ETH, on the fork only
     export PUBNET_LAG=0
-    name=testnet041-A-fork ;;
+    name=$deployment-fork ;;
   sepolia)
-    [ "${FERRATA_SEPOLIA_SEND:-}" = yes ] || { echo "sepolia: sends 8 transactions to Sepolia; set FERRATA_SEPOLIA_SEND=yes" >&2; exit 1; }
+    [ "${FERRATA_SEPOLIA_SEND:-}" = yes ] || { echo "sepolia: sends $sends transactions to Sepolia; set FERRATA_SEPOLIA_SEND=yes" >&2; exit 1; }
     [ "$chain" = 11155111 ] || { echo "sepolia: $rpc answers chain id $chain" >&2; exit 1; }
     n="$(jq '._placeholders | length' "$params")"
     [ "$n" = 0 ] || { echo "sepolia: the params hold $n placeholder(s): $(jq -c '[._placeholders[].what]' "$params")" >&2; exit 1; }
-    name=testnet041-A ;;
+    name=$deployment ;;
   *) echo "usage: deploy-vault.sh fork|sepolia RPC PARAMS OUT" >&2; exit 2 ;;
 esac
 nonce="$(cast nonce "$deployer" --rpc-url "$rpc")"
-[ "$((nonce + 3))" = "$n_vault" ] || { echo "the deployer's nonce is $nonce: the vault would not land at $vault (nonce $n_vault)" >&2; exit 1; }
+[ "$nonce" = "$first" ] || { echo "the deployer's nonce is $nonce: the vault would not land at $vault (nonce $n_vault)" >&2; exit 1; }
 [ ! -e "$root/vault/deployments/$name.json" ] || { echo "vault/deployments/$name.json exists: a deployment starts from no record" >&2; exit 1; }
 cp "$params" "$root/vault/deployments/$name.params.json"
 unset PUBNET_URL PUBNET_SEPOLIA_RPC PUBNET_DIR ETH_KEYSTORE_ACCOUNT
@@ -56,6 +61,7 @@ env FERRATA_MODE=A FERRATA_VAULT_CONTRACT=FerrataVaultV040 FERRATA_PARAMS="deplo
     FERRATA_RPC_URL="$rpc" ETH_FROM="$deployer" ETH_KEYSTORE="$keys/deployer" ETH_PASSWORD="$keys/deployer.pass" \
     FERRATA_FREEZE_AUTHORITY="$(jq -r .sepolia.freezeAuthority "$inputs")" \
     FERRATA_WATCHERS="$(jq -r '.sepolia.watchers | join(",")' "$inputs")" \
+    ${g16:+FERRATA_GROTH16_VERIFIER="$g16"} \
     FERRATA_EXPECT_VAULT="$vault" FERRATA_GAS_RULE=eip8037 FERRATA_GAS_MARGIN_PCT=125 \
     FERRATA_OUT="deployments/$name.json" FERRATA_LOG_DIR="$out/deploy-logs" \
     bash "$root/vault/script/deploy.sh" > "$out/deploy.txt" 2>&1 || rc=$?

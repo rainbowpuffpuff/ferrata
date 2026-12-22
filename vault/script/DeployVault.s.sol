@@ -16,10 +16,14 @@ import {TestToken} from "./TestToken.sol";
 ///         PER RUN: each run reads the record (FERRATA_OUT), checks on chain what is already there, and does the next
 ///         step. script/deploy.sh runs it until the record says `complete`.
 ///
-///         groth16Verifier    RISC Zero's Groth16 verifier 3.1.0 (risc0-ethereum v3.1.0, vault/lib.lock; skipped if
-///                            FERRATA_GROTH16_VERIFIER names one, which must then have exactly the code this script
-///                            builds from vault/lib.lock, VERSION() "3.1.0" and SELECTOR() 0xe71e6620: a verifier of
-///                            RISC Zero 3.0.x accepts forged proofs, GHSA-mm6c-35cm-g4x2)
+///         groth16Verifier    none is sent where RISC Zero's own verifier 3.2.0 is deployed (0x1C41…d7d3, the same
+///                            address on mainnet and Sepolia; it has no owner): the vault uses that contract, held to
+///                            its exact code (docs/decisions/0070-risc-zero-3-2-verifier.md). Verifiers up to 3.1.0
+///                            accept forged proofs (GHSA-q269-jqj2-29mg, 15 December 2026), so 3.1.0 (risc0-ethereum
+///                            v3.1.0, vault/lib.lock) is deployed only on a chain without that contract (a local
+///                            anvil) or if FERRATA_VERIFIER=3.1.0 asks for it: rehearsals that replay recorded 3.1.0
+///                            proofs. FERRATA_GROTH16_VERIFIER names another address; it must be one of these two,
+///                            by its code, VERSION() and SELECTOR()
 ///         emergencyStop      RiscZeroVerifierEmergencyStop around it, owned by the deployer until renounceStopOwner
 ///         registry           the library FerrataRegistry
 ///         vault              FerrataVault, its bytecode linked to that library (never `new`: forge would deploy a
@@ -90,6 +94,13 @@ contract DeployVault is Script {
     /// @dev The design's wait Δ per rule (docs/design/bridge.md §13): (A) 2 h + 1 h + 1 min, (B) 1 h.
     uint256 internal constant RULE_A_DELTA = 3 hours + 1 minutes;
     uint256 internal constant RULE_B_DELTA = 1 hours;
+    /// @dev RISC Zero's own RiscZeroGroth16Verifier 3.2.0 (risc0-ethereum v3.2.0, contracts/deployment.toml) and the hash
+    ///      of its code, equal on mainnet and Sepolia and to a build of the v3.2.0 sources with RISC Zero's settings.
+    address internal constant RISC0_VERIFIER_3_2_0 = 0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3;
+    bytes32 internal constant RISC0_VERIFIER_3_2_0_CODE_HASH =
+        0xececb40f39ccc142a3c462146c65a592be21736aa7730c5da04c0b00ca3d8f25;
+    string internal constant VERIFIER_VERSION_3_2_0 = "3.2.0";
+    bytes4 internal constant VERIFIER_SELECTOR_3_2_0 = 0x2f34b762;
     /// @dev risc0-ethereum v3.1.0's RiscZeroGroth16Verifier (docs/design/risc0-3.1-migration.md): VERSION() and the
     ///      SELECTOR() its constructor derives from ControlID; test/Verifier31.t.sol holds the library to both.
     string internal constant VERIFIER_VERSION = "3.1.0";
@@ -114,6 +125,7 @@ contract DeployVault is Script {
         _init();
         Record memory r = _read();
         address reused = vm.envOr("FERRATA_GROTH16_VERIFIER", address(0));
+        if (reused == address(0) && r.groth16 == address(0)) reused = _risc0Verifier();
         if (reused != address(0)) {
             require(reused.code.length > 0, "DeployVault: FERRATA_GROTH16_VERIFIER has no code");
             _checkVerifier(reused);
@@ -581,10 +593,40 @@ contract DeployVault is Script {
         );
     }
 
-    /// @dev The Groth16 verifier is RISC Zero's 3.1.0: its version and selector (a 3.0.x one is refused), and its code
+    /// @dev The verifier a new vault uses if none is named: RISC Zero's own 3.2.0 where it is deployed, with exactly the
+    ///      pinned code; address(0) (the script deploys 3.1.0) where it is not, or on FERRATA_VERIFIER=3.1.0.
+    function _risc0Verifier() internal view returns (address) {
+        bytes32 asked = keccak256(bytes(vm.envOr("FERRATA_VERIFIER", VERIFIER_VERSION_3_2_0)));
+        if (asked == keccak256(bytes(VERIFIER_VERSION))) return address(0);
+        require(
+            asked == keccak256(bytes(VERIFIER_VERSION_3_2_0)), "DeployVault: FERRATA_VERIFIER is neither 3.2.0 nor 3.1.0"
+        );
+        if (RISC0_VERIFIER_3_2_0.code.length == 0) {
+            require(
+                block.chainid == 31337,
+                "DeployVault: RISC Zero's verifier 3.2.0 is not on this chain, and 3.1.0 accepts forged proofs"
+            );
+            return address(0);
+        }
+        return RISC0_VERIFIER_3_2_0;
+    }
+
+    /// @dev The Groth16 verifier is RISC Zero's 3.2.0, by the pinned hash of its deployed code, version and selector, or
+    ///      its 3.1.0: version and selector (a 3.0.x one is refused), and its code
     ///      exactly that of `RiscZeroGroth16Verifier(ControlID…)` built from vault/lib.lock, deployed here in the script's
     ///      own simulation only (never broadcast): a contract that merely answers VERSION() and SELECTOR() is refused.
     function _checkVerifier(address groth16) internal {
+        if (RiscZeroGroth16Verifier(groth16).SELECTOR() == VERIFIER_SELECTOR_3_2_0) {
+            require(
+                groth16.codehash == RISC0_VERIFIER_3_2_0_CODE_HASH,
+                "DeployVault: the Groth16 verifier's code is not RISC Zero's 3.2.0 (risc0-ethereum v3.2.0, contracts/deployment.toml)"
+            );
+            require(
+                keccak256(bytes(RiscZeroGroth16Verifier(groth16).VERSION())) == keccak256(bytes(VERIFIER_VERSION_3_2_0)),
+                "DeployVault: the Groth16 verifier is not version 3.2.0"
+            );
+            return;
+        }
         require(
             keccak256(bytes(RiscZeroGroth16Verifier(groth16).VERSION())) == keccak256(bytes(VERIFIER_VERSION)),
             "DeployVault: the Groth16 verifier is not version 3.1.0"
