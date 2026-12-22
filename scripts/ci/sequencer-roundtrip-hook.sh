@@ -50,7 +50,7 @@
 set -uo pipefail
 REPO="$CI_RT_REPO"; R="$CI_RT_OUT"; W="$CI_RT_WORK"; B="$CI_RT_TOOLS"; SEQ="$ZONE_RPC"; SEPOLIA_RPCS="$CI_RT_SEPOLIA_RPCS"
 FORK_MAX_AGE=3600                                                    # s: the finalized block's age when forked
-PORT=18547
+PORT="${CI_RT_ANVIL_PORT:-18547}"                               # anvil; another for a run beside others (e2e/basecamp041)
 RPC="http://127.0.0.1:$PORT"
 CHAIN=11155111
 DEPLOYER=0x000000000000000000000000000000005E9DE901                 # impersonated: nobody holds its key
