@@ -1036,7 +1036,9 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                       "docs/port-v0.4.0/ci-bad8d7ca",
                       "docs/port-v0.4.0/ci-seq-bad8d7ca",
                       "docs/port-v0.4.0/ci-3cca62f7",
-                      "docs/port-v0.4.0/ci-seq-3cca62f7")
+                      "docs/port-v0.4.0/ci-seq-3cca62f7",
+                      "docs/port-v0.4.0/ci-f4ec1aac",
+                      "docs/port-v0.4.0/ci-seq-f4ec1aac")
     # The positive fixtures are pinned to the commits whose runs of record stand for their trees, not to HEAD, so that an
     # integration changing the jobs' inputs needs no edit here (HEAD's own verdict: test_this_trees_gates_...):
     # lez-040-next at 51a246c2, where GitHub's runs of ci.yml and sequencer.yml passed every v0.4.0 job; and lez-040 at
