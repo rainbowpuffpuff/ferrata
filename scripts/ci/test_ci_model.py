@@ -839,14 +839,16 @@ def _unread_literal(u):
 # What a heavy job may read: the code it builds or runs. Not: the documents and Markdown, the build page's sources,
 # run records and results, the built site bundle, verify.py and its checks and tests, the other checkers and the tests
 # the light jobs run (links, vault: scripts/test_*.py, scripts/check-*.py, deploy/testnet/tests/), the justfile (no job
-# runs it), the workflows (their jobs' steps are traced below), and this test and the row map; and four tools no heavy
+# runs it), the workflows (their jobs' steps are traced below), and this test and the row map; and five tools no heavy
 # job runs, each run by the light jobs' tests: scripts/lez-read.py (test_lez040_decode.py; it imports verifylib),
-# scripts/site-manifest.py (verify's site checks), deploy/testnet/site-delta.py (test_site_delta.py) and the wallet's
-# local server deploy/testnet/web/wallet/test/serve.py (test_serve_site.py; the msg job's node tests do not start it);
-# and one no job runs at all, scripts/idl-messages-testnet041.py (by hand: it reads the public testnet's blocks).
+# scripts/live-testnet041.py (test_live_testnet041.py; it imports verifylib), scripts/site-manifest.py (verify's site
+# checks), deploy/testnet/site-delta.py (test_site_delta.py) and the wallet's local server
+# deploy/testnet/web/wallet/test/serve.py (test_serve_site.py; the msg job's node tests do not start it); and one no
+# job runs at all, scripts/idl-messages-testnet041.py (by hand: it reads the public testnet's blocks).
 NOT_HEAVY_CODE = [":!docs", ":!*.md", ":!site", ":!e2e/runs", ":!**/results/**", ":!bench/report",
                   ":!deploy/testnet/web/build", ":!deploy/testnet/tests", ":!scripts/verifylib", ":!scripts/verify*",
-                  ":!scripts/lez-read.py", ":!scripts/idl-messages-testnet041.py", ":!scripts/site-manifest.py",
+                  ":!scripts/lez-read.py", ":!scripts/live-testnet041.py", ":!scripts/idl-messages-testnet041.py",
+                  ":!scripts/site-manifest.py",
                   ":!deploy/testnet/site-delta.py",
                   ":!deploy/testnet/web/wallet/test/serve.py",
                   ":!scripts/test_*.py", ":!scripts/check-*.py", ":!scripts/ci/check-row-tests.py",
