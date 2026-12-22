@@ -310,6 +310,9 @@ class Risc0320Checks(unittest.TestCase):
                     ("checkpoint/receipts/prove.json", lambda t: t.replace('"3.2.0"', '"3.1.0"'), "made by risc0-zkvm 3.2.0"),
                     ("logs/zone-bridge.log", lambda t: t.replace("ferrata_bridge.bin sha256 7", "ferrata_bridge.bin sha256 8"), "ferrata_bridge: the program"),
                     ("vault-checks.json", without_replay, "refused the second time"),
+                    ("replay/replay.log", lambda t: t.replace("Error: block 64,", "Error: block 65,"), "zone-bridge-v041 on a node with 3.2.0"),
+                    ("replay/replay.log", lambda t: t.replace("; 173 blocks applied", "; 172 blocks applied"), "173 blocks applied"),
+                    ("replay/replay.log", lambda t: t[:t.rindex("== chain ")], "four replays"),
                     ("checkpoint/receipts/seal.hex", nibble, "seal"),
                     ("releases/receipts/release-public-0/seal.hex", nibble, "seal")):
                 with self.subTest(file=name, contains=contains):

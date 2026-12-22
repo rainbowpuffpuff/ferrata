@@ -1,0 +1,26 @@
+== chain zone-bridge-v041, node on RISC Zero 3.1.0
+static: 107 blocks (1..=107), chain links hold; 93 block hashes recomputed, 14 blocks hold elided program bytecode; 35 manifest rows: 35 included at the recorded block and position with the recorded revert flag (35 alone in their block: gas and fee equal the totals in the block's fee transaction), 0 not included
+binary ferrata_lez.bin: image 2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2, sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4
+binary ferrata_bridge.bin: image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, sha256 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031
+full replay: program bytecode restored (14 chunks), every block hash holds; 107 blocks applied by LEZ's chain_state from the pre-genesis state; 35 manifest rows equal what LEZ's settlement charges; 2 program image(s) as recorded
+exit 0 after 35 s
+== chain zone-bridge-v041, node on RISC Zero 3.2.0
+static: 107 blocks (1..=107), chain links hold; 93 block hashes recomputed, 14 blocks hold elided program bytecode; 35 manifest rows: 35 included at the recorded block and position with the recorded revert flag (35 alone in their block: gas and fee equal the totals in the block's fee transaction), 0 not included
+binary ferrata_lez.bin: image 2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2, sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4
+binary ferrata_bridge.bin: image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, sha256 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031
+Error: block 64, transaction 0: State transition failed at transaction 0: Invalid privacy preserving execution circuit proof
+exit 1 after 28 s
+== chain zone-bridge-v041-risc0-32, node on RISC Zero 3.1.0
+static: 173 blocks (1..=173), chain links hold; 159 block hashes recomputed, 14 blocks hold elided program bytecode; 35 manifest rows: 35 included at the recorded block and position with the recorded revert flag (35 alone in their block: gas and fee equal the totals in the block's fee transaction), 0 not included
+binary ferrata_lez.bin: image 2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2, sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4
+binary ferrata_bridge.bin: image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, sha256 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031
+Error: block 88, transaction 0: State transition failed at transaction 0: Invalid privacy preserving execution circuit proof
+exit 1 after 30 s
+== chain zone-bridge-v041-risc0-32, node on RISC Zero 3.2.0
+static: 173 blocks (1..=173), chain links hold; 159 block hashes recomputed, 14 blocks hold elided program bytecode; 35 manifest rows: 35 included at the recorded block and position with the recorded revert flag (35 alone in their block: gas and fee equal the totals in the block's fee transaction), 0 not included
+binary ferrata_lez.bin: image 2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2, sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4
+binary ferrata_bridge.bin: image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, sha256 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031
+full replay: program bytecode restored (14 chunks), every block hash holds; 173 blocks applied by LEZ's chain_state from the pre-genesis state; 35 manifest rows equal what LEZ's settlement charges; 2 program image(s) as recorded
+exit 0 after 51 s
+0b57ef72b1fd00ddeaed5097ab41a995e3f3ec8cf385ca5bc9194ae3ea2dab94  live-driver-3.1.0
+5e5c820599a8972779a57ac2935b07ad0c31ff3d02adea4f5abdb85da1e8a0ee  live-driver-3.2.0

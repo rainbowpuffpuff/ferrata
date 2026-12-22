@@ -34,16 +34,30 @@ at the vault.
 | The release delay warped; **release 0** (gas 451,301) and **release 1** (389,589) | anvil | each paid 999,000,000,000,000 wei to the recipient |
 | Each release's and the candidate's calldata called again | anvil | reverted: `NullifierAlreadyUsed` twice, `ParentNotFinal` |
 
+**A node that replays the chain.** Every node checks the private proofs again when it applies a block. We ran that code
+(LEZ's `chain_state::apply`, through our `live-driver verify`) from the first block on over this run's recorded chain and
+over the one of the run on 3.1.0, each built once on LEZ as released and once with the patch
+([`replay/replay.log`](replay/replay.log), [`tools/replay32.sh`](tools/replay32.sh)):
+
+| Recorded chain, with three private transactions | LEZ as released (3.1.0) | LEZ with the patch (3.2.0) |
+|---|---|---|
+| `zone-bridge-v041`, proven with 3.1.0 | applies all 107 blocks | stops at block 64, the first private one |
+| this run, proven with 3.2.0 | stops at block 88, the first private one | applies all 173 blocks |
+
+Both stops are `Invalid privacy preserving execution circuit proof`. So a live network that moves to 3.2.0 needs a block
+height from which 3.2.0 applies, with both verifiers in the node, or a start from a saved state.
+
 **Check it:** `python3 -I scripts/verify.py risc0-3.2-bridge` (offline). It verifies every attestation's signature, the
 burn leaves and root, the three seals under RISC Zero 3.2.0 against the image ids and journals, the journal's 18 words
-against the run's records, and the vault's records, as `lez041-run-zone-bridge` does for the run on 3.1.0.
+against the run's records, and the vault's records, as `lez041-run-zone-bridge` does for the run on 3.1.0. The replay's
+four outcomes are read from its log.
 
 **Limits**
 - A local network. As in every such run, two parts are stand-ins: the beacon chain LEZ follows, and Ethereum (a local
   anvil with Sepolia's chain id, the two waiting times skipped).
 - No vault on 3.2.0 is deployed on a public network, and no LEZ release is on 3.2.0.
-- No forged receipt was made. That LEZ on 3.2.0 refuses a 3.1.0 proof is shown in the
-  [run before](../zone-v041-standalone-risc0-3.2.0/README.md), that a vault on it does in
+- No forged receipt was made. The refusal of 3.1.0 proofs is shown for LEZ in the replay above and in
+  [the run before](../zone-v041-standalone-risc0-3.2.0/README.md), and for a vault in
   [`risc0-3.2.0-1`](../risc0-3.2.0-1/README.md).
 - `prove.json` says `"prover": "r0vm, CPU"`: the tool writes that label always. These three proofs were made by r0vm
   3.2.0's GPU build (`tools/rt32.sh`, step `prove`).

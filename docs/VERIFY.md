@@ -134,7 +134,8 @@ refuses it with the other's, and recomputes the verdicts of the replay on forks 
 `risc0-3.2-lez-zone` re-checks row 350, LEZ v0.4.1 itself on 3.2.0: the patch moves RISC Zero's crates and nothing else, the
 released wallet's 3.1.0 proof was refused, and the 3.2.0 one was accepted with the gas and fee of the run on LEZ as released.
 `risc0-3.2-bridge` re-checks row 351, the bridge's whole round trip on four such sequencers: the attestations, the burn root,
-the three seals with 3.2.0's key, the journal and the vault's records. It took 3.6 s on 22 December 2026.
+the three seals with 3.2.0's key, the journal, the vault's records, and what a node on either version did with the recorded
+chains. It took 3.6 s on 22 December 2026.
 `testnet041-key-changes` re-checks row 352, the public testnet's own key changes: their hashes, order and signatures from the
 public vault's genesis keys on, and the seal of the checkpoint that carries three of them.
 

@@ -216,6 +216,8 @@ def _lez_zone(ctx):
 # ---- the bridge's whole round trip with LEZ, the provers and the vault's verifier on RISC Zero 3.2.0 ---------------
 
 BRIDGE_RUN = "e2e/runs/zone-bridge-v041-risc0-32"
+REPLAY = [("zone-bridge-v041", "3.1.0", 107), ("zone-bridge-v041", "3.2.0", "block 64"),    # the chain, the node, and the
+          ("zone-bridge-v041-risc0-32", "3.1.0", "block 88"), ("zone-bridge-v041-risc0-32", "3.2.0", 173)]  # blocks applied or the stop
 BRIDGE_REFUSED = {"release-0": "NullifierAlreadyUsed", "release-1": "NullifierAlreadyUsed", "submit": "ParentNotFinal"}
 
 
@@ -223,7 +225,8 @@ BRIDGE_REFUSED = {"release-0": "NullifierAlreadyUsed", "release-1": "NullifierAl
        title="The bridge's round trip on a LEZ v0.4.1 zone of four with LEZ, provers and verifier on RISC Zero 3.2.0, rebuilt from its record",
        what=f"{BRIDGE_RUN}: as lez041-run-zone-bridge (attestations, burn root, the three Groth16 seals, the journal's 18 "
             "words, the vault's records), with the seals of RISC Zero 3.2.0; the verifier the vault was deployed with; the "
-            "LEZ programs; the binaries replaced in the bundle; the calls refused the second time",
+            "LEZ programs; the binaries replaced in the bundle; the calls refused the second time; the replay of this chain "
+            "and of the one on 3.1.0 by LEZ's block application on either version",
        against="verifylib's Ed25519 and RISC Zero Groth16 verifiers with 3.2.0's key; RISC Zero's own address of verifier "
                "3.2.0; lez/results/v0.4.1/ids-v0.4.1.tsv (the same programs as on 3.1.0); "
                f"{LEZ_RUN}/facts.json (LEZ built from the same patch)",
@@ -256,11 +259,22 @@ def _bridge(ctx):
         "vault-checks.json: both releases and the candidate refused the second time": {
             r["what"]: r["refused"] for r in load("vault-checks.json")["replaysRefused"]} == BRIDGE_REFUSED,
     }
+    replays = re.split(r"^== chain ", (root / "replay/replay.log").read_text(), flags=re.M)[1:]
+    for want, text in zip(REPLAY, replays):
+        chain, node, end = want
+        passed = isinstance(end, int)
+        checks[f"replay.log: the chain of {chain} on a node with {node}: {end}{' blocks applied' if passed else ', refused'}"] = (
+            text.startswith(f"{chain}, node on RISC Zero {node}\n") and f"\nexit {0 if passed else 1} after " in text
+            and (f"; {end} blocks applied by LEZ's chain_state" if passed else f"\nError: {end}, transaction 0: State transition "
+                 f"failed at transaction 0: {REFUSED}\n") in text)
+    checks["replay.log: four replays"] = len(replays) == len(REPLAY)
     for guest, key in (("ferrata_lez", "attestation"), ("ferrata_bridge", "bridge")):
         checks[f"{guest}: the program of the runs on 3.1.0, file and image id"] = (
             f"LEZ program {guest}.bin sha256 {programs[guest][1]}\n" in log and session[key]["imageId"] == programs[guest][0])
     problems = [f"{k}: does not hold" for k, ok in checks.items() if not ok]
     fail_if(problems, BRIDGE_RUN)
     return [f"LEZ's sequencers and wallet, the provers and the vault's verifier {VERIFIER[:10]}… on RISC Zero 3.2.0; the LEZ "
-            "programs and the image ids of the runs on 3.1.0"] + list(zone.roundtrip(
+            "programs and the image ids of the runs on 3.1.0",
+            "a node on either version applies its own recorded chain whole and stops at the first private transaction proven "
+            "with the other"] + list(zone.roundtrip(
                 ctx, BRIDGE_RUN, lez041.IMAGE_B_F1, zone.RELEASE_ID, require_release="3.2.0", prover=prover))

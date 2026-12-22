@@ -97,8 +97,9 @@ Test tokens only. Nothing of ours is on a main network.
   Not done: a vault on it. The two 3.1.0 vaults cannot change their verifier.
 - The LEZ side waits for a LEZ release on risc0-zkvm 3.2.0. None exists yet. The change is small: we moved LEZ v0.4.1 to
   it with two version numbers and the lock file. On a local network it refuses a private transaction proven with 3.1.0
-  and accepts one proven with 3.2.0. A live network also has to decide what its nodes do with the 3.1.0 proofs in old
-  blocks ([record and patch](../../../e2e/runs/zone-v041-standalone-risc0-3.2.0/README.md)).
+  and accepts one proven with 3.2.0 ([record and patch](../../../e2e/runs/zone-v041-standalone-risc0-3.2.0/README.md)). A live
+  network also has to decide what its nodes do with old blocks: a node on 3.2.0 stops at the first 3.1.0 private
+  transaction it replays.
 - Both sides together: the bridge's whole round trip passes on a local network with LEZ, the provers and the vault's verifier
   on 3.2.0, and with the same guest programs ([record](../../../e2e/runs/zone-bridge-v041-risc0-32/README.md)).
 - Not done when this note was written: a freeze of the two 3.1.0 vaults' releases and checkpoints until then.

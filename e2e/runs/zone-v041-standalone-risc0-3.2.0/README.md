@@ -28,10 +28,10 @@ bundle's other sequencer, unpatched and not used here.
 
 **What a live network has to decide.** A sequencer on 3.2.0 refuses every private transaction proven with 3.1.0, so
 wallets and sequencers have to move together. Every node also checks the private proofs again when it applies a block
-(`lez/chain_state/src/apply.rs:741`, which reaches the same `receipt.verify` as this refusal). From the code, not
-tested here: a node on 3.2.0 that starts from genesis would therefore stop at the first old block with a 3.1.0
-private transaction. That leaves a block height from which 3.2.0 applies, with both verifiers in the node, or a start
-from a saved state.
+(`lez/chain_state/src/apply.rs:741`, which reaches the same `receipt.verify` as this refusal). So a node on
+3.2.0 that starts from genesis stops at the first old block with a 3.1.0 private transaction: tested with two recorded
+chains in [the bridge's round trip on 3.2.0](../zone-bridge-v041-risc0-32/README.md). That leaves a block height from
+which 3.2.0 applies, with both verifiers in the node, or a start from a saved state.
 
 **Not shown here:** the bridge (no program was deployed), more than one sequencer, a real Logos Blockchain node, and a
 forged receipt (none was made).
