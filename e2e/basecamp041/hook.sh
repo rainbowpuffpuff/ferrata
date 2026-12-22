@@ -130,7 +130,7 @@ CORE1="keystore_module signer_manager_module eth_rpc_module fee_module tx_sender
 basecamp() {
   local n="$1" home="$2" out="$3" t="$4"; shift 4
   ( cd "$HERE" && env -u RISC0_DEV_MODE RISC0_SERVER_PATH="$R0VM_MOD" PATH="$(dirname "$R0VM"):$PATH" RAYON_NUM_THREADS=5 \
-      TMPDIR="$LT" HOME="$home" QML_INSPECTOR_PORT="$INSPECTOR_PORT" LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-28800}" \
+      TMPDIR="$LT" HOME="$home" QML_INSPECTOR_PORT="$INSPECTOR_PORT" LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-36000}" \
       FERRATA_DEPLOYMENTS="$CHAIN:$VAULT" BASECAMP_OUT="$out" BC041_ENV="$W/bc041.env" BC041_OPS="bash $HERE/ops.sh" \
       BC041_RELAYER_CFG="$RELAYER_CFG" "$@" \
       "$BC_DEV/bin/logos-basecamp-dev" --module "$BC_UI" --modules-dir "$BC_ROOT" --width 1440 --height 1000 --test "$HERE/$t" ) > "$out/basecamp-run.log" 2>&1

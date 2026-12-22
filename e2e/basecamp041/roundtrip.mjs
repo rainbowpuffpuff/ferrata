@@ -273,6 +273,12 @@ step("every module of the run loaded in this Basecamp (Module Inspector, Apps In
   for (const a of APPS) { loaded[a] = await load(app, "Apps Inspector", a, 120000); log({ loaded_app: a, ...loaded[a] }); }
   await sleep(1500);
   await shot(app, "b03-apps-inspector-signer-loaded");
+  // The Signer app's own state, read as the approvals will read it (its queue empty before the first send).
+  await openApp(app, "evm_signer_ui");
+  await waitFor(app, async () => { const s = await signerState(app); if (!s.ready) throw new Error(`not ready: ${s.status}`); }, 60000, "the Signer app ready");
+  const s0 = await signerState(app);
+  log({ signer_state: s0 });
+  check(s0.ready && !s0.showing && s0.queue.length === 0, `the Signer app is ready, nothing waiting (${s0.status})`);
   await openApp(app, "ferrata_bridge_ui");
   const versions = {};
   for (const m of CORE.filter((x) => !["lez_core", "ferrata_bridge_module"].includes(x))) versions[m] = await callModule(app, m, "version", []);
