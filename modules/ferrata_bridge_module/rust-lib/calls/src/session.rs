@@ -91,12 +91,19 @@ fn configure_eth(params: &Value) -> Result<Value, String> {
     if user != depositor {
         return Err(format!("the user's account {user} is not the session's depositor {depositor}: deposits name their depositor"));
     }
-    // On this path the release is sent from an account of the user's own (no relayer): never the depositor, whose
-    // address would then link the deposit to the release on Ethereum.
-    let release_sender = params["release_sender"].as_str().map(str::to_lowercase)
-        .ok_or("release_sender: the account the release is sent from on this path (another of the user's accounts: not the depositor)")?;
-    if release_sender == user {
-        return Err(format!("release_sender {release_sender} is the depositor: one address would link the deposit and the release on Ethereum"));
+    // The relayer the person hands the release to (`relayer`), or else an account of the user's own that sends it
+    // (`release_sender`): never the depositor, whose address would then link the deposit to the release on Ethereum.
+    let relayer = relayer_of(&params["relayer"])?;
+    let release_sender = match params["release_sender"].as_str().map(str::to_lowercase) {
+        Some(s) => Some(s),
+        None if !relayer.is_null() => None,
+        None => return Err("release_sender: the account the release is sent from on this path (another of the user's accounts: not the depositor), or `relayer`: the relayer module the release is handed to".into()),
+    };
+    if release_sender.as_deref() == Some(user.as_str()) {
+        return Err(format!("release_sender {user} is the depositor: one address would link the deposit and the release on Ethereum"));
+    }
+    if relayer["address"].as_str() == Some(user.as_str()) {
+        return Err(format!("relayer.address {user} is the depositor: one address would link the deposit and the release on Ethereum"));
     }
     let cfg = json!({
         "eth": eth,
@@ -104,6 +111,7 @@ fn configure_eth(params: &Value) -> Result<Value, String> {
         "from_block": params["from_block"].as_u64().unwrap_or(0),
         "user": user,
         "release_sender": release_sender,
+        "relayer": relayer,
         "admin": params["admin"],
         "freeze_authority": params["freeze_authority"],
     });
@@ -115,7 +123,39 @@ fn configure_eth(params: &Value) -> Result<Value, String> {
         return Err(format!("the Ethereum path answers chain {}, not {chain_id}", seen["chain_id"]));
     }
     *ETH_PATH.lock().map_err(|_| "poisoned")? = Some(cfg.clone());
-    Ok(json!({ "configured": cfg, "seen": seen, "reads": v.report(), "sends": "tx_sender_module (one approval per send in the Logos signer)" }))
+    let release = if relayer.is_null() {
+        "sent by release_sender through tx_sender_module".to_string()
+    } else {
+        format!("proven here and handed to {} (its inbox), which wraps it and sends it through tx_sender_module", relayer["module"].as_str().unwrap_or(""))
+    };
+    Ok(json!({ "configured": cfg, "seen": seen, "reads": v.report(), "sends": "tx_sender_module (one approval per send in the Logos signer)", "release": release }))
+}
+
+/// The relayer a release is handed to on the `eth` path (`eth.relayer`, RFP-022 U.2): `{module, address, inbox,
+/// release_program}`. `module` is the relayer module running in this Logos Core (`ferrata_relayer_module`), whose daemon
+/// takes jobs from `inbox` (its `run --inbox`, an absolute directory) and sends from `address`, which the release journal
+/// names as the one paid the relay fee; `release_program` is the release guest this machine proves with (the vault's
+/// `releaseImageId`). Absent (null): no relayer, `Value::Null`.
+fn relayer_of(v: &Value) -> Result<Value, String> {
+    if v.is_null() {
+        return Ok(Value::Null);
+    }
+    let module = v["module"].as_str().unwrap_or("ferrata_relayer_module");
+    if module.is_empty() || !module.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(format!("relayer.module {module:?}: a module name"));
+    }
+    let address = v["address"].as_str().map(str::to_lowercase).ok_or("relayer.address: the relayer's Ethereum account (0x…)")?;
+    fixed::<20>(&json!(address), "relayer.address")?;
+    let inbox = v["inbox"].as_str().ok_or("relayer.inbox: the relayer daemon's job inbox (its `run --inbox`)")?;
+    if !std::path::Path::new(inbox).is_absolute() || !std::path::Path::new(inbox).is_dir() {
+        return Err(format!("relayer.inbox {inbox}: not an absolute path of a directory"));
+    }
+    let program = v["release_program"].as_str().ok_or("relayer.release_program: the release guest (ELF) to prove with")?;
+    if !std::path::Path::new(program).is_file() {
+        return Err(format!("relayer.release_program {program}: no such file"));
+    }
+    Ok(json!({ "module": module, "address": address, "inbox": inbox, "release_program": program,
+               "wait_s": v["wait_s"].as_u64().unwrap_or(3600) }))
 }
 
 /// The caller of a call made natively (tests, the `call` example): not through Logos Core.
@@ -1785,6 +1825,55 @@ impl Chain {
 }
 
 
+/// The view's words for a release the wallet's rule refused (checked before anything is proven or sent).
+fn release_refusal(refusal: &Value) -> String {
+    match refusal["first_open"].as_u64() {
+        Some(t) => format!("refused: vault error ReleaseDelayNotElapsed() (checked before sending: the roots that cover this burn open at Ethereum time {t})"),
+        None => format!("refused (checked before sending): {}", refusal["error"].as_str().unwrap_or("no accepted burn root covers this burn yet: wait for the next checkpoint")),
+    }
+}
+
+/// `<module>.status({since})`: the relayer module's daemon, its lines from `since` on.
+fn relayer_status(module: &str, since: u64) -> Result<Value, String> {
+    let v = crate::send::call_module(module, "status", json!([json!({ "since": since }).to_string()]), 10_000)?;
+    // The module answers one JSON string; a host may hand it on wrapped in another string.
+    Ok(match v {
+        Value::String(s) => serde_json::from_str(&s).unwrap_or(json!({ "verdict": "error", "error": s })),
+        other => other,
+    })
+}
+
+/// The relayer module's lines followed until the one that books `job` (`job-done` or `job-refused`), for at most `wait`:
+/// that line, and every line meanwhile that names the job or a send (each also a phase of this job, for the view).
+fn follow_relayer(module: &str, job: &str, mut since: u64, wait: Duration, poll: Duration) -> Result<(Value, Vec<Value>), String> {
+    let t0 = Instant::now();
+    let mut seen = Vec::new();
+    loop {
+        let st = relayer_status(module, since)?;
+        for ev in st["events"].as_array().cloned().unwrap_or_default() {
+            let event = ev["event"].as_str().unwrap_or("").to_string();
+            let ours = ev["job"].as_str() == Some(job);
+            if ours || event.starts_with("inflight") || event.starts_with("send") || event.contains("approval") {
+                if seen.len() < 200 {
+                    seen.push(ev.clone());
+                }
+                crate::jobs::phase("relayer", json!({ "event": event, "line": ev }));
+            }
+            if ours && (event == "job-done" || event == "job-refused") {
+                return Ok((ev, seen));
+            }
+        }
+        since = st["events_total"].as_u64().unwrap_or(since);
+        if st["running"] != true {
+            return Err(format!("{module}'s daemon stopped before it booked {job} ({}): the job stays in its inbox", short(&st)));
+        }
+        if t0.elapsed() > wait {
+            return Err(format!("{module} has not booked {job} within {} s: the job stays in its inbox (its daemon goes on with it)", wait.as_secs()));
+        }
+        std::thread::sleep(poll);
+    }
+}
+
 /// What the release needs, after a burn of counter `i` in the network session.
 fn release_handoff_text(i: u64) -> String {
     format!("Release on Sepolia, outside Basecamp for now: with the same phrase, `ferrata release --burn {i}` proves on your \
@@ -1954,14 +2043,14 @@ impl Chain {
         req["burns"] = inputs["burns"].clone();
         req["roots"] = roots["roots"].clone();
         req["now"] = roots["now"].clone();
+        if !e["relayer"].is_null() {
+            // The relayer the person chose is named in the journal: it alone is paid the relay fee.
+            req["relayer"] = e["relayer"]["address"].clone();
+            return self.release_via_relayer(&e, &mut v, &req);
+        }
         let r = match w::release_by_rule(&req)? {
             Ok((v, _)) => v,
-            Err(refusal) => {
-                return Err(match refusal["first_open"].as_u64() {
-                    Some(t) => format!("refused: vault error ReleaseDelayNotElapsed() (checked before sending: the roots that cover this burn open at Ethereum time {t})"),
-                    None => format!("refused (checked before sending): {}", refusal["error"].as_str().unwrap_or("no accepted burn root covers this burn yet: wait for the next checkpoint")),
-                });
-            }
+            Err(refusal) => return Err(release_refusal(&refusal)),
         };
         crate::jobs::phase("proving", json!({ "by": "the stand-in prover (seqnet-chain): the vault tests' mock verifier is told to accept the exact journal; no Groth16 wrap here" }));
         let proof = self.post("module.prove_release", json!({ "release": r }))?;
@@ -2002,6 +2091,87 @@ impl Chain {
             "made_by": "ferrata_bridge_module release (the wallet's rule over the accepted roots read through eth_rpc_module; the journal; the vault call), sent through tx_sender_module",
             "public_on_ethereum": ["the recipient", "the token and amount", "NOut (the release nullifier)", "the burn root used", "the time", "the sender"],
             "stand_in": proof["stand_in_prover"],
+        }))
+    }
+
+    /// The release handed to the relayer the person chose (`eth.relayer`, RFP-022 U.2): the wallet's rule over the accepted
+    /// roots read through `eth_rpc_module`, the journal naming that relayer (it alone is paid the relay fee), the release
+    /// guest proven on this machine (r0vm: a succinct receipt verified against its image id; refused if RISC0_DEV_MODE
+    /// is set here), the receipt written as a `release-succinct` job into the relayer daemon's inbox, then the relayer
+    /// module's own lines followed (`<module>.status`): it wraps the receipt to Groth16 and sends `release` through
+    /// `tx_sender_module`, which waits for the relayer's approval in the Logos signer. The outcome is the vault's: the
+    /// nullifier used and the recipient paid, read through `eth_rpc_module`.
+    fn release_via_relayer(&self, e: &Value, v: &mut crate::evm::Vault, req: &Value) -> Result<Value, String> {
+        let rl = &e["relayer"];
+        let module = rl["module"].as_str().ok_or("relayer.module")?.to_string();
+        let inbox = std::path::PathBuf::from(rl["inbox"].as_str().ok_or("relayer.inbox")?);
+        let program = rl["release_program"].as_str().ok_or("relayer.release_program")?.to_string();
+        let wait = Duration::from_secs(rl["wait_s"].as_u64().unwrap_or(3600));
+        let (r, plan) = match w::release_by_rule(req)? {
+            Ok(x) => x,
+            Err(refusal) => return Err(release_refusal(&refusal)),
+        };
+        // The relayer's daemon runs, and its key is the one the journal names, before anything is proven or handed over.
+        let st = relayer_status(&module, 0)?;
+        if st["running"] != true {
+            return Err(format!("refused before proving: {module}'s daemon is not running ({}); start it first", short(&st)));
+        }
+        let since = st["events_total"].as_u64().unwrap_or(0);
+        let image = v.getter("releaseImageId")?;
+        let elf = std::fs::read(&program).map_err(|e| format!("relayer.release_program: reading {program}: {e}"))?;
+        crate::jobs::phase("proving", json!({
+            "by": "this machine (ferrata_bridge_module): the release guest run by r0vm, a succinct receipt verified against its image id; the relayer wraps it to Groth16",
+            "journal_sha256": r["journal_sha256"] }));
+        let t0 = Instant::now();
+        let proven = ferrata_wallet::release::prove(&elf, &plan.input.encode(), &plan.journal)
+            .map_err(|e| format!("the release proof failed (nothing was handed over): {e}"))?;
+        let prove_ms = t0.elapsed().as_millis() as u64;
+        if proven.dev_mode {
+            return Err("refused: RISC0_DEV_MODE is set in this process, so the receipt is not a proof; nothing was handed over".into());
+        }
+        if proven.image_id != image {
+            return Err(format!("refused: the release guest proven ({}) is not the vault's releaseImageId ({}); nothing was handed over",
+                               hex(&proven.image_id), hex(&image)));
+        }
+        let receipt: Value = serde_json::from_slice(&proven.receipt).map_err(|e| format!("the receipt: {e}"))?;
+        let name = format!("release-{}.json", &hex(&plan.nullifier).trim_start_matches("0x")[..16]);
+        let job = json!({ "kind": "release-succinct", "receipt": receipt });
+        let tmp = inbox.join(format!(".{name}.tmp"));
+        std::fs::write(&tmp, job.to_string()).map_err(|e| format!("writing the job into {}: {e}", inbox.display()))?;
+        std::fs::rename(&tmp, inbox.join(&name)).map_err(|e| format!("handing the job to {}: {e}", inbox.display()))?;
+        crate::jobs::phase("handed to the relayer", json!({
+            "module": module, "job": name, "relayer": rl["address"], "receipt_bytes": proven.receipt.len(),
+            "receipt_sha256": hex(&ferrata_bridge_core::sha256(&proven.receipt)), "prove_ms": prove_ms,
+            "what": "the relayer wraps the receipt to Groth16 and sends the release through tx_sender_module: approve it in the Logos signer as the relayer" }));
+        let recipient: [u8; 20] = fixed(&r["public"]["recipient"], "public.recipient")?;
+        let before = v.balance(&recipient)?;
+        let (outcome, lines) = follow_relayer(&module, &name, since, wait, Duration::from_secs(3))?;
+        let tx = outcome["result"]["tx"].as_str().unwrap_or("").to_string();
+        if outcome["event"] != "job-done" {
+            return Err(format!("the relayer refused the release ({}): {}", name, outcome["reason"].as_str().unwrap_or("no reason given")));
+        }
+        let used = v.nullifier_used(&plan.nullifier)?;
+        let after = v.balance(&recipient)?;
+        let paid = crate::evm::as_u128(&after)?.saturating_sub(crate::evm::as_u128(&before)?);
+        let block = if tx.is_empty() { Value::Null } else { v.receipt(&tx, 20).map(|rc| rc["blockNumber"].clone()).unwrap_or(Value::Null) };
+        Ok(json!({
+            "settled": used && paid > 0,
+            "what": if used && paid > 0 { Value::Null } else { json!(format!("the relayer reported the release sent ({tx}), but the vault shows nullifier used {used}, paid {paid} wei")) },
+            "tx_hash": tx,
+            "block": block,
+            "recipient": hex(&recipient),
+            "paid_wei": paid.to_string(),
+            "nullifier": hex(&plan.nullifier),
+            "nullifier_used": used,
+            "sent_by": format!("{} ({module}) through Logos Core's tx_sender_module, after its approval in the Logos signer", rl["address"].as_str().unwrap_or("")),
+            "relayer": { "module": module, "address": rl["address"], "job": name, "result": outcome["result"], "lines": lines },
+            "proof": { "by": "this machine, r0vm (succinct)", "prove_ms": prove_ms, "image_id": hex(&proven.image_id),
+                       "receipt_bytes": proven.receipt.len(), "wrapped_by": "the relayer (Groth16)" },
+            "picked": r["picked"],
+            "journal_sha256": r["journal_sha256"],
+            "eth": v.report(),
+            "made_by": "ferrata_bridge_module release (the wallet's rule over the accepted roots read through eth_rpc_module; the journal naming the relayer; the proof), handed to the relayer module",
+            "public_on_ethereum": ["the recipient", "the token and amount", "NOut (the release nullifier)", "the burn root used", "the time", "the relayer"],
         }))
     }
 
@@ -2732,5 +2902,82 @@ mod tests {
         refuse_while_unmined(&mut v, &json!({ "denomination": 0, "again": true })).expect("the person's own decision: sent anyway");
         *crate::send::fake::MINED.lock().unwrap() = true;
         refuse_while_unmined(&mut v, &json!({ "denomination": 0 })).expect("mined since: nothing to wait for");
+    }
+}
+
+#[cfg(test)]
+mod relayer_tests {
+    use super::*;
+    use crate::jobs::tests::serial;
+    use crate::send::fake;
+
+    fn dir() -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("ferrata-relayer-of-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("release.bin"), b"elf").unwrap();
+        d
+    }
+
+    #[test]
+    fn the_relayer_is_a_module_an_address_an_inbox_and_the_release_guest() {
+        let d = dir();
+        let (inbox, prog) = (d.to_str().unwrap().to_string(), d.join("release.bin").to_str().unwrap().to_string());
+        let ok = relayer_of(&json!({ "address": format!("0x{}", "AB".repeat(20)), "inbox": inbox, "release_program": prog })).unwrap();
+        assert_eq!(ok["module"], "ferrata_relayer_module");
+        assert_eq!(ok["address"], format!("0x{}", "ab".repeat(20)), "lowercased");
+        assert_eq!(ok["wait_s"], 3600);
+        assert!(relayer_of(&Value::Null).unwrap().is_null(), "no relayer: null");
+        let bad = |v: Value| relayer_of(&v).unwrap_err();
+        let a = format!("0x{}", "ab".repeat(20));
+        assert!(bad(json!({ "module": "x;rm", "address": a, "inbox": inbox, "release_program": prog })).starts_with("relayer.module"));
+        assert!(bad(json!({ "address": "0x1234", "inbox": inbox, "release_program": prog })).contains("20 bytes"));
+        assert!(bad(json!({ "address": a, "inbox": "inbox", "release_program": prog })).contains("not an absolute path"));
+        assert!(bad(json!({ "address": a, "inbox": inbox, "release_program": format!("{prog}.missing") })).contains("no such file"));
+        assert!(bad(json!({ "address": a, "release_program": prog })).starts_with("relayer.inbox"));
+    }
+
+    fn line(event: &str, job: &str, extra: Value) -> Value {
+        let mut v = json!({ "t": "2026-12-22T00:00:00Z", "event": event, "job": job });
+        if let (Some(o), Some(e)) = (v.as_object_mut(), extra.as_object()) {
+            o.extend(e.clone());
+        }
+        v
+    }
+
+    #[test]
+    fn the_relayer_is_followed_from_its_line_count_until_it_books_the_job() {
+        let _g = serial();
+        fake::install();
+        fake::RELAYER_SINCE.lock().unwrap().clear();
+        *fake::RELAYER.lock().unwrap() = vec![
+            json!({ "running": true, "events_total": 7, "events": [line("job-deferred", "release-1.json", json!({ "reason": "wrapping" })),
+                                                                     line("job-done", "checkpoint.json", json!({}))] }),
+            json!({ "running": true, "events_total": 9, "events": [line("send-approved", "release-1.json", json!({})),
+                                                                     line("job-done", "release-1.json", json!({ "result": { "kind": "release", "tx": "0xabc" } }))] }),
+        ];
+        let (done, lines) = follow_relayer("ferrata_relayer_module", "release-1.json", 5, Duration::from_secs(5), Duration::from_millis(5)).unwrap();
+        assert_eq!(done["event"], "job-done");
+        assert_eq!(done["result"]["tx"], "0xabc");
+        // Another job's line is not this job's outcome; every line naming the job is kept.
+        assert_eq!(lines.iter().filter(|l| l["job"] == "release-1.json").count(), 3);
+        assert_eq!(*fake::RELAYER_SINCE.lock().unwrap(), vec![5, 7], "each poll from the lines already read");
+    }
+
+    #[test]
+    fn a_refused_job_ends_the_wait_and_a_stopped_daemon_is_an_error() {
+        let _g = serial();
+        fake::install();
+        *fake::RELAYER.lock().unwrap() =
+            vec![json!({ "running": true, "events_total": 1, "events": [line("job-refused", "release-2.json", json!({ "reason": "refused: NullifierAlreadyUsed" }))] })];
+        let (r, _) = follow_relayer("ferrata_relayer_module", "release-2.json", 0, Duration::from_secs(5), Duration::from_millis(5)).unwrap();
+        assert_eq!(r["event"], "job-refused");
+        *fake::RELAYER.lock().unwrap() = vec![json!({ "running": false, "events_total": 3, "events": [], "exit": 1 })];
+        let e = follow_relayer("ferrata_relayer_module", "release-3.json", 0, Duration::from_secs(5), Duration::from_millis(5)).unwrap_err();
+        assert!(e.contains("stopped before it booked release-3.json"), "{e}");
+        *fake::RELAYER.lock().unwrap() = vec![json!({ "running": true, "events_total": 3, "events": [] })];
+        let e = follow_relayer("ferrata_relayer_module", "release-4.json", 0, Duration::from_millis(30), Duration::from_millis(5)).unwrap_err();
+        assert!(e.contains("has not booked release-4.json"), "{e}");
+        assert_eq!(release_refusal(&json!({ "first_open": 42 })),
+                   "refused: vault error ReleaseDelayNotElapsed() (checked before sending: the roots that cover this burn open at Ethereum time 42)");
     }
 }

@@ -498,7 +498,20 @@ pub(crate) mod fake {
     /// `FERRATA_DEPLOYMENTS` for the tests: the test vault `0x0202…` on Sepolia's chain id and on chain 1.
     pub(crate) static DEPLOYMENTS: Mutex<Option<String>> = Mutex::new(None);
 
+    /// The relayer module's `status` replies, in order (the last one repeated), and the `since` each call asked for.
+    pub(crate) static RELAYER: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+    pub(crate) static RELAYER_SINCE: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
     fn call(module: &str, method: &str, args: &Value, _t: u64) -> Result<String, String> {
+        if module == "ferrata_relayer_module" {
+            assert_eq!(method, "status");
+            let a: Value = serde_json::from_str(args[0].as_str().unwrap()).unwrap();
+            RELAYER_SINCE.lock().unwrap().push(a["since"].as_u64().unwrap());
+            let mut q = RELAYER.lock().unwrap();
+            let v = if q.len() > 1 { q.remove(0) } else { q[0].clone() };
+            // As the module answers: one JSON string.
+            return Ok(json!(v.to_string()).to_string());
+        }
         assert_eq!(module, TX_SENDER);
         match method {
             "prepare" => {
