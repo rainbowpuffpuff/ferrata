@@ -29,6 +29,7 @@ pub mod gasdrop_net;
 pub mod flow;
 pub mod lez;
 pub mod lezver;
+pub mod logos_eth;
 pub mod logos_send;
 pub mod privacy;
 pub mod relayer;

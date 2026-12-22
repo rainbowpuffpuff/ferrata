@@ -59,7 +59,7 @@ ferrata-lez-wire = { path = "../lez/wire" }
 ferrata-core = { path = "../crates/ferrata-core", default-features = false }
 # The wallet rules and bridge calls the tool shares with ferrata_bridge_module (one implementation):
 # the release rule, the claim builder, the root import, the release guest run (`prove`).
-ferrata-wallet = { path = "wallet", features = ["prove"] }
+ferrata-wallet = { path = "wallet", features = ["prove", "lezcore"] }
 
 # LEZ by path (v0.4.0-rc1, commit 1806e87), as lez/live/driver links it. The wallet library (with `common`, the
 # sequencer's RPC client and the key trees) only with the `lez-wallet` feature: it links LEZ's node-side crates
@@ -82,6 +82,9 @@ ferrata-spectests = { path = "../crates/ferrata-spectests", optional = true }
 
 # Ethereum: keystore, signing, JSON-RPC and ABI.
 alloy = { version = "1", features = ["contract", "provider-http", "rpc-types", "signer-local", "signer-keystore", "network"] }
+# --eth-via eth_rpc_module (src/logos_eth.rs): an alloy transport whose requests go to Logos Core's eth_rpc_module.
+alloy-json-rpc = "1"
+tower = "0.5"
 # Executes or proves the release guest in r0vm 3.0.5 (installed with rzup), over IPC, as bridge/e2e does.
 risc0-zkvm = { version = "=3.0.5", default-features = false, features = ["client"] }
 # The relayer wraps a holder's succinct release receipt: identity_p254 through r0vm, the Groth16 step's

@@ -10,9 +10,11 @@
 //! `start` ends with `stop` after the round in progress, as SIGTERM ends the binary; `stop` names the
 //! reason the `stop` line gives (a caller standing in for the binary passes the signal it received).
 //!
-//! The LEZ side without LEZ's wallet: `--lez-devnet` (the mini-app devnet's zone, a stand-in); `--sequencer`
-//! is refused by this build. Ethereum keys as for the binary: a keystore file and its password file, or
-//! `--unlocked` on a local anvil.
+//! The LEZ side without LEZ's wallet: `--lez-core` (the operator's own LEZ node in the same Logos Core, through its
+//! `lez_core` module: history, actor states and root imports, RFP-022 U.3) or `--lez-devnet` (the mini-app devnet's
+//! zone, a stand-in); `--sequencer` is refused by this build. Ethereum through the daemon's own JSON-RPC client
+//! (`--eth-rpc`) or through Logos Core's `eth_rpc_module` (`--eth-via eth_rpc_module`). Ethereum keys as for the
+//! binary: a keystore file and its password file, `--unlocked` on a local anvil, or `--send-via logos`.
 
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -37,9 +39,11 @@ pub fn version() -> String {
         "module": "ferrata_relayer_module",
         "version": env!("CARGO_PKG_VERSION"),
         "relayer": serde_json::from_str::<Value>(STAGED).unwrap_or(Value::Null),
-        // Staged without the `lez-wallet` feature: the zone is the devnet's (`--lez-devnet`).
+        // Staged without the `lez-wallet` feature: the zone is the operator's node through `lez_core` (`--lez-core`)
+        // or the devnet's (`--lez-devnet`); Ethereum through the daemon's client or `eth_rpc_module` (`--eth-via`).
         "lez_wallet": false,
-        "zones": ["devnet"],
+        "zones": ["lez_core", "devnet"],
+        "eth_via": ["rpc", "eth_rpc_module"],
         "methods": METHODS,
     })
     .to_string()

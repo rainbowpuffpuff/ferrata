@@ -986,9 +986,9 @@ impl Credit for crate::lez::Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             crate::lez::Zone::Sequencer(s) => s.credit(to, keys, amount).await,
-            crate::lez::Zone::Devnet(_) => {
+            crate::lez::Zone::Devnet(_) | crate::lez::Zone::LezCore(_) => {
                 let _ = (to, keys, amount);
-                bail!("refused: the devnet's zone sends no native credit (gas drops need a sequencer)")
+                bail!("refused: gas drops need a sequencer and the relayer's LEZ wallet (--sequencer); the {} zone sends no native credit", self.kind())
             }
         }
     }
@@ -997,7 +997,7 @@ impl Credit for crate::lez::Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             crate::lez::Zone::Sequencer(s) => s.drop_nonce().await,
-            crate::lez::Zone::Devnet(_) => Ok(None),
+            crate::lez::Zone::Devnet(_) | crate::lez::Zone::LezCore(_) => Ok(None),
         }
     }
 
@@ -1005,9 +1005,9 @@ impl Credit for crate::lez::Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             crate::lez::Zone::Sequencer(s) => s.credit_on(to, keys, amount, on).await,
-            crate::lez::Zone::Devnet(_) => {
+            crate::lez::Zone::Devnet(_) | crate::lez::Zone::LezCore(_) => {
                 let _ = (to, keys, amount, on);
-                bail!("refused: the devnet's zone sends no native credit (gas drops need a sequencer)")
+                bail!("refused: gas drops need a sequencer and the relayer's LEZ wallet (--sequencer); the {} zone sends no native credit", self.kind())
             }
         }
     }
@@ -1016,9 +1016,9 @@ impl Credit for crate::lez::Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             crate::lez::Zone::Sequencer(s) => s.credit_fate(tx).await,
-            crate::lez::Zone::Devnet(_) => {
+            crate::lez::Zone::Devnet(_) | crate::lez::Zone::LezCore(_) => {
                 let _ = tx;
-                bail!("the devnet's zone sends no native credit (gas drops need a sequencer)")
+                bail!("the {} zone sends no native credit (gas drops need a sequencer)", self.kind())
             }
         }
     }

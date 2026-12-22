@@ -286,14 +286,16 @@ jobs:
           cargo test --locked --lib attest
           RISC0_DEV_MODE=1 cargo test --locked --test attest_faults -- --nocapture
       # Every CLI library test, without the module filters above (deposits, privacy, codes, units, seed, scan, flow, lez
-      # and logos_send included), and the wallet crate's own tests. The build above has already compiled this workspace.
+      # with its lez_core zone, logos_send and logos_eth included), and the wallet crate's own tests. The build above has
+      # already compiled this workspace.
       - name: The CLI library, unfiltered, and ferrata-wallet
         timeout-minutes: 30
         working-directory: cli
         run: |
           export RISC0_HOME="$HOME/risc0-home-lez"
           cargo test --locked --lib
-          cargo test --locked -p ferrata-wallet
+          # With `lezcore`: the bridge program's history read through Logos Core's lez_core (src/lezcore.rs, RFP-022 U.3).
+          cargo test --locked -p ferrata-wallet --features lezcore
           # The version check before signing (src/lezver.rs) through the binary, against loopback stand-ins.
           cargo test --locked --test lez_version
       # The checkpoint and attestor core and the attestor CLI's tests, at the core crates' declared Rust 1.88 minimum.

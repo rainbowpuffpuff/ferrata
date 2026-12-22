@@ -156,7 +156,11 @@ impl Scan {
                 if Some(b[0].hash) == self.last_hash {
                     Ok(())
                 } else {
-                    Err(format!("block {at} is now {}, read before as {}", hex(&b[0].hash), self.last_hash.map_or("-".into(), |h| hex(&h))))
+                    Err(format!(
+                        "block {at} is now {}, read before as {}",
+                        hex(&b[0].hash),
+                        self.last_hash.map_or("-".into(), |h| hex(&h))
+                    ))
                 }
             };
             if let Err(why) = same {
@@ -200,7 +204,8 @@ impl Scan {
             from = to + 1;
         }
         // The kept calls first, then the newer ones, in chain order.
-        let mut all = Scan { program: self.program, next: view.next, last_hash: view.last_hash, ..Scan::new(self.program) };
+        let mut all =
+            Scan { program: self.program, next: view.next, last_hash: view.last_hash, ..Scan::new(self.program) };
         all.applied = self.applied.iter().chain(&view.applied).cloned().collect();
         all.refused = self.refused.iter().chain(&view.refused).cloned().collect();
         all.touched = self.touched.union(&view.touched).copied().collect();
@@ -238,7 +243,8 @@ impl Scan {
                     out.applied.push(Seen {
                         program: self.program,
                         account: *account,
-                        message: borsh::to_vec(&BridgeMessage::burn(record.config_id, &record.note)).map_err(|e| e.to_string())?,
+                        message: borsh::to_vec(&BridgeMessage::burn(record.config_id, &record.note))
+                            .map_err(|e| e.to_string())?,
                     });
                 }
             }
@@ -303,7 +309,8 @@ pub fn blocks(call: &mut Call<'_>, from: u64, to: u64, r: &mut Round) -> Result<
     let n = to - from + 1;
     let reply = call("getBlocks", &json!([(to + 1).to_string(), n.to_string()]))?;
     r.calls += 1;
-    let v: Value = serde_json::from_str(&reply).map_err(|e| format!("getBlocks({}, {n}): not JSON ({e}): {}", to + 1, cut(&reply)))?;
+    let v: Value = serde_json::from_str(&reply)
+        .map_err(|e| format!("getBlocks({}, {n}): not JSON ({e}): {}", to + 1, cut(&reply)))?;
     let arr = v.as_array().ok_or_else(|| format!("getBlocks({}, {n}): not a list: {}", to + 1, cut(&reply)))?;
     let mut out = arr.iter().map(parse_block).collect::<Result<Vec<_>, _>>()?;
     out.sort_by_key(|b| b.id);
@@ -313,7 +320,12 @@ pub fn blocks(call: &mut Call<'_>, from: u64, to: u64, r: &mut Round) -> Result<
     }
     for w in out.windows(2) {
         if w[1].prev != w[0].hash {
-            return Err(format!("block {} does not name block {} ({}) as its parent", w[1].id, w[0].id, hex(&w[0].hash)));
+            return Err(format!(
+                "block {} does not name block {} ({}) as its parent",
+                w[1].id,
+                w[0].id,
+                hex(&w[0].hash)
+            ));
         }
     }
     r.blocks_read += n;
@@ -322,7 +334,10 @@ pub fn blocks(call: &mut Call<'_>, from: u64, to: u64, r: &mut Round) -> Result<
 
 /// One block of `lez_core`'s JSON.
 pub fn parse_block(v: &Value) -> Result<Block, String> {
-    let id = v["block_id"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| format!("a block without block_id: {}", cut(&v.to_string())))?;
+    let id = v["block_id"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("a block without block_id: {}", cut(&v.to_string())))?;
     let txs = v["transactions"].as_array().ok_or_else(|| format!("block {id}: no transactions"))?;
     Ok(Block {
         id,
@@ -358,7 +373,11 @@ fn parse_tx(block: u64, t: &Value) -> Result<Tx, String> {
         (None, vec![])
     } else {
         (
-            Some(id32(t["program_account_id"].as_str().ok_or_else(|| format!("block {block}: {hash} without program_account_id"))?)?),
+            Some(id32(
+                t["program_account_id"]
+                    .as_str()
+                    .ok_or_else(|| format!("block {block}: {hash} without program_account_id"))?,
+            )?),
             unhex(t["message"].as_str().ok_or_else(|| format!("block {block}: {hash} without message"))?)?,
         )
     };
@@ -372,7 +391,8 @@ pub fn actor_state(reply: &str, program: &[u8; 32]) -> Result<Option<Vec<u8>>, S
         return Ok(None);
     }
     let v: Value = serde_json::from_str(reply).map_err(|e| format!("an account: not JSON ({e}): {}", cut(reply)))?;
-    let states = v["actor_states"].as_array().ok_or_else(|| format!("an account without actor_states: {}", cut(reply)))?;
+    let states =
+        v["actor_states"].as_array().ok_or_else(|| format!("an account without actor_states: {}", cut(reply)))?;
     for s in states {
         if id32(s["program"].as_str().unwrap_or_default()).ok() == Some(*program) {
             return Ok(Some(unhex(s["data"].as_str().unwrap_or_default())?));
@@ -429,7 +449,10 @@ pub fn unhex(s: &str) -> Result<Vec<u8>, String> {
     if h.len() % 2 != 0 {
         return Err(format!("odd hex: {}", cut(s)));
     }
-    (0..h.len()).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).map_err(|_| format!("not hex: {}", cut(s)))).collect()
+    (0..h.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).map_err(|_| format!("not hex: {}", cut(s))))
+        .collect()
 }
 
 fn cut(s: &str) -> String {
@@ -488,8 +511,11 @@ mod tests {
         fn push_salted(&mut self, txs: Vec<Value>, tier: &str, salt: u8) {
             let id = self.blocks.len() as u64 + 1;
             let prev = if id == 1 { [0; 32] } else { id32(self.blocks[&(id - 1)]["hash"].as_str().unwrap()).unwrap() };
-            self.blocks.insert(id, json!({"block_id": id.to_string(), "hash": hex(&h(id, salt)), "prev_block_hash": hex(&prev),
-                "timestamp": "0", "bedrock_status": tier, "transactions": txs}));
+            self.blocks.insert(
+                id,
+                json!({"block_id": id.to_string(), "hash": hex(&h(id, salt)), "prev_block_hash": hex(&prev),
+                "timestamp": "0", "bedrock_status": tier, "transactions": txs}),
+            );
         }
         fn call(&mut self, method: &str, args: &Value) -> Result<String, String> {
             self.log.push((method.to_string(), args.clone()));
@@ -499,9 +525,12 @@ mod tests {
                     let before: u64 = args[0].as_str().ok_or("expected string at arg0")?.parse().unwrap();
                     let limit: u64 = args[1].as_str().ok_or("expected string at arg1")?.parse().unwrap();
                     let lo = (before - 1).saturating_sub(limit - 1).max(1);
-                    Ok(Value::Array((lo..before).rev().filter_map(|i| self.blocks.get(&i).cloned()).collect()).to_string())
+                    Ok(Value::Array((lo..before).rev().filter_map(|i| self.blocks.get(&i).cloned()).collect())
+                        .to_string())
                 }
-                "getAccount" => Ok(self.accounts.get(args[0].as_str().unwrap()).map_or(String::new(), |v| v.to_string())),
+                "getAccount" => {
+                    Ok(self.accounts.get(args[0].as_str().unwrap()).map_or(String::new(), |v| v.to_string()))
+                }
                 m => Err(format!("unexpected {m}")),
             }
         }
@@ -578,7 +607,10 @@ mod tests {
         z.push_salted(vec![public(&P, b"B", true)], "Pending", 1);
         let (r, all) = round(&mut z, &mut s, Tier::Pending);
         assert!(r.rescanned.as_deref().unwrap().contains("block 2 is now"));
-        assert_eq!(all.applied.iter().map(|c| c.message.clone()).collect::<Vec<_>>(), vec![b"a".to_vec(), b"B".to_vec()]);
+        assert_eq!(
+            all.applied.iter().map(|c| c.message.clone()).collect::<Vec<_>>(),
+            vec![b"a".to_vec(), b"B".to_vec()]
+        );
     }
 
     #[test]
@@ -604,7 +636,9 @@ mod tests {
         assert_eq!(r.private_txs, 1);
         assert_eq!(all.applied.len(), 1);
         assert_eq!(all.applied[0].message, borsh::to_vec(&BridgeMessage::burn([8; 32], &note)).unwrap());
-        assert!(all.touched.contains(&burn_acct) && all.touched.contains(&[0x43; 32]) && !all.touched.contains(&[0x44; 32]));
+        assert!(
+            all.touched.contains(&burn_acct) && all.touched.contains(&[0x43; 32]) && !all.touched.contains(&[0x44; 32])
+        );
     }
 
     #[test]
@@ -621,7 +655,8 @@ mod tests {
         // No block at all: the sequencer answered 0, nothing to read.
         let (r, _) = Scan::new(P).round(&mut c, Tier::Pending).unwrap();
         assert_eq!(r.tip, 0);
-        let mut c = |m: &str, _: &Value| if m == "getLastFinalizedBlockId" { Ok(String::new()) } else { Err("x".into()) };
+        let mut c =
+            |m: &str, _: &Value| if m == "getLastFinalizedBlockId" { Ok(String::new()) } else { Err("x".into()) };
         assert!(Scan::new(P).round(&mut c, Tier::Pending).unwrap_err().contains("no sequencer"));
     }
 }
