@@ -1,0 +1,312 @@
+2026-12-22T15:07:02.368684Z  INFO sequencer_service: Starting with config config={"home":"work/seq-0","max_num_tx_in_block":20,"mempool_max_size":10000,"mempool_max_per_account":16,"block_create_timeout":"10s","retry_pending_blocks_timeout":"7s","bedrock_config":{"channel_id":"0101010101010101010101010101010101010101010101010101010101010101","node_url":"http://127.0.0.1:18080/","auth":null,"priority_fee_percent":12,"stale_refund_slots":300,"backfill_batch_slots":10000},"genesis":{"channel_params":{"minimum_sequencer_stake":149,"posting_timeframe":60,"posting_timeout":25,"max_block_size":1048576,"finality_depth":35},"actions":[{"supply_account":{"recipient":{"identified":{"key":"00f00d1e62fa5278307fbde46d84a022f571caff20c157b2831884cc3cc2ae4c29"}},"balance":10000}},{"supply_account":{"recipient":{"identified":{"key":"000223ea30d102c2f066dca058325ee30af21c23cf4dd9a16c3e4ab190ba0b49cb"}},"balance":20000}},{"supply_private_account":{"address":"44KVvzvh2ephQU9aR5snboGUXKgS1FnPYh1W4KZKwmhm","balance":10000000000000}},{"supply_private_account":{"address":"478hD6LXFTYu5gRRkWkCyXPRsWgCwAfRredoCUfxr5b9","balance":20000000000000}},{"supply_account":{"recipient":{"identified":{"key":"00346980052d24464b9669f2bd0cdec4d441c3ff3b358ffcc9477a5247a096f84c"}},"balance":10000000000000}},{"supply_account":{"recipient":{"identified":{"key":"001ad39d12ff0cd1562c4095f8f937c35292ae1955661e781dba1a6f0f7c3b99a6"}},"balance":20000000000000}}]},"metrics_listen_address":"127.0.0.1:19200","gossip":{"listen_addr":"/ip4/127.0.0.1/udp/19100/quic-v1","bootstrap_peers":["/ip4/127.0.0.1/udp/19101/quic-v1","/ip4/127.0.0.1/udp/19102/quic-v1","/ip4/127.0.0.1/udp/19103/quic-v1"]}} channel_signing_key_file=work/seq-0/channel_signing_key funding_public_key=2e03b2eff5a45478e7e79668d2a146cf2c5c7925bce927f2b1c67f2ab4fc0d26
+2026-12-22T15:07:02.384613Z  INFO sequencer_service: Storage Actor spawned
+2026-12-22T15:07:02.384672Z  INFO sequencer_service: Bedrock Sharding Pool Actor spawned
+2026-12-22T15:07:02.384733Z  INFO sequencer_service: Channel signing key loaded public_key=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:07:02.384913Z  INFO sequencer_service: Stake Config PubSub Actor spawned
+2026-12-22T15:07:02.385192Z  INFO sequencer_service: Slasher Actor spawned
+2026-12-22T15:07:02.385212Z  INFO sequencer_service: Channel Signing Actor spawned
+2026-12-22T15:07:02.386309Z  INFO logos_blockchain::zone_sdk::sequencer: Starting fresh (no checkpoint)
+2026-12-22T15:07:02.386865Z  INFO logos_blockchain::zone_sdk::sequencer: Sequencer connected: tip=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b), lib=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b)
+2026-12-22T15:07:02.528078Z  INFO sequencer_genesis: Genesis fingerprint fingerprint=0b74f01afbc90b4b8b1701ebca7e84cd1c5f2094e019e3d6e4ff518f11f706c7
+2026-12-22T15:07:02.528172Z  INFO sequencer_executor_actor::actor::state: No stored channel view; starting on the final tier
+2026-12-22T15:07:02.528866Z  INFO sequencer_executor_actor::actor::state: Channel does not exist yet; starting it as channel creator
+2026-12-22T15:07:02.528965Z  INFO logos_blockchain::zone_sdk::sequencer: Restoring from checkpoint: 0 pending txs, lib=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b), lib_slot=Slot(0)
+2026-12-22T15:07:02.529623Z  INFO logos_blockchain::zone_sdk::sequencer: Sequencer connected: tip=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b), lib=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b)
+2026-12-22T15:07:04.644328Z  INFO sequencer_genesis: Genesis fingerprint fingerprint=0b74f01afbc90b4b8b1701ebca7e84cd1c5f2094e019e3d6e4ff518f11f706c7
+2026-12-22T15:07:05.356594Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=1 size_bytes=5599
+2026-12-22T15:07:05.903935Z  INFO sequencer_executor_actor::actor::state::online: Producer reward account (stake ownership) reward_account=s8Mwd2d5WhFfDBszFQzkThat3VYS6WYU6rYbUXYKoQF
+2026-12-22T15:07:05.904719Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true
+2026-12-22T15:07:05.908221Z  INFO sequencer_service: Executor Actor spawned
+2026-12-22T15:07:05.909450Z  INFO libp2p_swarm: local_peer_id=12D3KooWJSA9HeR68tD1oz43ybMwSxWySKRV9euGdzCxdt9iqBue
+2026-12-22T15:07:05.909825Z  INFO sequencer_gossip_actor::actor: Gossip listening listen_addrs=[/ip4/127.0.0.1/udp/19100/quic-v1] peer_id=12D3KooWJSA9HeR68tD1oz43ybMwSxWySKRV9euGdzCxdt9iqBue
+2026-12-22T15:07:05.909941Z  INFO sequencer_service: Gossip network started peer_id=12D3KooWJSA9HeR68tD1oz43ybMwSxWySKRV9euGdzCxdt9iqBue
+2026-12-22T15:07:05.909965Z  INFO sequencer_service: Gossip Actor spawned
+2026-12-22T15:07:05.910018Z  INFO sequencer_rpc_server_actor::actor: Starting RPC server addr=127.0.0.1:19300
+2026-12-22T15:07:05.910045Z  INFO sequencer_service: RPC Server Actor spawned
+2026-12-22T15:07:05.910055Z  INFO sequencer_service: Block production scheduler started
+2026-12-22T15:07:11.558693Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3114750 ends_at_slot=3114750
+2026-12-22T15:07:16.022293Z  INFO sequencer_core: Created block transactions=2 elapsed=110.841168ms
+2026-12-22T15:07:16.022333Z  INFO sequencer_core: Publishing block block_id=2 pin=09e0278bb862d5035c4110a099c646766835c82796be4574f41390b05bad7fda
+2026-12-22T15:07:16.201942Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([38, 111, 179, 103, 204, 191, 131, 135, 51, 199, 65, 24, 22, 129, 126, 224, 216, 30, 195, 157, 128, 166, 10, 200, 122, 48, 24, 191, 110, 191, 24, 96])
+2026-12-22T15:07:16.201981Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=2 size_bytes=724
+2026-12-22T15:07:16.319632Z  INFO sequencer_executor_actor::actor: Block created block_id=2 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:07:19.467500Z  INFO sequencer_core::logging: Channel update adopted=none finalized=1..=1 (1) head=2
+2026-12-22T15:07:26.038373Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=da68816ebd7989a87b6b0c00ca730471e185b02d2d859166c328183b1028e070
+2026-12-22T15:07:26.145177Z  INFO sequencer_core: Created block transactions=3 elapsed=233.691468ms
+2026-12-22T15:07:26.145226Z  INFO sequencer_core: Publishing block block_id=3 pin=dfee2098d711d54bc1daabd9880a11d0bec67a2e858b41f74ad4a47446d97c07
+2026-12-22T15:07:26.325019Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([68, 64, 113, 235, 255, 31, 157, 53, 82, 204, 72, 56, 214, 252, 220, 231, 192, 234, 205, 228, 152, 136, 62, 189, 25, 143, 26, 172, 88, 190, 96, 47])
+2026-12-22T15:07:26.325056Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=3 size_bytes=1850
+2026-12-22T15:07:26.741132Z  INFO sequencer_core: Channel-config draft needs only our own signature draft_tx_hash=a3ed857d39fda389165a6d573432d832dd9f0cd629f23898dc572367443dcc34
+2026-12-22T15:07:26.741525Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([163, 237, 133, 125, 57, 253, 163, 137, 22, 90, 109, 87, 52, 50, 216, 50, 221, 159, 12, 214, 41, 242, 56, 152, 220, 87, 35, 103, 68, 61, 204, 52])
+2026-12-22T15:07:26.741617Z  INFO sequencer_executor_actor::actor: Block created block_id=3 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:07:27.473755Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:07:27.473817Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3114755 ends_at_slot=3114815
+2026-12-22T15:07:31.453436Z  INFO sequencer_core::logging: Channel update adopted=none finalized=2..=2 (1) head=3
+2026-12-22T15:07:31.458086Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:07:35.454035Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:07:36.016972Z  INFO sequencer_core: Created block transactions=2 elapsed=105.278578ms
+2026-12-22T15:07:36.017011Z  INFO sequencer_core: Publishing block block_id=4 pin=aaa502cb37a8f35e88a78660ea5c76844fabd49606a2169dc8c8240528231a1f
+2026-12-22T15:07:36.196322Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([172, 218, 243, 242, 41, 203, 92, 83, 95, 179, 25, 138, 165, 149, 161, 88, 183, 213, 8, 51, 122, 254, 183, 108, 103, 147, 186, 147, 95, 59, 215, 157])
+2026-12-22T15:07:36.196361Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=4 size_bytes=724
+2026-12-22T15:07:36.303774Z  INFO sequencer_executor_actor::actor: Block created block_id=4 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:07:39.459655Z  INFO sequencer_core::logging: Channel update adopted=none finalized=3..=3 (1) head=4
+2026-12-22T15:07:46.018711Z  INFO sequencer_core: Created block transactions=2 elapsed=107.774414ms
+2026-12-22T15:07:46.018752Z  INFO sequencer_core: Publishing block block_id=5 pin=a6f448827ad414a010def1f53ad5877b1da58ab8f304250153576579d985d895
+2026-12-22T15:07:46.200738Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([121, 173, 105, 89, 46, 234, 52, 137, 86, 213, 0, 252, 52, 51, 165, 23, 174, 69, 166, 190, 28, 251, 13, 53, 180, 220, 92, 39, 34, 144, 135, 109])
+2026-12-22T15:07:46.200773Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=5 size_bytes=724
+2026-12-22T15:07:46.490771Z  INFO sequencer_core: Channel-config draft needs only our own signature draft_tx_hash=2d4b9e4d1b35f28fddcde308cc0d238018151f1ae2ceb7bae942983dab82265e
+2026-12-22T15:07:46.491205Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([45, 75, 158, 77, 27, 53, 242, 143, 221, 205, 227, 8, 204, 13, 35, 128, 24, 21, 31, 26, 226, 206, 183, 186, 233, 66, 152, 61, 171, 130, 38, 94])
+2026-12-22T15:07:46.491307Z  INFO sequencer_executor_actor::actor: Block created block_id=5 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:07:47.466810Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:07:47.466855Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3114760 ends_at_slot=3114820
+2026-12-22T15:07:51.451894Z  INFO sequencer_core::logging: Channel update adopted=none finalized=4..=4 (1) head=5
+2026-12-22T15:07:51.457209Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:07:55.462114Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:07:56.037636Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=e7a0d77ca0fdc14c75c9b9159ac75870487214cbf2c04d5bcdb72e5b73b5d9d3
+2026-12-22T15:07:56.141139Z  INFO sequencer_core: Created block transactions=3 elapsed=230.299548ms
+2026-12-22T15:07:56.141189Z  INFO sequencer_core: Publishing block block_id=6 pin=9aa58c8eb91bafe7b2359bd5d3b745d243c84d3b06218c168812ad57b807017a
+2026-12-22T15:07:56.323347Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([87, 237, 85, 53, 137, 137, 215, 36, 165, 196, 230, 26, 101, 153, 136, 99, 101, 74, 160, 54, 77, 183, 14, 198, 142, 22, 15, 138, 22, 126, 100, 187])
+2026-12-22T15:07:56.323385Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=6 size_bytes=1850
+2026-12-22T15:07:56.557815Z  INFO sequencer_executor_actor::actor: Block created block_id=6 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:07:59.460882Z  INFO sequencer_core::logging: Channel update adopted=none finalized=5..=5 (1) head=6
+2026-12-22T15:08:06.016716Z  INFO sequencer_core: Created block transactions=2 elapsed=105.75444ms
+2026-12-22T15:08:06.016756Z  INFO sequencer_core: Publishing block block_id=7 pin=21ce02dcb315af4bcd0e28ef8bdc7c711e8f2d3e6a9562778394095e1d239685
+2026-12-22T15:08:06.195522Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([169, 183, 236, 56, 55, 67, 193, 55, 215, 164, 188, 4, 165, 17, 146, 223, 213, 6, 122, 207, 232, 78, 175, 139, 169, 173, 136, 6, 227, 230, 108, 24])
+2026-12-22T15:08:06.195559Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=7 size_bytes=724
+2026-12-22T15:08:06.303203Z  INFO sequencer_executor_actor::actor: Block created block_id=7 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:08:11.455324Z  INFO sequencer_core::logging: Channel update adopted=none finalized=6..=6 (1) head=7
+2026-12-22T15:08:16.018494Z  INFO sequencer_core: Created block transactions=2 elapsed=107.446236ms
+2026-12-22T15:08:16.018531Z  INFO sequencer_core: Publishing block block_id=8 pin=98040356f640c6a30794f3fe29d494a53e17a3b046e0c5cc6c6f8608c78b4db8
+2026-12-22T15:08:16.199194Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([112, 54, 212, 5, 93, 222, 217, 155, 132, 163, 33, 67, 213, 231, 195, 165, 16, 194, 250, 244, 223, 161, 127, 4, 122, 185, 117, 141, 250, 211, 210, 215])
+2026-12-22T15:08:16.199231Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=8 size_bytes=724
+2026-12-22T15:08:16.493197Z  INFO sequencer_core: Channel-config draft needs only our own signature draft_tx_hash=dc54964e00768c2bb72b4021d760432289259cebf889ca73f13d8af0a495d876
+2026-12-22T15:08:16.493595Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([220, 84, 150, 78, 0, 118, 140, 43, 183, 43, 64, 33, 215, 96, 67, 34, 137, 37, 156, 235, 248, 137, 202, 115, 241, 61, 138, 240, 164, 149, 216, 118])
+2026-12-22T15:08:16.493689Z  INFO sequencer_executor_actor::actor: Block created block_id=8 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:08:19.577090Z  INFO sequencer_core::logging: Channel update adopted=none finalized=7..=7 (1) head=8
+2026-12-22T15:08:19.581680Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:08:19.581716Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=false starting_slot=3114768 ends_at_slot=3114828
+2026-12-22T15:08:23.463288Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:08:27.465508Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:08:31.460395Z  INFO sequencer_core::logging: Channel update adopted=9..=9 (1) finalized=8..=8 (1) head=8
+2026-12-22T15:08:31.567888Z  INFO sequencer_core: Channel pin moved pin=cffc5c8e9e4f22678fba0f1b39d42078dc2829ea27a8fc218292b13dd77e07f7
+2026-12-22T15:08:39.472472Z  INFO sequencer_core::logging: Channel update adopted=10..=10 (1) finalized=none head=9
+2026-12-22T15:08:39.577682Z  INFO sequencer_core: Channel pin moved pin=c13d3242a05cb593c101a748263c93b142345077a6268eed00f46dae8427cc87
+2026-12-22T15:08:43.458997Z  INFO sequencer_core::logging: Channel update adopted=none finalized=9..=9 (1) head=10
+2026-12-22T15:08:51.465564Z  INFO sequencer_core::logging: Channel update adopted=11..=11 (1) finalized=10..=10 (1) head=10
+2026-12-22T15:08:51.587943Z  INFO sequencer_core: Channel pin moved pin=24ea3a9a2bcca2251444a54d64ad326e8ad5ac71bfdb8b363ba394e9efdafc35
+2026-12-22T15:08:59.471037Z  INFO sequencer_core::logging: Channel update adopted=12..=12 (1) finalized=none head=11
+2026-12-22T15:08:59.578881Z  INFO sequencer_core: Channel pin moved pin=38bdf0ecf390110103e9ebb5e2184927ab19581b6b074e2c0b4e8b9b6e92b2ab
+2026-12-22T15:09:03.455865Z  INFO sequencer_core::logging: Channel update adopted=none finalized=11..=11 (1) head=12
+2026-12-22T15:09:11.459139Z  INFO sequencer_core::logging: Channel update adopted=13..=13 (1) finalized=12..=12 (1) head=12
+2026-12-22T15:09:11.572255Z  INFO sequencer_core: Channel pin moved pin=e7b4c0f8c06a264d1579146bfa531bead7595af3c0c03b5cc7d7152e912071ab
+2026-12-22T15:09:19.471977Z  INFO sequencer_core::logging: Channel update adopted=14..=14 (1) finalized=none head=13
+2026-12-22T15:09:19.578385Z  INFO sequencer_core: Channel pin moved pin=3aeed397d293acad56e6513e9fc98f83647b79a26f2acda2c1db46d11d135369
+2026-12-22T15:09:23.452762Z  INFO sequencer_core::logging: Channel update adopted=none finalized=13..=13 (1) head=14
+2026-12-22T15:09:31.461815Z  INFO sequencer_core::logging: Channel update adopted=15..=15 (1) finalized=14..=14 (1) head=14
+2026-12-22T15:09:31.567813Z  INFO sequencer_core: Channel pin moved pin=367f1f425432579b60c636088b202d30703784152a0610c58d267b1abbc8c331
+2026-12-22T15:09:39.464410Z  INFO sequencer_core::logging: Channel update adopted=16..=16 (1) finalized=none head=15
+2026-12-22T15:09:39.569663Z  INFO sequencer_core: Channel pin moved pin=1d34aa009c34170dcc4ff83d7b7a2ec84894ef305cd7afd3180bb74989468118
+2026-12-22T15:09:43.456659Z  INFO sequencer_core::logging: Channel update adopted=none finalized=15..=15 (1) head=16
+2026-12-22T15:09:51.466866Z  INFO sequencer_core::logging: Channel update adopted=17..=17 (1) finalized=16..=16 (1) head=16
+2026-12-22T15:09:51.576579Z  INFO sequencer_core: Channel pin moved pin=d6c230f18316a64702dab110b5f0f28a89ddedf10076ce4f082e78a08b14d484
+2026-12-22T15:09:59.458657Z  INFO sequencer_core::logging: Channel update adopted=18..=18 (1) finalized=none head=17
+2026-12-22T15:09:59.571742Z  INFO sequencer_core: Channel pin moved pin=3b3372911d4a154a953462132894135f166facadfd0bddbf45047139ae9c481a
+2026-12-22T15:10:03.455004Z  INFO sequencer_core::logging: Channel update adopted=none finalized=17..=17 (1) head=18
+2026-12-22T15:10:11.459469Z  INFO sequencer_core::logging: Channel update adopted=19..=19 (1) finalized=18..=18 (1) head=18
+2026-12-22T15:10:11.564580Z  INFO sequencer_core: Channel pin moved pin=5e0331d3738a8039a11667e1a9e591579bbcf2a3dfb690622f854dfbf64dc017
+2026-12-22T15:10:19.457594Z  INFO sequencer_core::logging: Channel update adopted=20..=20 (1) finalized=none head=19
+2026-12-22T15:10:19.571843Z  INFO sequencer_core: Channel pin moved pin=01a3286f52c7d646595b6746b61d4835f8c19f3355220a867001b0c99b054219
+2026-12-22T15:10:23.453006Z  INFO sequencer_core::logging: Channel update adopted=none finalized=19..=19 (1) head=20
+2026-12-22T15:10:35.456584Z  INFO sequencer_core::logging: Channel update adopted=21..=21 (1) finalized=20..=20 (1) head=20
+2026-12-22T15:10:35.575349Z  INFO sequencer_core: Channel pin moved pin=a646b97a7263560db8758c0f4d6623aac32ccc46c285e1faf7a19ef136968f9a
+2026-12-22T15:10:39.458434Z  INFO sequencer_core::logging: Channel update adopted=22..=22 (1) finalized=none head=21
+2026-12-22T15:10:39.564652Z  INFO sequencer_core: Channel pin moved pin=8fcd5a694abd8e42b73437efa3e92a5270e1267acc450e918d03bc4488bf81e0
+2026-12-22T15:10:47.458274Z  INFO sequencer_core::logging: Channel update adopted=none finalized=21..=21 (1) head=22
+2026-12-22T15:10:51.463756Z  INFO sequencer_core::logging: Channel update adopted=23..=23 (1) finalized=22..=22 (1) head=22
+2026-12-22T15:10:51.570012Z  INFO sequencer_core: Channel pin moved pin=2df377994c5d87b9824e33a57f4093e1b662e9526f920f80a7a3c7b748b4a35e
+2026-12-22T15:10:59.466247Z  INFO sequencer_core::logging: Channel update adopted=24..=24 (1) finalized=none head=23
+2026-12-22T15:10:59.571538Z  INFO sequencer_core: Channel pin moved pin=bf310837829786b8230efcebbf06ffeccca019b527b5084b167ea6d77b168298
+2026-12-22T15:11:03.464326Z  INFO sequencer_core::logging: Channel update adopted=none finalized=23..=23 (1) head=24
+2026-12-22T15:11:11.462045Z  INFO sequencer_core::logging: Channel update adopted=25..=25 (1) finalized=24..=24 (1) head=24
+2026-12-22T15:11:11.576588Z  INFO sequencer_core: Channel pin moved pin=dcdae008090dc4bf673fa3b62493e21dc23abfcc802d703a2ed99dbf49ff560e
+2026-12-22T15:11:19.459632Z  INFO sequencer_core::logging: Channel update adopted=26..=26 (1) finalized=none head=25
+2026-12-22T15:11:19.565175Z  INFO sequencer_core: Channel pin moved pin=1e0b5a774af9b1a1565411635ab32f58765f8ba910d2460394abf7d4592b4f60
+2026-12-22T15:11:23.457132Z  INFO sequencer_core::logging: Channel update adopted=none finalized=25..=25 (1) head=26
+2026-12-22T15:11:31.467755Z  INFO sequencer_core::logging: Channel update adopted=27..=27 (1) finalized=26..=26 (1) head=26
+2026-12-22T15:11:31.569845Z  INFO sequencer_core: Channel pin moved pin=6223cb4f6aa6e6b738df2a0be9c724b0be57cde453ac342b878d9b79deb3a4d4
+2026-12-22T15:11:39.456489Z  INFO sequencer_core::logging: Channel update adopted=28..=28 (1) finalized=none head=27
+2026-12-22T15:11:39.562695Z  INFO sequencer_core: Channel pin moved pin=6ed307533705ce420706460bfbc63940f1d07e42ee99c3633a3f46eee15ed98d
+2026-12-22T15:11:43.451508Z  INFO sequencer_core::logging: Channel update adopted=none finalized=27..=27 (1) head=28
+2026-12-22T15:11:51.461737Z  INFO sequencer_core::logging: Channel update adopted=29..=29 (1) finalized=28..=28 (1) head=28
+2026-12-22T15:11:51.568425Z  INFO sequencer_core: Channel pin moved pin=ea68bd9d195d864df08e39fcd63f503fdf24356a01ed8d563686bd7b52b7e665
+2026-12-22T15:11:59.468143Z  INFO sequencer_core::logging: Channel update adopted=30..=30 (1) finalized=none head=29
+2026-12-22T15:11:59.573005Z  INFO sequencer_core: Channel pin moved pin=61ff999f397bec2c40470120ca5990c214057a4f04df2226fb0555fa7996d543
+2026-12-22T15:12:03.453836Z  INFO sequencer_core::logging: Channel update adopted=none finalized=29..=29 (1) head=30
+2026-12-22T15:12:11.467233Z  INFO sequencer_core::logging: Channel update adopted=31..=31 (1) finalized=30..=30 (1) head=30
+2026-12-22T15:12:11.575262Z  INFO sequencer_core: Channel pin moved pin=8d72041d34aa9f9caae570ee909ad873f2b50af56475c61dbd22442e862323cd
+2026-12-22T15:12:19.011006Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3114828 ends_at_slot=3114888
+2026-12-22T15:12:26.037869Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=e2c2b6dc176f2e0c563abe96fdb33f107ffbd311408ff43f647217fc463d70f9
+2026-12-22T15:12:26.143731Z  INFO sequencer_core: Created block transactions=3 elapsed=232.874992ms
+2026-12-22T15:12:26.143809Z  INFO sequencer_core: Publishing block block_id=32 pin=8d72041d34aa9f9caae570ee909ad873f2b50af56475c61dbd22442e862323cd
+2026-12-22T15:12:26.326314Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([154, 176, 232, 232, 136, 158, 189, 21, 140, 253, 179, 220, 24, 252, 78, 167, 39, 215, 2, 13, 212, 76, 23, 143, 172, 12, 243, 97, 28, 202, 197, 134])
+2026-12-22T15:12:26.326348Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=32 size_bytes=1817
+2026-12-22T15:12:26.558703Z  INFO sequencer_executor_actor::actor: Block created block_id=32 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:12:27.459449Z  INFO sequencer_core::logging: Channel update adopted=none finalized=31..=31 (1) head=32
+2026-12-22T15:12:36.015564Z  INFO sequencer_core: Created block transactions=2 elapsed=104.174524ms
+2026-12-22T15:12:36.015605Z  INFO sequencer_core: Publishing block block_id=33 pin=417da62303ac1faae71caf5c7e28bf7cc0e65a7ca463ec1a273d1ed5181427ec
+2026-12-22T15:12:36.196436Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([53, 212, 4, 112, 157, 50, 27, 130, 253, 86, 50, 136, 99, 217, 119, 198, 179, 102, 50, 244, 154, 149, 238, 81, 253, 138, 207, 0, 197, 136, 7, 13])
+2026-12-22T15:12:36.196474Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=33 size_bytes=724
+2026-12-22T15:12:36.303898Z  INFO sequencer_executor_actor::actor: Block created block_id=33 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:12:43.459223Z  INFO sequencer_core::logging: Channel update adopted=none finalized=32..=32 (1) head=33
+2026-12-22T15:12:46.017491Z  INFO sequencer_core: Created block transactions=2 elapsed=105.764819ms
+2026-12-22T15:12:46.017533Z  INFO sequencer_core: Publishing block block_id=34 pin=fdd46c3d87eb486568e246ae62a16b00141631b7ed7da8ea98e44d8efbbd73d3
+2026-12-22T15:12:46.195633Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([206, 219, 241, 151, 222, 53, 90, 254, 220, 114, 78, 203, 165, 27, 63, 67, 42, 14, 139, 120, 159, 236, 135, 5, 108, 197, 73, 94, 78, 172, 251, 54])
+2026-12-22T15:12:46.195668Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=34 size_bytes=724
+2026-12-22T15:12:46.484663Z  INFO sequencer_executor_actor::actor: Block created block_id=34 producer=8008cec53c08a90101783c946a9c5c88f4a2c8f7b6c7f43c19e654fdfec71d25
+2026-12-22T15:12:46.485806Z  INFO sequencer_core: Channel-config draft was completed by a peer, it needs no turn draft_tx_hash=0a17fb0304fa07ee710165700b03917adc59f792e60df3da25a9d62573f2be12
+2026-12-22T15:12:46.486303Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([10, 23, 251, 3, 4, 250, 7, 238, 113, 1, 101, 112, 11, 3, 145, 122, 220, 89, 247, 146, 230, 13, 243, 218, 37, 169, 214, 37, 115, 242, 190, 18])
+2026-12-22T15:12:47.467835Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:12:47.467868Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=false starting_slot=3114835 ends_at_slot=3114895
+2026-12-22T15:12:51.580208Z  INFO sequencer_core::logging: Channel update adopted=35..=35 (1) finalized=33..=33 (1) head=34
+2026-12-22T15:12:51.701400Z  INFO sequencer_core: Channel pin moved pin=47e3a441953c91e9f6802bb350abcfd1e1a41d281d19b41082a210340fe831b5
+2026-12-22T15:12:51.705943Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:12:55.454613Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:12:59.462900Z  INFO sequencer_core::logging: Channel update adopted=36..=36 (1) finalized=34..=34 (1) head=35
+2026-12-22T15:12:59.770309Z  INFO sequencer_core: Channel pin moved pin=bc3875e70c97f3c675488cf907ac915060c69aabbff3834d2ee8e8ef08a4c102
+2026-12-22T15:13:03.462323Z  INFO sequencer_core::logging: Channel update adopted=none finalized=35..=35 (1) head=36
+2026-12-22T15:13:11.485895Z  INFO sequencer_core::logging: Channel update adopted=37..=37 (1) finalized=36..=36 (1) head=36
+2026-12-22T15:13:11.620727Z  INFO sequencer_core: Channel pin moved pin=25e22f9faf52854d733c11b207fd0ab47fc446edfbc30c7258010ab3a61ff40b
+2026-12-22T15:13:19.480978Z  INFO sequencer_core::logging: Channel update adopted=38..=38 (1) finalized=none head=37
+2026-12-22T15:13:19.619763Z  INFO sequencer_core: Channel pin moved pin=40fdc033a0d7a02ca79e8fd7ec6e8e9d02c1b824d0a172ac90ce40a557a6f6de
+2026-12-22T15:13:23.452974Z  INFO sequencer_core::logging: Channel update adopted=none finalized=37..=37 (1) head=38
+2026-12-22T15:13:31.459360Z  INFO sequencer_core::logging: Channel update adopted=39..=39 (1) finalized=38..=38 (1) head=38
+2026-12-22T15:13:31.738634Z  INFO sequencer_core: Channel pin moved pin=725b3cbf3e68531933391bce558b1d1d99346888c7248c158ac7874dd6179e59
+2026-12-22T15:13:39.459921Z  INFO sequencer_core::logging: Channel update adopted=40..=40 (1) finalized=none head=39
+2026-12-22T15:13:39.568667Z  INFO sequencer_core: Channel pin moved pin=a379c5258a5bea7055e96167dbf8fe135bf359cc35cf22b7d35dbfd3cb2e776d
+2026-12-22T15:13:43.459383Z  INFO sequencer_core::logging: Channel update adopted=none finalized=39..=39 (1) head=40
+2026-12-22T15:13:51.462262Z  INFO sequencer_core::logging: Channel update adopted=41..=41 (1) finalized=40..=40 (1) head=40
+2026-12-22T15:13:51.602346Z  INFO sequencer_core: Channel pin moved pin=06a2c3682b7b8e2e38d7e14d0d9342c3afeaf627fae98479f7add31532f0a2db
+2026-12-22T15:13:59.465123Z  INFO sequencer_core::logging: Channel update adopted=42..=42 (1) finalized=none head=41
+2026-12-22T15:13:59.752083Z  INFO sequencer_core: Channel pin moved pin=fb1293067c82b6697e94b746db3486a80ecdd0ee065cda78242ac096f1a5b981
+2026-12-22T15:14:03.455182Z  INFO sequencer_core::logging: Channel update adopted=none finalized=41..=41 (1) head=42
+2026-12-22T15:14:11.564299Z  INFO sequencer_core::logging: Channel update adopted=43..=43 (1) finalized=42..=42 (1) head=42
+2026-12-22T15:14:11.708044Z  INFO sequencer_core: Channel pin moved pin=6f6f5b1197788a6791cec5444684d4698402ba137aafc5e962ea6e88afa8ccc3
+2026-12-22T15:14:19.481162Z  INFO sequencer_core::logging: Channel update adopted=44..=44 (1) finalized=none head=43
+2026-12-22T15:14:19.607714Z  INFO sequencer_core: Channel pin moved pin=a3dfce3c894b3a6ebdc0e023bf64662fa6c288fdcaec9a8f09a1eb661fd93a03
+2026-12-22T15:14:19.609278Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:14:19.609302Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=false starting_slot=3114858 ends_at_slot=3114948
+2026-12-22T15:14:23.474110Z  INFO sequencer_core::logging: Channel update adopted=none finalized=43..=43 (1) head=44
+2026-12-22T15:14:23.479814Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:14:27.468262Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:14:31.475234Z  INFO sequencer_core::logging: Channel update adopted=45..=45 (1) finalized=44..=44 (1) head=44
+2026-12-22T15:14:31.617690Z  INFO sequencer_core: Channel pin moved pin=a4516db505a5e2c76fd60552a3371d0919ffb0e9ae7f8fe3998bdd56fc728869
+2026-12-22T15:14:39.468978Z  INFO sequencer_core::logging: Channel update adopted=46..=46 (1) finalized=none head=45
+2026-12-22T15:14:39.599587Z  INFO sequencer_core: Channel pin moved pin=06ea18b153e89a8027c7a3dec3e159a9a333cd7ac39c85ac68998314bb68eeae
+2026-12-22T15:14:43.470286Z  INFO sequencer_core::logging: Channel update adopted=none finalized=45..=45 (1) head=46
+2026-12-22T15:14:51.468161Z  INFO sequencer_core::logging: Channel update adopted=47..=47 (1) finalized=46..=46 (1) head=46
+2026-12-22T15:14:51.609894Z  INFO sequencer_core: Channel pin moved pin=f5489f02ba5e40f332326d8e201ccbe26455894e3e1d4d07119ee13ad815d5df
+2026-12-22T15:14:59.474387Z  INFO sequencer_core::logging: Channel update adopted=48..=48 (1) finalized=none head=47
+2026-12-22T15:14:59.742126Z  INFO sequencer_core: Channel pin moved pin=334e08253825917d84bfe472cb5f2460fba0e98e24c1fecd86ad9d25a483ad47
+2026-12-22T15:15:03.457501Z  INFO sequencer_core::logging: Channel update adopted=none finalized=47..=47 (1) head=48
+2026-12-22T15:15:11.467354Z  INFO sequencer_core::logging: Channel update adopted=49..=49 (1) finalized=48..=48 (1) head=48
+2026-12-22T15:15:11.592571Z  INFO sequencer_core: Channel pin moved pin=0b415e1a5f49b0b28931522af25bed305d2651ac0cac9d3b08a0ae5e1cd4f661
+2026-12-22T15:15:19.459404Z  INFO sequencer_core::logging: Channel update adopted=50..=50 (1) finalized=none head=49
+2026-12-22T15:15:19.583664Z  INFO sequencer_core: Channel pin moved pin=c4ee5d57e49abd9dd463caa1adcd851aa1ef80a01652df3cf6cb2e277ffc7ffa
+2026-12-22T15:15:19.585473Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:15:19.585502Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=false starting_slot=3114873 ends_at_slot=3114963
+2026-12-22T15:15:23.458187Z  INFO sequencer_core::logging: Channel update adopted=none finalized=49..=49 (1) head=50
+2026-12-22T15:15:23.464964Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:15:27.500003Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-22T15:15:31.466055Z  INFO sequencer_core::logging: Channel update adopted=51..=51 (1) finalized=50..=50 (1) head=50
+2026-12-22T15:15:31.605965Z  INFO sequencer_core: Channel pin moved pin=71b1eaf28090d0a77dcc4a0157919ea18e8a968518f3e1df952911b6fadef46f
+2026-12-22T15:15:39.458744Z  INFO sequencer_core::logging: Channel update adopted=52..=52 (1) finalized=none head=51
+2026-12-22T15:15:39.598977Z  INFO sequencer_core: Channel pin moved pin=f35312763f086ab6a9b4a9be45d57795cfb16a6a9aed135b414e9d9b3e73b3f0
+2026-12-22T15:15:43.455136Z  INFO sequencer_core::logging: Channel update adopted=none finalized=51..=51 (1) head=52
+2026-12-22T15:15:51.462056Z  INFO sequencer_core::logging: Channel update adopted=53..=53 (1) finalized=52..=52 (1) head=52
+2026-12-22T15:15:51.588345Z  INFO sequencer_core: Channel pin moved pin=81c66729b90df272b91a7ab7a261241c30f703582fe5b58299b294831be86917
+2026-12-22T15:15:59.459990Z  INFO sequencer_core::logging: Channel update adopted=54..=54 (1) finalized=none head=53
+2026-12-22T15:15:59.591033Z  INFO sequencer_core: Channel pin moved pin=b212ac4d2d3331febd9b89a58fb12f70b7e0e054e18c98115227ac86346357f2
+2026-12-22T15:16:03.453941Z  INFO sequencer_core::logging: Channel update adopted=none finalized=53..=53 (1) head=54
+2026-12-22T15:16:11.457106Z  INFO sequencer_core::logging: Channel update adopted=55..=55 (1) finalized=54..=54 (1) head=54
+2026-12-22T15:16:11.598121Z  INFO sequencer_core: Channel pin moved pin=4f23bf0a400e7c3a0140be5931493aa782540c22a3a0e59037ae474756efd014
+2026-12-22T15:16:19.460098Z  INFO sequencer_core::logging: Channel update adopted=56..=56 (1) finalized=none head=55
+2026-12-22T15:16:19.600854Z  INFO sequencer_core: Channel pin moved pin=f4556d7541f32e0ba4ce3b817669184fa9221bd7a797a30cfb7b83abbb75dcc8
+2026-12-22T15:16:23.449414Z  INFO sequencer_core::logging: Channel update adopted=none finalized=55..=55 (1) head=56
+2026-12-22T15:16:31.459083Z  INFO sequencer_core::logging: Channel update adopted=57..=57 (1) finalized=56..=56 (1) head=56
+2026-12-22T15:16:31.594724Z  INFO sequencer_core: Channel pin moved pin=5572831afad0ffc2c411aec5650165a27dad5b2e419fca947b864317e0044620
+2026-12-22T15:16:39.459308Z  INFO sequencer_core::logging: Channel update adopted=58..=58 (1) finalized=none head=57
+2026-12-22T15:16:39.594153Z  INFO sequencer_core: Channel pin moved pin=52b7c31dbe2ed7c9560774b32d974b394bb608d92b26be2962973fe787ead2ca
+2026-12-22T15:16:43.467445Z  INFO sequencer_core::logging: Channel update adopted=none finalized=57..=57 (1) head=58
+2026-12-22T15:16:51.456384Z  INFO sequencer_core::logging: Channel update adopted=59..=59 (1) finalized=58..=58 (1) head=58
+2026-12-22T15:16:51.587763Z  INFO sequencer_core: Channel pin moved pin=ae90e1c9d306afc5cd8100722f44aed00b0cdad33a3130c6231102775b1c1305
+2026-12-22T15:16:59.507658Z  INFO sequencer_core::logging: Channel update adopted=60..=60 (1) finalized=none head=59
+2026-12-22T15:16:59.637094Z  INFO sequencer_core: Channel pin moved pin=f88d7a2e29379e5b096634174ca94640033c7ff348fe1e1b471ba5a2855e26b7
+2026-12-22T15:17:03.452516Z  INFO sequencer_core::logging: Channel update adopted=none finalized=59..=59 (1) head=60
+2026-12-22T15:17:11.468851Z  INFO sequencer_core::logging: Channel update adopted=61..=61 (1) finalized=60..=60 (1) head=60
+2026-12-22T15:17:11.602207Z  INFO sequencer_core: Channel pin moved pin=63c2f2daf9115feaa7d5c8ebb3ece35c0743d8033ea8968b1ecbdeeb9afc43a6
+2026-12-22T15:17:19.461188Z  INFO sequencer_core::logging: Channel update adopted=62..=62 (1) finalized=none head=61
+2026-12-22T15:17:19.599827Z  INFO sequencer_core: Channel pin moved pin=0d82f06a8da3703c0f43da5052c6a6b79c9583c762ee6940f917bb270a2a5410
+2026-12-22T15:17:23.466909Z  INFO sequencer_core::logging: Channel update adopted=none finalized=61..=61 (1) head=62
+2026-12-22T15:17:31.462300Z  INFO sequencer_core::logging: Channel update adopted=63..=63 (1) finalized=62..=62 (1) head=62
+2026-12-22T15:17:31.593312Z  INFO sequencer_core: Channel pin moved pin=d814b4e49744ca144e594623b278c6877bd2062d00768ce1b680fdd0b4ea6aa0
+2026-12-22T15:17:39.464186Z  INFO sequencer_core::logging: Channel update adopted=64..=64 (1) finalized=none head=63
+2026-12-22T15:17:39.605072Z  INFO sequencer_core: Channel pin moved pin=0d2e468fe26cd13d82b1b28420d618e4588d92ba68f3e66efe894d59aa31298d
+2026-12-22T15:17:43.449469Z  INFO sequencer_core::logging: Channel update adopted=none finalized=63..=63 (1) head=64
+2026-12-22T15:17:51.462950Z  INFO sequencer_core::logging: Channel update adopted=65..=65 (1) finalized=64..=64 (1) head=64
+2026-12-22T15:17:51.598067Z  INFO sequencer_core: Channel pin moved pin=57bac2297b590eb94765e3bda9ab16b4d9ab780adef602cb1c639eca7694455a
+2026-12-22T15:17:59.452454Z  INFO sequencer_core::logging: Channel update adopted=66..=66 (1) finalized=none head=65
+2026-12-22T15:17:59.578809Z  INFO sequencer_core: Channel pin moved pin=6a62d4095fce3fe33adf0a83c312a926a785692ee5b39fb297a18ecfe6038fcb
+2026-12-22T15:18:03.440277Z  INFO sequencer_core::logging: Channel update adopted=none finalized=65..=65 (1) head=66
+2026-12-22T15:18:11.456489Z  INFO sequencer_core::logging: Channel update adopted=67..=67 (1) finalized=66..=66 (1) head=66
+2026-12-22T15:18:11.593233Z  INFO sequencer_core: Channel pin moved pin=68c2b66b10f1227fd56c68ab76e542420c9c729eb8e0ebf85b3bba431e958502
+2026-12-22T15:18:19.460588Z  INFO sequencer_core::logging: Channel update adopted=68..=68 (1) finalized=none head=67
+2026-12-22T15:18:19.594840Z  INFO sequencer_core: Channel pin moved pin=57027f4a7bf6e25c4196305b75971e8637969b7e02788b7dbcc47178bfa93fcd
+2026-12-22T15:18:23.457178Z  INFO sequencer_core::logging: Channel update adopted=none finalized=67..=67 (1) head=68
+2026-12-22T15:18:31.451091Z  INFO sequencer_core::logging: Channel update adopted=69..=69 (1) finalized=68..=68 (1) head=68
+2026-12-22T15:18:31.592089Z  INFO sequencer_core: Channel pin moved pin=d8fdff6bd052c027a9ab840f8815c7e3b047a8c9bde110bd37b61664c37c0a5b
+2026-12-22T15:18:39.466883Z  INFO sequencer_core::logging: Channel update adopted=70..=70 (1) finalized=none head=69
+2026-12-22T15:18:39.597849Z  INFO sequencer_core: Channel pin moved pin=f19eb9ed72f5a4516a91e5e8d4b0e1f0af70b46fee6185034f4fe6ba8b50fce1
+2026-12-22T15:18:43.452163Z  INFO sequencer_core::logging: Channel update adopted=none finalized=69..=69 (1) head=70
+2026-12-22T15:18:51.507977Z  INFO sequencer_core::logging: Channel update adopted=71..=71 (1) finalized=70..=70 (1) head=70
+2026-12-22T15:18:51.636993Z  INFO sequencer_core: Channel pin moved pin=a768b7e4108885e4c3e1ff373df4e3c7d9ae758956d923bc343cb5a36e1ccb24
+2026-12-22T15:18:59.449627Z  INFO sequencer_core::logging: Channel update adopted=72..=72 (1) finalized=none head=71
+2026-12-22T15:18:59.588256Z  INFO sequencer_core: Channel pin moved pin=8353e3c3ad622564e47c7ec3732d116707af08c49312ba7537973dfa544176dd
+2026-12-22T15:19:03.442527Z  INFO sequencer_core::logging: Channel update adopted=none finalized=71..=71 (1) head=72
+2026-12-22T15:19:11.453336Z  INFO sequencer_core::logging: Channel update adopted=73..=73 (1) finalized=72..=72 (1) head=72
+2026-12-22T15:19:11.592032Z  INFO sequencer_core: Channel pin moved pin=d06f5de2a54e8f5fb14277106698c22df22d65c0606bff78a72bdbcdc84f70a7
+2026-12-22T15:19:19.449959Z  INFO sequencer_core::logging: Channel update adopted=74..=74 (1) finalized=none head=73
+2026-12-22T15:19:19.581282Z  INFO sequencer_core: Channel pin moved pin=c02a34da006478d1578ead30a9a4feb5ca747bd80b8d2bc62ce1d97c87d70a9a
+2026-12-22T15:19:23.452910Z  INFO sequencer_core::logging: Channel update adopted=none finalized=73..=73 (1) head=74
+2026-12-22T15:19:31.454813Z  INFO sequencer_core::logging: Channel update adopted=75..=75 (1) finalized=74..=74 (1) head=74
+2026-12-22T15:19:31.595991Z  INFO sequencer_core: Channel pin moved pin=92f2579d855e24b40b9b6ee406421ad1d27694275082e0dc7e0658b06f3e138c
+2026-12-22T15:19:39.453717Z  INFO sequencer_core::logging: Channel update adopted=76..=76 (1) finalized=none head=75
+2026-12-22T15:19:39.581263Z  INFO sequencer_core: Channel pin moved pin=a9bda7fd9f2b87915dfd95e614d97e59461d28153243b966f9af566f955de36f
+2026-12-22T15:19:43.452653Z  INFO sequencer_core::logging: Channel update adopted=none finalized=75..=75 (1) head=76
+2026-12-22T15:19:51.459174Z  INFO sequencer_core::logging: Channel update adopted=77..=77 (1) finalized=76..=76 (1) head=76
+2026-12-22T15:19:51.603906Z  INFO sequencer_core: Channel pin moved pin=7034e64107f35f75c9cb6849dfe88f82d278c01cecaf986764d0197cfb783948
+2026-12-22T15:19:59.472100Z  INFO sequencer_core::logging: Channel update adopted=78..=78 (1) finalized=none head=77
+2026-12-22T15:19:59.673180Z  INFO sequencer_core: Channel pin moved pin=71716ebdb39f68ceaccaac442dc9015f3f3066b002bf44e75925ff5318c747bd
+2026-12-22T15:20:02.902365Z  INFO sequencer_service: Received SIGTERM
+2026-12-22T15:20:02.902416Z  INFO sequencer_service: Shutting down sequencer
+2026-12-22T15:20:02.902512Z  INFO sequencer_service::actor_handle: Stopping actor actor="kameo_actors::scheduler::Scheduler#9"
+2026-12-22T15:20:02.902607Z  INFO sequencer_service::actor_handle: Actor stopped actor="kameo_actors::scheduler::Scheduler#9"
+2026-12-22T15:20:02.902617Z  INFO sequencer_service::actor_handle: Killing actor actor="kameo_actors::scheduler::Scheduler#9"
+2026-12-22T15:20:02.902621Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-12-22T15:20:02.902755Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-12-22T15:20:02.902761Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-12-22T15:20:02.902764Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-12-22T15:20:02.902984Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-12-22T15:20:02.902996Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-12-22T15:20:02.903000Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-12-22T15:20:02.904538Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-12-22T15:20:02.904551Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-12-22T15:20:02.904568Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-12-22T15:20:02.904940Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-12-22T15:20:02.904950Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-12-22T15:20:02.904957Z  INFO sequencer_service::actor_handle: Stopping actor actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::actor::BedrockActor<sequencer_storage_actor::actor::StorageActor>, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-12-22T15:20:02.905496Z  INFO sequencer_service::actor_handle: Actor stopped actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::actor::BedrockActor<sequencer_storage_actor::actor::StorageActor>, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-12-22T15:20:02.905502Z  INFO sequencer_service::actor_handle: Killing actor actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::actor::BedrockActor<sequencer_storage_actor::actor::StorageActor>, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-12-22T15:20:02.905509Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-12-22T15:20:02.917691Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-12-22T15:20:02.917704Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-12-22T15:20:02.917718Z  INFO sequencer_service: Sequencer shutdown complete

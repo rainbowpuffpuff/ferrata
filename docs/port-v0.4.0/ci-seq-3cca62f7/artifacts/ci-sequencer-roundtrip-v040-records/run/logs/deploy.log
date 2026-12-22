@@ -1,0 +1,30 @@
+pubnet resolve: 0x146ce90fe381c30bf674ee291cb0efcb8ff08318a1842625b70ae33025c06f90: mined in block 12390256, status 0x1
+FERRATA_GAS groth16Verifier estimate 1179974 limit 1474967 cap 199804116
+FERRATA_CREATED groth16Verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1
+FERRATA_SENT groth16Verifier 0x146ce90fe381c30bf674ee291cb0efcb8ff08318a1842625b70ae33025c06f90 gas limit 1474967, used 1179974
+pubnet resolve: 0x44eddc287f5167bb37e46976db574f8dc3cfdecb91dd96eb46cf9fbe355465a6: mined in block 12390257, status 0x1
+FERRATA_GAS emergencyStop estimate 451564 limit 564455 cap 100000000
+FERRATA_CREATED emergencyStop 0x90B79C3BfD84E3126c7614aA192892a074223873
+FERRATA_SENT emergencyStop 0x44eddc287f5167bb37e46976db574f8dc3cfdecb91dd96eb46cf9fbe355465a6 gas limit 564455, used 451564
+pubnet resolve: 0x6d2dce92da23b300de8a3b97690e98b89c6063b577129e0c31154eb386a3f995: mined in block 12390258, status 0x1
+FERRATA_GAS registry estimate 4723981 limit 5904976 cap 100000000
+FERRATA_CREATED registry 0xDc28aA978E3ef24aEd0358e8a313bd13E6FBa9f1
+FERRATA_SENT registry 0x6d2dce92da23b300de8a3b97690e98b89c6063b577129e0c31154eb386a3f995 gas limit 5904976, used 4723981
+pubnet resolve: 0x5b18dd750dc79036b43e9240694ee596facea91f43f7e3b8b0a996b8a8df547f: mined in block 12390259, status 0x1
+FERRATA_GAS vault estimate 5777511 limit 7221888 cap 100000000
+FERRATA_CREATED vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516
+FERRATA_SENT vault 0x5b18dd750dc79036b43e9240694ee596facea91f43f7e3b8b0a996b8a8df547f gas limit 7221888, used 5777511
+pubnet resolve: 0x1cd7d4092f3eb06a7a5fac8489bbf8744c1ff410840f0a3188f2d67d97ef7225: mined in block 12390260, status 0x1
+FERRATA_GAS token estimate 508036 limit 635045 cap 100000000
+FERRATA_CREATED token 0x7aa40900A493Bcb2140f441ED52B94B26E5E0688
+FERRATA_SENT token 0x1cd7d4092f3eb06a7a5fac8489bbf8744c1ff410840f0a3188f2d67d97ef7225 gas limit 635045, used 508036
+pubnet resolve: 0x3f8af21126f68987a9729d1d0f0c6ca4a96be29fb6e82c3941ffe9b265119b72: mined in block 12390261, status 0x1
+FERRATA_GAS renounceStopOwner estimate 30324 limit 37905 cap 100000000
+FERRATA_SENT renounceStopOwner 0x3f8af21126f68987a9729d1d0f0c6ca4a96be29fb6e82c3941ffe9b265119b72 gas limit 37905, used 25524
+pubnet resolve: 0xed679c0ea270123ce44fad4aa631e2c241380da178100abb5f0ef4f58e563bb3: mined in block 12390262, status 0x1
+FERRATA_GAS registerETH estimate 760472 limit 950590 cap 100000000
+FERRATA_SENT registerETH 0xed679c0ea270123ce44fad4aa631e2c241380da178100abb5f0ef4f58e563bb3 gas limit 950590, used 749145
+pubnet resolve: 0x13f454d41126462b4f0170ddc5bf52cce357df5a35ef2f7ff9959b74907fb90c: mined in block 12390263, status 0x1
+FERRATA_GAS registerToken estimate 761131 limit 951413 cap 100000000
+FERRATA_SENT registerToken 0x13f454d41126462b4f0170ddc5bf52cce357df5a35ef2f7ff9959b74907fb90c gas limit 951413, used 749791
+deploy.sh: complete; record deployments/crown-run.json

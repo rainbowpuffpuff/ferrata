@@ -1,0 +1,3 @@
+work/seq-3 is set up
+  channel signing public key  79074aa9bb20faf310cdb9e8b222adc9f06400b038c40cdbdb6d33b2e51ed533
+Pass that key to `stake --sequencer-key`.
