@@ -909,9 +909,12 @@ tests = [
   { path = "e2e/seqnet/hook-gasdrop.sh", kind = "test", ci = "box", run = "e2e/seqnet/run.sh gasdrop NAME" },
   { path = "e2e/runs/seqnet-gasdrop-4/gasdrop.md", kind = "record" },
   { path = "e2e/runs/seqnet-gasdrop-5/gasdrop.md", kind = "record" },
+  { path = "deploy/testnet041/tool-gasdrop-hook.sh", kind = "test", ci = "box", run = "FERRATA_CI_RT_HOOK=deploy/testnet041/tool-gasdrop-hook.sh bash cli/v040/roundtrip.sh NAME TOOLS BUNDLE" },
+  { path = "e2e/runs/tool-gasdrop-v041-1/README.md", kind = "record" },
+  { path = "e2e/runs/miniapp-gasdrop-v041-2/README.md", kind = "record" },
   { path = "modules/ferrata_bridge_ui/tests/privacy-test.mjs", kind = "test", ci = "msg" },
 ]
-note = "fixed denominations, the claim delay and the relayer release preselected; each dry run prints the exposure of the choices; the fee-payer gas drop ran on rc3 with real proofs (EVIDENCE row 124, M0 check 2 GO); the tool now uses the network's relayer by default for the claim and pays a later private burn from the drop's remainder, the relayer read from the network's gateway, only 404/410 read as none published, every other answer stopping the claim or burn (gasdrop_net tests; seqnet-gasdrop-4, rc1's sequencer, dev-mode proofs); the gateway verifies a job's receipt before it counts against its caps and refuses an N it admitted before (seqnet-gasdrop-5); not in the mini-app's claim, not yet live on the test network"
+note = "fixed denominations, the claim delay and the relayer release preselected; each dry run prints the exposure of the choices; the fee-payer gas drop ran on rc3 with real proofs (EVIDENCE row 124, M0 check 2 GO); the tool now uses the network's relayer by default for the claim and pays a later private burn from the drop's remainder, the relayer read from the network's gateway, only 404/410 read as none published, every other answer stopping the claim or burn (gasdrop_net tests; seqnet-gasdrop-4, rc1's sequencer, dev-mode proofs); the gateway verifies a job's receipt before it counts against its caps and refuses an N it admitted before (seqnet-gasdrop-5); with real proofs on LEZ v0.4.1 the tool's claim and burn (row 359) and the mini-app's, headless (row 345); not yet live on the test network, nor driven through the view"
 
 [[row]]
 id = "RFP-022 U.6"
@@ -1441,6 +1444,9 @@ tests = [
   { path = "cli/src/gasdrop_net.rs", kind = "test", ci = "roundtrip" },
   { path = "e2e/seqnet/hook-gasdrop.sh", kind = "test", ci = "box", run = "e2e/seqnet/run.sh gasdrop NAME" },
   { path = "e2e/runs/seqnet-gasdrop-4/gasdrop.md", kind = "record" },
+  { path = "deploy/testnet041/tool-gasdrop-hook.sh", kind = "test", ci = "box", run = "FERRATA_CI_RT_HOOK=deploy/testnet041/tool-gasdrop-hook.sh bash cli/v040/roundtrip.sh NAME TOOLS BUNDLE" },
+  { path = "e2e/runs/tool-gasdrop-v041-1/README.md", kind = "record" },
+  { path = "e2e/runs/miniapp-gasdrop-v041-2/README.md", kind = "record" },
   { path = "modules/ferrata_bridge_ui/tests/privacy-test.mjs", kind = "test", ci = "msg" },
 ]
-note = "on the defaults a deposit goes to the wallet's private account, the claim is private and delayed, the burn private to a fresh address; a public destination, a plaintext claim and a public burn each print a WARNING and are refused without their own acknowledgement (rows 62, 84-86); the fee payer: the network's gas-drop relayer by default, the user's own account only where none is published (404/410) or with --no-gas-drop, every other answer (429, 5xx, timeouts, paused, unreadable) stopping the claim or burn (gasdrop_net tests; seqnet-gasdrop-4's failure paths and opt-out)"
+note = "on the defaults a deposit goes to the wallet's private account, the claim is private and delayed, the burn private to a fresh address; a public destination, a plaintext claim and a public burn each print a WARNING and are refused without their own acknowledgement (rows 62, 84-86); the fee payer: the network's gas-drop relayer by default, the user's own account only where none is published (404/410) or with --no-gas-drop, every other answer (429, 5xx, timeouts, paused, unreadable) stopping the claim or burn (gasdrop_net tests; seqnet-gasdrop-4's failure paths and opt-out); with real proofs on LEZ v0.4.1, the opt-out and the refused jobs too (row 359)"

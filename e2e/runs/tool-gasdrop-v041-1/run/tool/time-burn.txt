@@ -1,0 +1,23 @@
+	Command being timed: "<scratch>/tools/ferrata --seed <scratch>/work/user/seed.txt --eth-rpc http://127.0.0.1:18567 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 46 --lez-wallet <scratch>/work/user/lez-wallet --lez-password-file <scratch>/work/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a --sequencer http://127.0.0.1:39995/rpc burn --amount 0.001 --recipient 0x00000000000000000000000000000000000B0B02 --bridge-program <scratch>/tools/ferrata_bridge.bin --send --yes"
+	User time (seconds): 75.67
+	System time (seconds): 3.39
+	Percent of CPU this job got: 152%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:51.87
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 882712
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 72
+	Minor (reclaiming a frame) page faults: 1041173
+	Voluntary context switches: 3939
+	Involuntary context switches: 48480
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

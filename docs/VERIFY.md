@@ -22,7 +22,7 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 165 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
+python3 -I scripts/verify.py --all             # the 166 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
 python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
@@ -44,7 +44,7 @@ python3 -I scripts/test_verify_sec.py          # the security rows' checks (RISC
 python3 -I scripts/test_verify_lezcore.py      # the lez_core build, U.9, R.7 and U.1 records' tamper tests: seconds
 python3 -I scripts/test_verify_lez041.py       # the LEZ v0.4.1 port's checks (selector, image ids, catalogue): seconds
 python3 -I scripts/test_verify_daemons.py      # the importer's and the monitor's measured runs (P.6), tampered: seconds
-python3 -I scripts/test_verify_daemons.py      # the importer's and monitor's resource records (RFP-022 P.6): seconds
+python3 -I scripts/test_verify_gasdrop.py      # the gas drop's runs with real proofs (U.5, Priv.7), tampered: seconds
 python3 -I scripts/privacy/check-results.py --self-test  # the privacy gate's planted leaks and weakened detectors
 python3 -I scripts/privacy/test_v040.py        # the privacy suite on v0.4.0's wallet shape
 python3 -I scripts/privacy/test_lez040_layout.py  # v0.4.0's account layout as the privacy suite reads it
@@ -239,8 +239,8 @@ They need their toolchains: Rust (`cargo`), Foundry (`forge`), RISC Zero (`r0vm`
 guests and LEZ v0.4.0's, 3.0.5 for LEZ's release candidates'; `scripts/ci/install-risc0.sh` installs both), LEZ's
 sources beside the repository (`scripts/fetch-upstream.sh`), the consensus vectors (`scripts/fetch-vectors.sh`);
 a missing tool is reported as a skip with the command to run once it is there. All of them take hours on one
-machine. CI's jobs run most of them (`scripts/ci/check-row-tests.py` shows which job runs which test); 40 run only on a
-build machine or by hand (their titles say "not in CI"); 14 are recipes `--tests` lists but never runs, because their
+machine. CI's jobs run most of them (`scripts/ci/check-row-tests.py` shows which job runs which test); 41 run only on a
+build machine or by hand (their titles say "not in CI"); 15 are recipes `--tests` lists but never runs, because their
 commands have placeholders to fill in or can send transactions (`ferrata-attest … --send`, the day-one kit's `go`):
 they print the recipe instead (titles marked "[by hand]").
 

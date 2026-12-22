@@ -1,0 +1,56 @@
+[22:58:29] == run: LEZ v0.4.1's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[22:58:29] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/tool-gasdrop-v041-1/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343), pid 675332, RPC 127.0.0.1:3281
+   head block 1, 3 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3281 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (22:58:32)
+[hook 22:58:33] == anvil (no fork)
+[hook 22:58:34] ok: anvil (no fork): anvil Version: on port 18567, chain id 11155111, a block every 2 s, no fork
+[hook 22:58:34] == zone: programs and the stand-in instance
+[hook 23:00:05] ok: zone: programs and the stand-in instance: attestation program 0x2a01b42b09… and bridge program 0xb6cafbf73b… deployed through LEZ's loader; stand-in instance 0xb3bd7fedbc… (bootstrap slot 11845696); zone tip 31
+[hook 23:00:05] == vault deployed on the fork
+[hook 23:00:32] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 23:00:32] == deposit (private, 0.01 ETH)
+[hook 23:00:33] ok: deposit (private, 0.01 ETH): 0.01 ETH to the user's private /0, Ethereum tx 0x26f0194041d0b33fcf422ad323146182687e4f60ec0364599bc5729d69b4baf6; the vault's tree holds 1 leaf
+[hook 23:00:33] == operator import
+[hook 23:01:22] ok: operator import: bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 60): 3 of 3 applied
+[hook 23:01:22] == the network's gas-drop relayer (gasdrop.sh) and gateway
+[hook 23:01:55] ok: the network's gas-drop relayer (gasdrop.sh) and gateway: relayer 0xb6a1c56c61962959f7485ceed962f7972b4c72e4bf74b3b79a4ce8282c8890ee: public /0 funded, private /0 funded in 25 s ({"amount":"400000000","dev_mode":false,"fee_paid_in_the_proof":"0","from_public_0":"DHvGnqyp8wrRFiYnyyieftBhAp8fkQFRUyCqbE1uXVyX","private_balance_after":"40000); running; the gateway publishes it at http://127.0.0.1:39995/relayer/gas-drop (50000000 native LEZ per drop, guest 0xce3ad533d2c72b38c9779f1c692dd784e3fd754612808696e1362da49c7f8125)
+[hook 23:01:55] == no native LEZ
+[hook 23:02:00] ok: no native LEZ: the user's public /0 and private /0 hold 0 native LEZ
+[hook 23:02:00] == claim: the dry run
+[hook 23:02:04] ok: claim: the dry run: with no setting the fee payer is a one-time account credited by the network's relayer 0xb6a1c56c61962959f7485ceed962f7972b4c72e4bf74b3b79a4ce8282c8890ee, read from the gateway; held by the claim delay (2958 blocks, then let pass on anvil)
+[hook 23:02:04] == the opt-out, sent
+[hook 23:02:13] ok: the opt-out, sent: --no-gas-drop names the user's own account, which holds nothing: stopped (holds 0, short of the fee of 6356008: fund it first, or have a pu); nothing sent, nothing asked of the relayer
+[hook 23:02:13] == a dev-mode receipt
+[hook 23:02:19] ok: a dev-mode receipt: the same claim's job with a dev-mode receipt: the gateway answers 400 (the receipt does not check: refused: the receipt does not verify (verification indicates proof is invalid)); its inbox stays empty
+[hook 23:02:19] == the claim
+[hook 23:04:29] ok: the claim: LEZ tx 42f9ba9727a8428b220197b8bb73faf31e314782e6a071860fe38356ebaf8b1d applied 124 s after the command; its fee paid by one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3 from the relayer's sealed credit ({"tx":"8df1df44271db23eafa61b4d2417f981ba9774b91a3c15a2dcbf7af58dffe226","amount":"50000000","sealed":true,"sends":1}); the job checked and taken by the gateway; the user holds 0.01 ETH, private, and still no native LEZ
+[hook 23:04:29] == the job again
+[hook 23:04:38] ok: the job again: posted again: 409, nothing checked or handed over; the checker accepts the job as made and refuses it with another account's key, with a changed journal and for another relayer (["refused: the one-time account's public keys do not derive the receipt'","refused: the receipt does not verify (claim digest does not match the ","refused: the receipt is bound to another relayer"])
+[hook 23:04:38] == burn: the dry runs
+[hook 23:04:49] ok: burn: the dry runs: with no setting the drop's one-time account pays, from the 34484428 native LEZ the claim left; --no-gas-drop names the user's own account; with no drop left the burn stops until --no-gas-drop confirms it
+[hook 23:04:49] == the burn
+[hook 23:05:55] ok: the burn: LEZ tx be658453002c6f35f993c722b5d0cdde9300dc8efc49b3cdea7bb938540b9c4a applied 56 s after the command; its fee paid by the same one-time account (34484428 native LEZ before, 28676890 after); the user holds 0.009 ETH, private, and still no native LEZ
+<repo>/lez/live/run-live.sh: line 444: <scratch>/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-12-22T22:58:29Z, finished 2026-12-22T23:05:57Z (UTC); exit status of the phases: 0
+- phases: hook
+- LEZ: v0.4.1, commit 347821138182b9daf09b5a8472ef003d959f51b2, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at 71780ccadda97ff9fe352fb31ef8d11a3904d3d3 (uncommitted paths: 3)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4, scripted sha256 23e910c6d450daed22b23559fcc2cd404837a8b39da85ed1556e181995ae5679
+- machine: 20 CPUs visible, Intel(R) Core(TM) Ultra 7 265KF, 126 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3281, metrics 127.0.0.1:9281, Bedrock API 127.0.0.1:18281
+- last block: 149; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/tool-gasdrop-v041-1/zone
+[23:05:58] run done at 7 min

@@ -1,0 +1,1 @@
+{"error":"this deposit's job was taken already: the relayer sends one drop per deposit (the same command, with the same one-time account, waits for its credit; a new one-time account gets none: name another relayer or add --no-gas-drop)","job":"gas-drop-824a844cbef60d6fde2a58c44b951d3adb9d8acf6f9f0bd58c967501b4f66b17.json","takenAt":1797980547}

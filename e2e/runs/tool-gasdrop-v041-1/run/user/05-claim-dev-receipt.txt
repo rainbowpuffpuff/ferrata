@@ -1,0 +1,27 @@
+$ env RISC0_DEV_MODE=1 timeout 300 ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18567 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 46 --lez-wallet <work>/fake-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a --sequencer http://127.0.0.1:3281 claim --bridge-program ferrata_bridge.bin --gas-drop-inbox <work>/fake-inbox --relayer 0xb6a1c56c61962959f7485ceed962f7972b4c72e4bf74b3b79a4ce8282c8890ee --gas-drop-elf ../stage041/art/gasdrop.bin --gas-drop-wait 1 --send --yes
+
+claim on LEZ (configuration 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845):
+  deposit      0.01 ETH (10000000000000000 base units, 18 decimals) to your private account /0, under root(cid, 1)
+  would send   ClaimPrivately, proven locally by LEZ's wallet (the witness stays in the proof) to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a
+  nullifier N  0x824a844cbef60d6fde2a58c44b951d3adb9d8acf6f9f0bd58c967501b4f66b17
+  anonymity    1 deposit of 0.01 ETH (10000000000000000 base units, 18 decimals) under root(cid, 1): the only one, so its amount alone links this claim to it; a later root with more deposits of the amount widens the set
+  relay fee    0.00002 ETH (20000000000000 base units, 18 decimals) minted here (paid with the deposit on Ethereum); the LEZ fee is paid inside the proof, by a one-time private account the relayer's gas drop funds
+  delay        10 h after the deposit: from Ethereum block 3060 (now 3068), passed
+what becomes public (Claim (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the nullifier N (fresh randomness); the denomination; which imported root was read; a public destination and its balance, if you chose one
+  stays private:      which deposit is claimed (no leaf index, no depositor); a private destination and its balance
+privacy of these choices: Minimal: only the residual correlations (token, denomination, time)
+  ok Private claim: proven without saying which deposit it spends (no leaf index, no depositor).
+  ok Private destination: the account and its balance stay private.
+  ok The LEZ fee is paid inside the proof (or by a relayer): no public fee payment ties the claim to you.
+fee payer: a fresh one-time private account, credited by the relayer (sealed) and swept in the claim's proof; the relayer learns a time and that account, never which deposit
+public: private claim: N, the token, the denomination, the root read, the relayer, when (its block); not the deposit, the path, s, the private destination or a fee schedule range
+Syncing to block 75. Blocks to sync: 3
+Synced to block 75 in 50.852856ms
+Latest block is 75
+Syncing to block 76. Blocks to sync: 1
+Synced to block 76 in 38.054151ms
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+error: no credit to the one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3 after 1 s: the relayer has not sent it (its log says why; it sends one drop per N, and a receipt for this N bound to another account is refused). Run the claim again to wait more, or name another relayer (--relayer, --gas-drop-inbox): it gets a receipt of its own for the same one-time account; or pay the LEZ fee from your own private account (--no-gas-drop: the dry run's fee payer line says what that reveals)

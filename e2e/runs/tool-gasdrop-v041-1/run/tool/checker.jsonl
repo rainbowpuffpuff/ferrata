@@ -1,0 +1,4 @@
+{"job":"as the user made it","exit":0,"answer":{"nullifier":"0x824a844cbef60d6fde2a58c44b951d3adb9d8acf6f9f0bd58c967501b4f66b17","ok":true,"root":"0xefceee1d5076bd264573998823d0b2d8b88620232636c97ebfe5f3cf30347643"}}
+{"job":"the one-time account's key replaced","exit":1,"answer":{"ok":false,"reason":"refused: the one-time account's public keys do not derive the receipt's one-time address"}}
+{"job":"a byte of the receipt's journal changed","exit":1,"answer":{"ok":false,"reason":"refused: the receipt does not verify (claim digest does not match the expected digest 3554dc80c2fc2634606734345db71f41ef4a2736bc96d563917a5c0f270703ed; expected 678320526dd1cb72e563b0a0c3dbb2a443b76ec354c90484c90209ceee6a3103)"}}
+{"job":"for another relayer","exit":1,"answer":{"ok":false,"reason":"refused: the receipt is bound to another relayer"}}

@@ -1,0 +1,61 @@
+$ /usr/bin/time -v -o <repo>/e2e/runs/tool-gasdrop-v041-1/run/tool/time-claim-1.txt ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18567 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 46 --lez-wallet <work>/user/lez-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a --sequencer http://127.0.0.1:39995/rpc claim --bridge-program ferrata_bridge.bin --send --yes
+
+claim on LEZ (configuration 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845):
+  deposit      0.01 ETH (10000000000000000 base units, 18 decimals) to your private account /0, under root(cid, 1)
+  would send   ClaimPrivately, proven locally by LEZ's wallet (the witness stays in the proof) to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a
+  nullifier N  0x824a844cbef60d6fde2a58c44b951d3adb9d8acf6f9f0bd58c967501b4f66b17
+  anonymity    1 deposit of 0.01 ETH (10000000000000000 base units, 18 decimals) under root(cid, 1): the only one, so its amount alone links this claim to it; a later root with more deposits of the amount widens the set
+  relay fee    0.00002 ETH (20000000000000 base units, 18 decimals) minted here (paid with the deposit on Ethereum); the LEZ fee is paid inside the proof, by a one-time private account the relayer's gas drop funds
+  delay        10 h after the deposit: from Ethereum block 3060 (now 3071), passed
+what becomes public (Claim (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the nullifier N (fresh randomness); the denomination; which imported root was read; a public destination and its balance, if you chose one
+  stays private:      which deposit is claimed (no leaf index, no depositor); a private destination and its balance
+privacy of these choices: Minimal: only the residual correlations (token, denomination, time)
+  ok Private claim: proven without saying which deposit it spends (no leaf index, no depositor).
+  ok Private destination: the account and its balance stay private.
+  ok The LEZ fee is paid inside the proof (or by a relayer): no public fee payment ties the claim to you.
+fee payer: a fresh one-time private account, credited (sealed) by the network's gas-drop relayer 0xb6a1c56c61962959f7485ceed962f7972b4c72e4bf74b3b79a4ce8282c8890ee (published at http://127.0.0.1:39995/relayer/gas-drop; inbox http://127.0.0.1:39995/relayer/gas-drop; 50000000 native LEZ per deposit, for: claim, burn) and swept in the claim's proof; the claim names that relayer, so the deposit's registered relay fee (the same amount whoever is named; without a relayer it goes to the configuration's fee recipient) is paid to it; the relayer learns a time, that account and the address you post from, never which deposit (reading its terms told the network's host this address prepares a claim, as the history reads do); --no-gas-drop pays from your own private account instead
+public: private claim: N, the token, the denomination, the root read, the relayer, when (its block); not the deposit, the path, s, the private destination or a fee schedule range
+Syncing to block 77. Blocks to sync: 5
+Synced to block 77 in 120.89713ms
+Latest block is 77
+Syncing to block 78. Blocks to sync: 1
+Synced to block 78 in 50.129258ms
+Syncing to block 80. Blocks to sync: 2
+Synced to block 80 in 131.134923ms
+Latest block is 81
+Syncing to block 81. Blocks to sync: 1
+Synced to block 81 in 28.370198ms
+Syncing to block 82. Blocks to sync: 1
+Synced to block 82 in 24.403697ms
+Latest block is 82
+Syncing to block 84. Blocks to sync: 2
+Synced to block 84 in 46.951571ms
+Latest block is 84
+Syncing to block 85. Blocks to sync: 1
+Synced to block 85 in 93.077012ms
+Latest block is 86
+Syncing to block 86. Blocks to sync: 1
+Synced to block 86 in 21.816219ms
+Syncing to block 87. Blocks to sync: 1
+Synced to block 87 in 23.108646ms
+Latest block is 87
+Syncing to block 89. Blocks to sync: 2
+Synced to block 89 in 38.754494ms
+Latest block is 89
+Syncing to block 90. Blocks to sync: 1
+Synced to block 90 in 96.720855ms
+Latest block is 91
+Syncing to block 91. Blocks to sync: 1
+Synced to block 91 in 24.315009ms
+Latest block is 91
+gas drop: the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6 receives the relayer's credit (transaction a07c459a324dfbcf64612135e16bb2aada590be65558a47458e86c294ef711f7)
+Syncing to block 97. Blocks to sync: 6
+Synced to block 97 in 694.894853ms
+Syncing to block 99. Blocks to sync: 2
+Synced to block 99 in 68.476865ms
+gas drop: one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3 (new); the relayer's credit of 44829672 native LEZ, sealed, pending to it after 68 s (receipt proven in 2.5 s)
+  the job (receipt and the account's public keys) went to http://127.0.0.1:39995/relayer/gas-drop (job gas-drop-824a844cbef60d6fde2a58c44b951d3adb9d8acf6f9f0bd58c967501b4f66b17.json)
+(the dry run above: the LEZ fee paid by the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6, from the credit it claims)
+sent: 42f9ba9727a8428b220197b8bb73faf31e314782e6a071860fe38356ebaf8b1d
