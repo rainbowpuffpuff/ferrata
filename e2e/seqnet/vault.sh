@@ -1,17 +1,20 @@
 # Sourced: the vault's deployment on a local anvil for e2e/seqnet (drive.sh, every mode) and for its CI check
 # (e2e/seqnet/test-vault-deploy.sh, CI job `vault`), so that the two cannot drift apart.
 #
-# DeployVault accepts only RISC Zero's 3.1.0 Groth16 verifier (its VERSION(), SELECTOR() and exact code: a 3.0.x one
-# accepts forged proofs), so it always deploys that verifier itself (the vault is then its fourth creation: verifier,
-# stop, library, vault). Every mode but `deployer` replaces the verifier's code on anvil by the vault tests'
-# MockRiscZeroVerifier afterwards, as scripts/ci/sequencer-roundtrip-hook.sh does; passing the mock in instead is refused
-# by DeployVault since 23 Nov 2026, which stopped every such mode at "vault deployment" until this was shared.
+# DeployVault uses RISC Zero's own Groth16 verifier 3.2.0 (held to its code hash; releases up to 3.1.0 accept forged
+# proofs), which a fresh anvil lacks: seqnet_vault_address puts it there first (vault/script/local-verifier.sh), and the
+# vault is then the deployer's third creation (stop, library, vault). Every mode but `deployer` replaces the verifier's
+# code on anvil by the vault tests' MockRiscZeroVerifier afterwards, as scripts/ci/sequencer-roundtrip-hook.sh does;
+# passing the mock in instead is refused by DeployVault since 23 Nov 2026, which stopped every such mode at "vault
+# deployment" until this was shared.
+. "$(dirname "${BASH_SOURCE[0]}")/../../vault/script/local-verifier.sh"
 
-# seqnet_vault_address RPC DEPLOYER: where DeployVault's vault will be (the deployer's nonce + 3).
+# seqnet_vault_address RPC DEPLOYER: RISC Zero's verifier on the anvil, then where DeployVault's vault will be.
 seqnet_vault_address() {
   local n
-  n="$(cast nonce "$2" --rpc-url "$1")" || return 1
-  cast compute-address "$2" --nonce $((n + 3)) | awk '{print $NF}'
+  risc0_verifier_on_anvil "$1" || return 1
+  n="$(ferrata_vault_nonce "$1" "$2")" || return 1
+  cast compute-address "$2" --nonce "$n" | awk '{print $NF}'
 }
 
 # seqnet_deploy_vault RUN RPC DEPLOYER LOG: e2e/crown/sepolia.sh RUN deploy, the deployer impersonated (RUN holds
@@ -21,7 +24,7 @@ seqnet_deploy_vault() {
   SEPOLIA_RPC_URL="$2" ETH_FROM="$3" FERRATA_UNLOCKED=1 FERRATA_NONCE_GAP=0 bash "$here/e2e/crown/sepolia.sh" "$1" deploy > "$4" 2>&1
 }
 
-# seqnet_mock_verifier RUN RPC: the Groth16 verifier DeployVault deployed (RUN/deploy.json), its code replaced by
+# seqnet_mock_verifier RUN RPC: the Groth16 verifier behind the vault's stop (RUN/deploy.json), its code replaced by
 # MockRiscZeroVerifier's (vault/out, forge build), RUN/identity.json's groth16Verifier set to it; prints its address.
 seqnet_mock_verifier() {
   local here gv code
@@ -37,7 +40,7 @@ seqnet_mock_verifier() {
 }
 
 # seqnet_vault_inputs RUN VAULT CID GS VERIFIER_LABEL CHECKPOINT_A_ID CHECKPOINT_B_ID RELEASE_ID DELTA: DeployVault's
-# inputs in RUN (identity.json, params.json, crown.json), the groth16Verifier left empty: DeployVault deploys it.
+# inputs in RUN (identity.json, params.json, crown.json), the groth16Verifier left empty: DeployVault finds it.
 seqnet_vault_inputs() {
   local z=0x0000000000000000000000000000000000000000000000000000000000000000
   jq -n --arg v "$2" --arg c "$3" --arg g "$4" --arg d "$9" --arg w "$5" \

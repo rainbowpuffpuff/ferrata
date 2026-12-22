@@ -303,8 +303,10 @@ zone() {
   local N Z=0x0000000000000000000000000000000000000000000000000000000000000000
   DEPLOYER="$(cast to-check-sum-address "0x$(cast keccak 'ferrata/u9-endpoints/anvil-deployer' | cut -c27-66)")"
   cast rpc anvil_setBalance "$DEPLOYER" 0x3635C9ADC5DEA00000 --rpc-url "$R" > /dev/null
-  N="$(cast nonce "$DEPLOYER" --rpc-url "$R")"
-  VAULT="$(cast compute-address "$DEPLOYER" --nonce $(( N + 3 )) | awk '{print $NF}')"   # verifier N, stop N+1, registry N+2
+  . "$REPO/vault/script/local-verifier.sh"
+  risc0_verifier_on_anvil "$R" || die "RISC Zero's verifier 3.2.0 on the anvil"
+  N="$(ferrata_vault_nonce "$R" "$DEPLOYER")" || die "the vault's nonce"
+  VAULT="$(cast compute-address "$DEPLOYER" --nonce "$N" | awk '{print $NF}')"
   CID="$("$DRV" config-id --identity "$W/session-a.json" --vault "$VAULT" | jq -r .configId)"
   local GS; GS="$(python3 -I "$REPO/e2e/crown/identity.py" genesis-state --tip-id "$T0" --tip-hash "$T0H" --keys "$KEYS" \
         --posting-timeframe "$PT" --config-tip-hash "$CTH")"

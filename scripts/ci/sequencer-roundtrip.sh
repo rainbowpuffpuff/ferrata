@@ -234,8 +234,8 @@ stage_run() {
     r0vm="$(r0vm_of "$LH" 3.0.5)" || die "no r0vm 3.0.5 in $LH or on PATH (scripts/ci/install-risc0.sh)"
   fi
   export PATH="$(dirname "$r0vm"):$PATH"
-  CI_RT_R0VM31="$(r0vm_of "$HOME/.risc0" 3.1.0)" || die "no r0vm 3.1.0 in ~/.risc0 (scripts/ci/install-risc0.sh)"
-  export CI_RT_R0VM31
+  CI_RT_R0VM32="$(r0vm_of "$HOME/.risc0" 3.2.0)" || die "no r0vm 3.2.0 in ~/.risc0 (scripts/ci/install-risc0.sh)"
+  export CI_RT_R0VM32
   rm -rf "$OUT/zone" "$OUT/run"
   mkdir -p "$OUT/run"
   export CI_RT_REPO="$REPO" CI_RT_OUT="$OUT/run" CI_RT_WORK="$T/work" CI_RT_TOOLS="$TOOLS" CI_RT_LEZ_HOME="$LH"

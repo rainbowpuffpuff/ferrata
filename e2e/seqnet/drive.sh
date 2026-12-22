@@ -85,8 +85,8 @@ anvil --chain-id 11155111 --port 8545 --gas-limit 100000000 --auto-impersonate >
 trap 'kill $ANVIL 2>/dev/null || true' EXIT
 for _ in $(seq 60); do cast chain-id --rpc-url $RPC > /dev/null 2>&1 && break; sleep 1; done
 cast rpc anvil_setBalance $DEPLOYER 0x56bc75e2d63100000 --rpc-url $RPC > /dev/null   # 100 ETH
-# Every mode: DeployVault deploys RISC Zero's 3.1.0 Groth16 verifier itself (it refuses any other, the mock included),
-# then the stop, the library and the vault, its fourth creation; every mode but `deployer` then puts the mock's code in
+# Every mode: DeployVault uses RISC Zero's 3.2.0 Groth16 verifier, which seqnet_vault_address puts on the anvil (it refuses
+# the mock), and creates the stop, the library and the vault; every mode but `deployer` then puts the mock's code in
 # the verifier's place on anvil (vault.sh; CI's job `vault` runs the same functions: e2e/seqnet/test-vault-deploy.sh).
 MOCK=""; VAULT="$(seqnet_vault_address $RPC $DEPLOYER)" || die "the vault's address"
 if [ "$MODE" = deployer ] && [ -z "${CROWN_ADMIN:-}${CROWN_FREEZE_AUTHORITY:-}${CROWN_ROLES_LABEL:-}" ]; then
@@ -102,8 +102,8 @@ GS="$(python3 -I "$REPO/e2e/crown/identity.py" genesis-state --tip-id "$(jq -r .
   --keys "$(jq -r '.channel.keys | join(",")' "$SA")" --posting-timeframe "$(jq -r .channel.postingTimeframe "$SA")" \
   --config-tip-hash "$(jq -r .channel.configTipHash "$SA")")"
 FROM="$(cast block-number --rpc-url $RPC)"
-if [ "$MODE" = deployer ]; then VERIFIER="RISC Zero's Groth16 verifier, which DeployVault deploys first"
-else VERIFIER="RISC Zero's Groth16 verifier deployed by DeployVault, its code then replaced on anvil by the vault tests' MockRiscZeroVerifier"; fi
+if [ "$MODE" = deployer ]; then VERIFIER="RISC Zero's Groth16 verifier 3.2.0"
+else VERIFIER="RISC Zero's Groth16 verifier 3.2.0, its code replaced on anvil after the deployment by the vault tests' MockRiscZeroVerifier"; fi
 seqnet_vault_inputs "$RUN" "$VAULT" "$CID" "$GS" "$VERIFIER" "$CHECKPOINT_A_ID" "$CHECKPOINT_B_ID" "$RELEASE_ID" "${SEQNET_DELTA:-3600}"
 if [ -n "$MOCK" ]; then say "vault $VAULT (mock verifier $MOCK), configId $CID, genesisState $GS"
 else say "vault $VAULT ($VERIFIER), configId $CID, genesisState $GS"; fi
@@ -118,14 +118,14 @@ fi
 tail -n 1 "$W/deploy.log" | scrub | tee -a "$RUN/run.log"
 rm -f "$REPO/vault/deployments/crown-seqnet-$NAME.json"   # the same record is $RUN/deploy.json
 if [ "$MODE" = deployer ]; then
-  # The verifier DeployVault deployed, from its record, into the run's identity.
+  # The verifier behind the vault's stop, from DeployVault's record, into the run's identity.
   GV="$(jq -r '.groth16Verifier // empty' "$RUN/deploy.json")"; [ -n "$GV" ] || die "deploy.json names no Groth16 verifier"
   jq --arg g "$GV" '.groth16Verifier = $g' "$RUN/identity.json" > "$W/identity.json" && mv "$W/identity.json" "$RUN/identity.json"
-  say "RISC Zero's Groth16 verifier $GV (DeployVault's first creation)"
+  say "RISC Zero's Groth16 verifier 3.2.0 $GV"
 fi
 if [ "$MODE" != deployer ]; then
   MOCK="$(seqnet_mock_verifier "$RUN" $RPC)" || die "the mock verifier in the Groth16 verifier's place"
-  say "RISC Zero's Groth16 verifier $MOCK deployed by DeployVault, its code replaced on anvil by MockRiscZeroVerifier's"
+  say "RISC Zero's Groth16 verifier $MOCK, its code replaced on anvil by MockRiscZeroVerifier's"
 fi
 
 # ---- 3. The user: seed, LEZ wallet password, Ethereum keystore --------------------------------------

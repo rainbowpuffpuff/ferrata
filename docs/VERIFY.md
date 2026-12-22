@@ -191,7 +191,7 @@ check an EVIDENCE row's own re-check command names declares that row (`scripts/t
 ## 2. The online checks (read-only)
 
 ```sh
-python3 -I scripts/verify.py --all --online    # the 24 online checks: about 20 minutes
+python3 -I scripts/verify.py --all --online    # the 25 online checks: about 20 minutes
 ```
 
 They send only reads (`eth_call`, `eth_getCode`, receipts and logs on Ethereum; `getBlockRange`, `getAccountView` on

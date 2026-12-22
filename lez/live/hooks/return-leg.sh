@@ -90,8 +90,10 @@ trap 'kill -INT $ANVIL 2>/dev/null || true' EXIT
 for _ in $(seq 60); do cast chain-id --rpc-url $R > /dev/null 2>&1 && break; sleep 1; done
 DEPLOYER="$(cast to-check-sum-address "0x$(cast keccak 'ferrata/rc3-return/anvil-deployer' | cut -c27-66)")"
 cast rpc anvil_setBalance "$DEPLOYER" 0x3635C9ADC5DEA00000 --rpc-url $R > /dev/null
-N="$(cast nonce "$DEPLOYER" --rpc-url $R)"
-VAULT="$(cast compute-address "$DEPLOYER" --nonce $(( N + 3 )) | awk '{print $NF}')"   # verifier N, stop N+1, registry N+2
+. "$WT/vault/script/local-verifier.sh"
+risc0_verifier_on_anvil $R || die "RISC Zero's verifier 3.2.0 on the anvil"
+N="$(ferrata_vault_nonce $R "$DEPLOYER")" || die "the vault's nonce"
+VAULT="$(cast compute-address "$DEPLOYER" --nonce "$N" | awk '{print $NF}')"
 CID="$("$DRV" config-id --identity "$SA" --vault "$VAULT" | jq -r .configId)"
 GS="$(python3 -I "$WT/e2e/crown/identity.py" genesis-state --tip-id "$T0" --tip-hash "$T0H" --keys "$KEYS" \
       --posting-timeframe "$PT" --config-tip-hash "$CTH")"

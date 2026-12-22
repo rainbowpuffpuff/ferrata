@@ -604,7 +604,7 @@ contract DeployVault is Script {
         if (RISC0_VERIFIER_3_2_0.code.length == 0) {
             require(
                 block.chainid == 31337,
-                "DeployVault: RISC Zero's verifier 3.2.0 is not on this chain, and 3.1.0 accepts forged proofs"
+                "DeployVault: RISC Zero's verifier 3.2.0 is not on this chain, and 3.1.0 accepts forged proofs (a local anvil: script/local-verifier.sh)"
             );
             return address(0);
         }
