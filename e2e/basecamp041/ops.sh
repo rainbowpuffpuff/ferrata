@@ -135,7 +135,8 @@ case "${1:-}" in
               'Release(bytes32,address,address,uint256,address,uint256,bytes32)' \
               'CandidateSubmitted(bytes32,bytes32,bytes32,uint64,uint64,bool,uint256,uint64,bytes32,uint32,uint32)' \
               'CheckpointFinalized(uint256,bytes32,bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)' \
-              'TokenDepositsFrozenSet(address,bool,uint256)' 'OwedCredited(address,address,uint256)'; do
+              'TokenDepositsFrozenSet(address,bool,uint256)' 'OwedCredited(address,address,uint256)' \
+              'CheckpointsRevoked(uint256,uint256,bytes32)'; do
       topic="$(cast keccak "$ev")"
       logs="$(cast logs --rpc-url "$RPC" --address "$VAULT" --from-block "$FROM" "$topic" --json 2>/dev/null \
         | jq -c '[.[] | {block: .blockNumber, tx: .transactionHash, topics: .topics[1:], data: .data}]' 2>/dev/null)"

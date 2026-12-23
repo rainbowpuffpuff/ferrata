@@ -31,6 +31,16 @@ const CP_WAIT = parseInt(process.env.BC041_CHECKPOINT_WAIT_MS || "21600000", 10)
 const HOST_CAP_MS = 20000;
 mkdirSync(`${OUT}/signer`, { recursive: true });
 const st = { fresh: "", chain: {}, approvals: [], relayerSince: 0 };
+// Resuming (hook.sh, BC041_KEEP=1): when a later step failed, the zone, the fork, the chain service and the proofs are
+// kept and this test runs again in a new Basecamp from the step BC041_RESUME_FROM names (a prefix of its title), with
+// the state the earlier Basecamp saved after its last passing step (BC041_RESUME_STATE). The first SETUP_STEPS steps
+// (Basecamp, the modules, the host's setup, the session, connect) run every time; the steps in between are logged as
+// skipped, with the Basecamp that passed them named in the record (hook.sh).
+const RESUME_FROM = process.env.BC041_RESUME_FROM || "";
+const SETUP_STEPS = 5;
+if (RESUME_FROM) Object.assign(st, JSON.parse(readFileSync(process.env.BC041_RESUME_STATE, "utf8")), { chain: {} });
+let resumed = false, stepCount = 0;
+function saveState() { writeFileSync(`${OUT}/state.json`, JSON.stringify({ ...st, chain: undefined }, null, 1) + "\n"); }
 
 // ---- secrets: read from their files here, never logged, never in an error ----------------------------------------
 const KEYFILES = (process.env.BC041_KEYFILES || "").split(/\s+/).filter(Boolean);
@@ -39,11 +49,17 @@ const SECRETS = [PASSWORD, ...KEYFILES.map((f) => readFileSync(f, "utf8").trim()
 const scrub = (s) => SECRETS.reduce((t, x) => t.split(x).join("<secret>"), String(s));
 
 let failed = "";
-function step(name, fn) {
+function step(name, fn, { last = false } = {}) {
+  const index = stepCount++;
   test(name, async (app) => {
     if (failed) throw new Error(`not run: "${failed}" failed`);
+    if (RESUME_FROM && index >= SETUP_STEPS && !resumed) {
+      if (name.startsWith(RESUME_FROM)) { resumed = true; log({ resumed_at: name }); }
+      else if (last) { failed = name; throw new Error(`BC041_RESUME_FROM "${RESUME_FROM}" names no step`); }
+      else { log({ step: name, skipped: "passed in an earlier Basecamp of this run (resumed after a later step failed there)" }); return; }
+    }
     const t0 = Date.now();
-    try { await fn(app); log({ step: name, ok: true, ms: Date.now() - t0 }); }
+    try { await fn(app); log({ step: name, ok: true, ms: Date.now() - t0 }); saveState(); }
     catch (e) { failed = name; const m = scrub(e.message); log({ step: name, ok: false, ms: Date.now() - t0, error: m }); throw new Error(m); }
   });
 }
@@ -744,6 +760,42 @@ step("positions, registry and privacy after the round trip", async (app) => {
   await picture(app, "b39-privacy");
 });
 
+step("admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui", async (app) => {
+  // Reject-only (the vault's revokeFrom): the checkpoint stops counting and finalState returns to the state it was built
+  // on; the release already paid stays paid (its nullifier stays used). Within the vault's revokeWindow (1 day here).
+  const before = chain("before the revocation");
+  const fin = before.eth.logs.CheckpointFinalized || [];
+  check(fin.length === 1, `one finalized checkpoint on the vault (${fin.length})`);
+  const index = Number(BigInt(fin[0].topics[0]));
+  await tab(app, "admin");
+  await click(app, "admin.refresh");
+  await idle(app);
+  await waitFor(app, async () => { if ((await get(app, "admin !== null && !!admin.vault_roles")) !== true) throw new Error("no roles"); }, 60000, "the vault's roles read again");
+  const actions = await getJson(app, "vaultAction.model");
+  const k = actions.indexOf("revoke_from");
+  check(k >= 0, `the admin view offers revoke_from among ${actions.length} vault actions`);
+  const r = await app.inspector.send("setProperty", { objectId: await idOf(app, "admin.any.action"), property: "currentIndex", value: k });
+  if (r.error) throw new Error(`admin.any.action: ${r.error}`);
+  log({ chose: "admin.any.action", value: "revoke_from" });
+  await sleep(300);
+  await setField(app, "admin.any.params", JSON.stringify({ index }));
+  await picture(app, "b40-admin-revoke-from-chosen");
+  await click(app, "admin.any.send");
+  await approve(app, "revoke_from", "b41-admin-revoke-review");
+  st.revokeApproval = await viewSend(app, "vault-revoke", "b42-admin-revoke-waits-for-the-signer");
+  await waitFor(app, async () => { if ((await get(app, "!!ethJob && jobOver(ethJob)")) !== true) throw new Error(await get(app, "ethJob ? ethJob.state : ''")); }, 300000, "the revocation's job ended");
+  check((await get(app, "ethJob.state")) === "settled", `the revocation settled: ${await get(app, "adminText")}`);
+  const j = chain("after the revocation");
+  const rv = j.eth.logs.CheckpointsRevoked || [];
+  check(rv.length === 1 && Number(BigInt(rv[0].topics[0])) === index, `anvil: CheckpointsRevoked from checkpoint ${index} (transaction ${rv[0] && rv[0].tx})`);
+  check(hex(j.eth.final_state) === hex(ENV.genesis_state), `anvil: finalState is back at the state the checkpoint was built on (${j.eth.final_state})`);
+  check(j.eth.logs.Release.length === 1, "the release already paid stays paid (one Release log)");
+  st.revocation = { index, tx: rv[0].tx, block: rv[0].block, final_state: j.eth.final_state };
+  await click(app, "admin.refresh");
+  await idle(app);
+  await picture(app, "b43-admin-checkpoint-revoked");
+});
+
 step("records: the view's calls, the module's reports, the relayer's lines, the sender's live sends", async (app) => {
   const calls = await getJson(app, "callLog");
   writeJson("view-calls.json", calls);
@@ -760,8 +812,8 @@ step("records: the view's calls, the module's reports, the relayer's lines, the 
   ops("records");
   writeJson("summary.json", { deposit: st.deposit, leaf: st.leaf, deposit_tx: st.depositTx, claim: st.claim, burn: st.burn, fresh: st.fresh,
     claim_job: st.claimJob, burn_job: st.burnJob, checkpoint: st.checkpoint, checkpoint_job: st.checkpointJob, release_job: st.releaseJob,
-    replay: st.replay, setcap: st.setcap, approvals: st.approvals });
+    replay: st.replay, setcap: st.setcap, revocation: st.revocation, approvals: st.approvals, resumed_from: RESUME_FROM || null });
   await callModule(app, "ferrata_relayer_module", "stop", [JSON.stringify({ reason: "the run's end" })]);
-});
+}, { last: true });
 
 run();

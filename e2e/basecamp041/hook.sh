@@ -144,6 +144,40 @@ basecamp 1 "$W/basecamp-home-1" "$M" roundtrip.mjs BASECAMP_CORE="$CORE1" BASECA
 brc=$?
 say "Basecamp 1 (round trip): exit $brc in $(( $(date +%s) - t0 )) s: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$M/basecamp-run.log" | tr '\n' ' ')"
 grep -E '✓|✗|check failed|not run:' "$M/basecamp-run.log" | cut -c1-300 | head -80 >> "$R/basecamp-steps.txt"
+# Kept and resumed (BC041_KEEP=1): a step that fails late does not cost the whole run again. The zone, the fork, the
+# chain service, the relayer's state and the proofs stay as they are; this hook waits for $W/resume.request (its first
+# line: the first step to run again, a prefix of its title) or $W/stop.request, then runs the test again in a new
+# Basecamp from that step (roundtrip.mjs: BC041_RESUME_FROM, the state the last Basecamp saved after its last passing
+# step). Each resumed Basecamp's records are in basecamp/resume-N/, with RESUMED.txt: what failed before, the step it
+# started from, the tree and the test's hashes.
+last_out="$M"; n=0
+while [ "$brc" != 0 ] && [ "${BC041_KEEP:-0}" = 1 ]; do
+  n=$((n + 1)); [ "$n" -le "${BC041_KEEP_TRIES:-3}" ] || break
+  failed_step="$(grep -o '"step":"[^"]*","ok":false' "$last_out/events.jsonl" 2>/dev/null | tail -n 1 | sed 's/^"step":"//; s/","ok":false$//')"
+  [ -s "$last_out/state.json" ] || { say "not kept: no step passed in $last_out"; break; }
+  rm -f "$W/resume.request" "$W/stop.request"
+  printf '%s\n' "kept: Basecamp failed at \"$failed_step\" ($last_out)" \
+    "to run it again: the first step to run (a prefix of its title) as the first line of $W/resume.request; to end: touch $W/stop.request" > "$W/KEPT"
+  say "kept after \"$failed_step\" failed: the zone, the fork and the chain service stay up; waiting for $W/resume.request or $W/stop.request"
+  waited=0
+  while [ ! -f "$W/resume.request" ] && [ ! -f "$W/stop.request" ] && [ "$waited" -lt "${BC041_KEEP_WAIT_S:-14400}" ]; do sleep 10; waited=$((waited + 10)); done
+  [ -f "$W/resume.request" ] || { say "not resumed (stop asked, or ${BC041_KEEP_WAIT_S:-14400} s passed)"; break; }
+  from="$(head -n 1 "$W/resume.request")"; rm -f "$W/resume.request" "$W/KEPT"
+  out="$M/resume-$n"; mkdir -p "$out"
+  { echo "resumed $(date -u +%FT%TZ): \"$failed_step\" had failed in ${last_out#"$M"}/ (basecamp${last_out#"$M"})"
+    echo "first step run again: $from"
+    echo "tree: $(git -C "$REPO" rev-parse HEAD); changed since: $(git -C "$REPO" status --short -- e2e/basecamp041 modules | tr '\n' ' ')"
+    ( cd "$HERE" && sha256sum roundtrip.mjs ops.sh hook.sh ); } > "$out/RESUMED.txt"
+  say "resume $n: from \"$from\" (records in basecamp/resume-$n/)"
+  basecamp 1 "$W/basecamp-home-1" "$out" roundtrip.mjs BASECAMP_CORE="$CORE1" BASECAMP_APPS=evm_signer_ui \
+    BC041_LEZ_PARAMS="$LEZ_PARAMS" BC041_RELAYER_ARGS="$RELAYER_ARGS" \
+    BC041_KEYFILES="$KD/eth-1.key $KD/eth-2.key $KD/eth-4.key" BC041_PASSWORD_FILE="$KD/keystore.pass" \
+    BC041_RESUME_FROM="$from" BC041_RESUME_STATE="$last_out/state.json"
+  brc=$?
+  say "Basecamp 1, resume $n: exit $brc: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$out/basecamp-run.log" | tr '\n' ' ')"
+  grep -E '✓|✗|check failed|not run:' "$out/basecamp-run.log" | cut -c1-300 | head -80 | sed "s/^/resume $n: /" >> "$R/basecamp-steps.txt"
+  last_out="$out"
+done
 rrc=skipped
 if [ "$brc" = 0 ]; then
   t1=$(date +%s)
