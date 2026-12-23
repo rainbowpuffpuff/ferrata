@@ -437,4 +437,27 @@ pub(crate) mod tests {
         let e = start("burn", &json!({ "wait": true }), |_| Err("refused by the module".into())).unwrap_err();
         assert_eq!(e, "refused by the module");
     }
+
+    #[test]
+    fn a_job_runs_with_the_session_keys_of_the_call_that_started_it() {
+        let _s = serial();
+        let started = crate::with_session_keys(|| start("keys-test", &json!({ "wait": true }), |_| Ok(json!({ "on": crate::session_keys_on(), "settled": true })))).unwrap();
+        assert_eq!(started["on"], true, "{started}");
+        let plain = start("keys-test", &json!({ "wait": true }), |_| Ok(json!({ "on": crate::session_keys_on(), "settled": true }))).unwrap();
+        assert_eq!(plain["on"], false, "{plain}");
+        // In its own thread too.
+        let job = crate::with_session_keys(|| start("keys-test", &json!({}), |_| Ok(json!({ "on": crate::session_keys_on(), "settled": true })))).unwrap();
+        let id = job["job"]["id"].as_u64().unwrap();
+        let t0 = std::time::Instant::now();
+        loop {
+            let j = get(&json!({ "id": id })).unwrap();
+            if let Some(r) = j["result"].as_object() {
+                assert_eq!(r["on"], true, "{j}");
+                break;
+            }
+            assert!(t0.elapsed() < std::time::Duration::from_secs(10), "{j}");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        forget();
+    }
 }

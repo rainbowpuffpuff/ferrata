@@ -969,4 +969,91 @@ mod tests {
         assert!(!active());
         assert_eq!(report(), json!({ "via": "plain" }));
     }
+
+    #[test]
+    fn a_held_wallet_is_checked_for_its_sequencer_and_private_account() {
+        let _s = crate::jobs::tests::serial();
+        let p0 = "0x".to_string() + &"ab".repeat(32);
+        fake::install(fake::FakeLez { sequencer: "http://127.0.0.1:9/".into(), private: vec![p0.clone()], ..Default::default() });
+        // The same sequencer (a bare `/` path and the case of the host aside) and /0 held: taken.
+        let held = check_held("HTTP://127.0.0.1:9", &p0).unwrap();
+        assert_eq!(held["holds_private_0"], true);
+        let e = check_held("http://127.0.0.1:10", &p0).unwrap_err();
+        assert!(e.starts_with("refused before anything was signed or sent") && e.contains("is a client of http://127.0.0.1:9/"), "{e}");
+        let e = check_held("http://127.0.0.1:9", &("0x".to_string() + &"cd".repeat(32))).unwrap_err();
+        assert!(e.contains("does not hold this session's private account /0"), "{e}");
+        fake::install(fake::FakeLez::default());
+        let e = check_held("http://127.0.0.1:9", &p0).unwrap_err();
+        assert!(e.contains("holds no LEZ wallet"), "{e}");
+        fake::remove();
+    }
+}
+
+/// A stand-in `lez_core` for the tests (installed as the module crate installs the real one): what it answers is set by
+/// the test, and every call is kept.
+#[cfg(test)]
+pub(crate) mod fake {
+    use super::*;
+
+    #[derive(Clone, Default)]
+    pub(crate) struct FakeLez {
+        /// What `get_sequencer_addr` answers ("" : no wallet open).
+        pub sequencer: String,
+        /// The private accounts `list_accounts` names (hex).
+        pub private: Vec<String>,
+        /// A dry run's fee reserve and cycles, and the program's refusal in it.
+        pub reserve: u128,
+        pub cycles: u64,
+        pub revert: Option<String>,
+        /// The hash a send answers.
+        pub tx_hash: String,
+        pub calls: Vec<(String, String)>,
+    }
+
+    pub(crate) static FAKE: Mutex<Option<FakeLez>> = Mutex::new(None);
+
+    fn answer(method: &str, args: &str, _timeout_ms: u64) -> Result<String, String> {
+        let mut g = FAKE.lock().unwrap();
+        let f = g.as_mut().ok_or("no lez_core in this test")?;
+        f.calls.push((method.to_string(), args.to_string()));
+        Ok(match method {
+            "get_sequencer_addr" => f.sequencer.clone(),
+            "list_accounts" => json!(f.private.iter().map(|a| json!({ "account_id": a, "is_public": false })).collect::<Vec<_>>()).to_string(),
+            "get_current_block_height" => "5".into(),
+            "sync_to_block" => "0".into(),
+            "get_account_private" => String::new(),
+            "poll_transaction_status" => "true".into(),
+            "send_generic_private_transaction_with_accounts" => {
+                let a: Value = serde_json::from_str(args).map_err(|e| e.to_string())?;
+                if a[9] == true {
+                    json!({ "success": true, "is_dry_run": true,
+                            "fee": { "kind": "private", "payer": "p", "reserve": f.reserve.to_string(), "tip": "0", "refund_to": null },
+                            "dry_run": { "cycles": f.cycles.to_string(), "wire_bytes": "1000", "fee_at_head": "1",
+                                         "headroom_reserve": f.reserve.to_string(), "revert_reason": f.revert } })
+                    .to_string()
+                } else {
+                    json!({ "success": true, "tx_hash": f.tx_hash, "is_dry_run": false }).to_string()
+                }
+            }
+            m => return Err(format!("{m}: not answered by the test's lez_core")),
+        })
+    }
+
+    pub(crate) fn install(f: FakeLez) {
+        set_lez_core(answer);
+        *FAKE.lock().unwrap() = Some(f);
+        let _ = LEZ.lock().map(|mut l| l.take());
+    }
+
+    /// The calls made, by method.
+    pub(crate) fn calls(method: &str) -> Vec<Value> {
+        FAKE.lock().unwrap().as_ref().map_or_else(Vec::new, |f| {
+            f.calls.iter().filter(|(m, _)| m == method).map(|(_, a)| serde_json::from_str(a).unwrap_or(Value::Null)).collect()
+        })
+    }
+
+    pub(crate) fn remove() {
+        *FAKE.lock().unwrap() = None;
+        let _ = LEZ.lock().map(|mut l| l.take());
+    }
 }

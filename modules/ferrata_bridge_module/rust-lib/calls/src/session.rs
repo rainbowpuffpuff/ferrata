@@ -980,6 +980,8 @@ fn close() -> Value {
     let net = crate::net::close();
     if net {
         crate::jobs::forget();
+        // The wallet lez_core holds served this session only: the next session checks and takes it again.
+        let _ = crate::lez::configure(&json!({ "via": "plain" }), None);
     }
     json!({ "closed": was.is_some() || net, "network_session": was == Some(true) || net, "keys": "wiped" })
 }
@@ -2478,25 +2480,12 @@ impl Chain {
                               "config_state": config_state });
         let probe = { let mut r = req.clone(); r["signer"] = json!(format!("0x{}", "00".repeat(32))); crate::admin::admin_of(&r)? };
         let role = probe["role"].as_str().unwrap_or("").to_string();
-        let payer = if role == "anyone" {
-            params["payer"].as_u64().unwrap_or(0) as u32
-        } else {
-            let holders: Vec<[u8; 32]> = match &probe["role_holder"] {
-                Value::String(h) => fixed::<32>(&json!(h), "role holder").into_iter().collect(),
-                Value::Array(m) => m.iter().filter_map(|h| fixed::<32>(h, "role holder").ok()).collect(),
-                _ => Vec::new(),
-            };
-            if role == "watcher" && holders.is_empty() {
-                return Err("refused before anything was signed or sent: a Pause is a watcher's call, and this configuration names no watcher (the zone has none): no account can sign it".into());
+        let payer = match role_account(&probe, crate::net::index_of)? {
+            None => params["payer"].as_u64().unwrap_or(0) as u32,
+            Some(k) => {
+                req["signer"] = json!(hex(&crate::net::public_account(k)?.0));
+                k
             }
-            let Some(k) = holders.iter().find_map(|h| crate::net::index_of(h)) else {
-                return Err(format!(
-                    "refused before anything was signed or sent: this phrase holds no account that is the configuration's {role} ({}): an admin call is signed by the role's own LEZ account; open the session with the phrase that holds it",
-                    probe["role_holder"]
-                ));
-            };
-            req["signer"] = json!(hex(&crate::net::public_account(k)?.0));
-            k
         };
         let built = crate::admin::admin_of(&req)?;
         if role != "anyone" && built["signer_holds_role"] != true {
@@ -2528,6 +2517,35 @@ impl Chain {
         rec["role_holder"] = built["role_holder"].clone();
         rec["role_account"] = json!(format!("public /{payer}"));
         Ok(json!({ "to_approve": rec }))
+    }
+}
+
+/// The session's public account that signs a LEZ admin call of `probe`'s role (`admin_of`'s reply for a zero signer): none
+/// for anyone's call (`Tick`). Refused before anything is signed when the configuration names no holder of the role (a
+/// `Pause`: no watcher) or the phrase holds none of its holders (`index_of`: which of the session's accounts an id is).
+fn role_account(probe: &Value, index_of: impl Fn(&[u8; 32]) -> Option<u32>) -> Result<Option<u32>, String> {
+    let role = probe["role"].as_str().unwrap_or("");
+    if role == "anyone" {
+        return Ok(None);
+    }
+    let holders: Vec<[u8; 32]> = match &probe["role_holder"] {
+        Value::String(h) => fixed::<32>(&json!(h), "role holder").into_iter().collect(),
+        Value::Array(m) => m.iter().filter_map(|h| fixed::<32>(h, "role holder").ok()).collect(),
+        _ => Vec::new(),
+    };
+    if holders.is_empty() {
+        return Err(if role == "watcher" {
+            "refused before anything was signed or sent: a Pause is a watcher's call, and this configuration names no watcher (the zone has none): no account can sign it".to_string()
+        } else {
+            format!("refused before anything was signed or sent: the configuration names no {role}")
+        });
+    }
+    match holders.iter().find_map(|h| index_of(h)) {
+        Some(k) => Ok(Some(k)),
+        None => Err(format!(
+            "refused before anything was signed or sent: this phrase holds no account that is the configuration's {role} ({}): an admin call is signed by the role's own LEZ account; open the session with the phrase that holds it",
+            probe["role_holder"]
+        )),
     }
 }
 
@@ -3227,5 +3245,25 @@ mod relayer_tests {
         assert!(e.contains("has not booked release-4.json"), "{e}");
         assert_eq!(release_refusal(&json!({ "first_open": 42 })),
                    "refused: vault error ReleaseDelayNotElapsed() (checked before sending: the roots that cover this burn open at Ethereum time 42)");
+    }
+
+    #[test]
+    fn an_admin_call_is_signed_by_the_phrases_role_account_or_refused() {
+        let me = [0x11u8; 32];
+        let mine = |id: &[u8; 32]| if *id == me { Some(3) } else { None };
+        // The admin is the phrase's public /3: it signs.
+        assert_eq!(role_account(&json!({ "role": "admin", "role_holder": hex(&me) }), mine).unwrap(), Some(3));
+        // A freeze authority (members) that holds the phrase's account.
+        assert_eq!(role_account(&json!({ "role": "freeze_authority", "role_holder": [hex(&[0x22u8; 32]), hex(&me)] }), mine).unwrap(), Some(3));
+        // Anyone's call (Tick): no role account.
+        assert_eq!(role_account(&json!({ "role": "anyone", "role_holder": null }), mine).unwrap(), None);
+        // A phrase without the role's account: refused before anything is signed, the holder named.
+        let other = hex(&[0x33u8; 32]);
+        let e = role_account(&json!({ "role": "admin", "role_holder": other }), mine).unwrap_err();
+        assert!(e.starts_with("refused before anything was signed or sent") && e.contains("holds no account that is the configuration's admin")
+                && e.contains(&other[2..]), "{e}");
+        // Pause: the configuration names no watcher.
+        let e = role_account(&json!({ "role": "watcher", "role_holder": [] }), mine).unwrap_err();
+        assert!(e.starts_with("refused before anything was signed or sent") && e.contains("names no watcher"), "{e}");
     }
 }
