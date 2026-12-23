@@ -108,16 +108,23 @@ stage() { FERRATA_COMMIT=${FERRATA_COMMIT:-} "$here/stage.sh" $MODULES; }
 # nix build, retried on the two failures the Modal build box (a gVisor container, builds as root
 # without a sandbox) causes: a builder whose terminal output is lost ("reading a line: Input/output
 # error", "unexpected EOF reading a line"), and /homeless-shelter left behind by a build that wrote
-# to $HOME (Nix then refuses to start further builds). Each attempt resumes from what was built.
-# Any other failure is final.
+# to $HOME (Nix then refuses to start further builds); and, a minute later, on a source that could not
+# be downloaded (one git repository that could not be fetched ended GitHub's macOS run 51181192853). Each
+# attempt resumes from what was built. Any other failure is final.
 nixb() {
   local attempt log="$out/nix-build-attempt.log"
   for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if [ "$(id -u)" = 0 ] && [ -d /homeless-shelter ]; then rm -rf /homeless-shelter; fi
     if nix build "$@" > >(tee "$log") 2>&1; then return 0; fi
     sleep 1
-    grep -q -E 'reading a line: Input/output error|unexpected EOF reading a line|/homeless-shelter. exists' "$log" || return 1
-    echo "check.sh: nix build $* stopped on a build-box error (attempt $attempt); retrying"
+    if grep -q -E 'reading a line: Input/output error|unexpected EOF reading a line|/homeless-shelter. exists' "$log"; then
+      echo "check.sh: nix build $* stopped on a build-box error (attempt $attempt); retrying"
+    elif [ "$attempt" -lt 5 ] && grep -q -E 'Failed to fetch git repository|unable to download|Could not resolve host' "$log"; then
+      echo "check.sh: nix build $* could not download a source (attempt $attempt); retrying in a minute"
+      sleep 60
+    else
+      return 1
+    fi
   done
   return 1
 }
