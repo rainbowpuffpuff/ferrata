@@ -2672,14 +2672,22 @@ impl Chain {
 }
 
 /// Where a reply's LEZ states came from: `lez_core` (read again and compared: how many reads, how many equal, how many
-/// it answered nothing for: an account the zone does not have, which is not counted as equal) or the chain service
-/// alone.
+/// it answered nothing for: an account the zone does not have, which is not counted as equal), this module's own reads
+/// of the network's LEZ RPC (a network session: no chain service), or the chain service alone.
 fn lez_read_via(inputs: &Value) -> Value {
+    lez_read_via_for(inputs, crate::net::is_open())
+}
+
+fn lez_read_via_for(inputs: &Value, network: bool) -> Value {
     match inputs["lez"]["via"].as_str() {
         Some(via) => json!({ "via": via, "reads": inputs["lez"]["reads"], "equal": inputs["lez"]["equal"], "unanswered": inputs["lez"]["unanswered"] }),
+        None if network => json!({ "via": NETWORK_LEZ_READS }),
         None => json!({ "via": "the chain service (seqnet-chain)" }),
     }
 }
+
+/// A network session's LEZ reads: the module's own JSON-RPC calls to the network's LEZ RPC.
+const NETWORK_LEZ_READS: &str = "ferrata_bridge_module's own LEZ JSON-RPC reads of the network (no chain service)";
 
 /// A token's LEZ side as the registry view shows it (token(cid, token)'s gate), or null when it has none.
 fn lez_token(t: &Value) -> Value {
@@ -3302,6 +3310,16 @@ mod relayer_tests {
         assert!(e.contains("has not booked release-4.json"), "{e}");
         assert_eq!(release_refusal(&json!({ "first_open": 42 })),
                    "refused: vault error ReleaseDelayNotElapsed() (checked before sending: the roots that cover this burn open at Ethereum time 42)");
+    }
+
+    #[test]
+    fn a_network_sessions_registry_names_its_own_lez_reads_not_a_chain_service() {
+        let none = json!({});
+        assert_eq!(lez_read_via_for(&none, true)["via"], NETWORK_LEZ_READS);
+        assert!(!NETWORK_LEZ_READS.contains("seqnet-chain"));
+        assert_eq!(lez_read_via_for(&none, false)["via"], "the chain service (seqnet-chain)");
+        let core = json!({ "lez": { "via": "lez_core", "reads": 3, "equal": 3, "unanswered": 0 } });
+        assert_eq!(lez_read_via_for(&core, true)["via"], "lez_core");
     }
 
     #[test]
