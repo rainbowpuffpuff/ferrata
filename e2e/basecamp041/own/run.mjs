@@ -177,7 +177,7 @@ async function setField(app, name, value) {   // the admin's typed value (not se
   log({ typed: name, value });
 }
 async function approve(app, titlePart, shotName) {   // the view's own review prompt (what the user is about to do)
-  await waitFor(app, async () => { if ((await get(app, "approval !== null")) !== true) throw new Error("no prompt"); }, 60000, "the view's review prompt");
+  await waitFor(app, async () => { if ((await get(app, "approval !== null")) !== true) throw new Error(`no prompt; the view: ${await get(app, "lastError || 'busy ' + busy")}`); }, 60000, "the view's review prompt");
   const title = await get(app, "approval.title");
   check(has(title, titlePart), `the view's review prompt is for "${titlePart}" (${title})`);
   if (shotName) await shot(app, shotName);

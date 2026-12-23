@@ -190,7 +190,6 @@ pub(crate) fn release_and_send(req: &Value, r: &Value) -> Result<Value, String> 
     let seal = unhex(req["seal"].as_str().ok_or("seal: the release proof's seal (hex)")?)?;
     let (data, recipient) = release_call(&mut v, r, &seal)?;
     preflight(&mut v, &from, &vault, &data, "0")?;
-    let before = v.balance(&recipient)?;
     let mut c = Call::new(vault, "0", data, "Ferrata release to the burn's recipient");
     c.gas_limit = send::given_limit(sender)?;
     let s = send_bundle(&mut v, sender, &from, &[c], "Ferrata Bridge release: the vault pays a burn's recipient")?;
@@ -210,7 +209,7 @@ pub(crate) fn release_and_send(req: &Value, r: &Value) -> Result<Value, String> 
         return Ok(out);
     };
     let (ok, block, _) = evm::receipt_summary(&receipt, &vault)?;
-    let paid = evm::as_u128(&v.balance(&recipient)?)?.saturating_sub(evm::as_u128(&before)?);
+    let paid = v.paid_in(&recipient, block)?;
     let settled = ok && s.reverted.is_none();
     out["verdict"] = json!(if settled { "settled" } else { "reverted" });
     out["settled"] = json!(settled);

@@ -29,7 +29,7 @@ HERE="$REPO/e2e/basecamp041/own"
 BC="$REPO/e2e/basecamp041"
 stop_early() { echo "basecamp041/own hook: $*" >&2; exit 1; }
 BC_DEV="${BC041_BASECAMP:?}"; BC_UI="${BC041_UI:?}"; BC_ROOT="${BC041_ROOT:?}"
-LT="${BC041_SOCKETS:?}"; KD="${BC041_KEYS:?}"; INSPECTOR_PORT="${BC041_INSPECTOR_PORT:?}"
+LT="${BC041_SOCKETS:?}"; KD="${BC041_KEYS:?}"; INSPECTOR_PORT="${BC041_INSPECTOR_PORT:?}"; FRONT_PORT="${BC041_FRONT_PORT:?}"
 R0VM_MOD="${BC041_R0VM:?}"; PROVE="${BC041_PROVE:?}"; WRAP="${BC041_WRAP:?}"; WORDLIST="${BC041_WORDLIST:?}"
 [ -x "$BC_DEV/bin/logos-basecamp-dev" ] || stop_early "no logos-basecamp-dev in $BC_DEV"
 [ -d "$BC_UI/plugins" ] && [ -d "$BC_ROOT/modules" ] && [ -d "$BC_ROOT/plugins/evm_signer_ui" ] || stop_early "no install root or modules root"
@@ -165,11 +165,19 @@ ok "the operator's claim $OP_CLAIM and burn $OP_BURN applied (0.001 ETH to $OP_F
 
 # ---- Basecamp ------------------------------------------------------------------------------------------------------
 begin "Basecamp: the user's round trip and the admin's session in the mini-app, then the recovery in a second, empty Basecamp"
+# Logos Core's Ethereum endpoint: anvil, and the block a LEZ record binds by its hash (eth-front.py: a fork writes a zero
+# state root, so the attested block is the capture's). The admin's Freeze and Tick read that block's time.
+ETH_FRONT="http://127.0.0.1:$FRONT_PORT"
+python3 -I "$HERE/eth-front.py" "$FRONT_PORT" "$RPC" "$W/capture-*/header.rlp" > "$M/eth-front.log" 2>&1 &
+FRONT=$!
+trap 'kill "$FRONT" 2>/dev/null; cleanup' EXIT
+for _ in $(seq 50); do [ "$(cast chain-id --rpc-url "$ETH_FRONT" 2>/dev/null)" = "$CHAIN" ] && break; sleep 0.2; done
+[ "$(cast chain-id --rpc-url "$ETH_FRONT" 2>/dev/null)" = "$CHAIN" ] || die "the run's Ethereum front does not answer ($(tail -n 2 "$M/eth-front.log"))"
 mkdir -p "$W/relayer-inbox" "$W/relayer-state" "$W/basecamp-home-1" "$W/basecamp-home-2" "$M/recover"
 CHAIN_URL=""
 {
   for v in REPO R W B M U RPC CHAIN SEQ VAULT FROM CID GS G16 CPB_ID REL_ID BRIDGE ATTEST SA DEPLOYER RELAYER DEPOSITOR FREEZER \
-           FRESH CHAIN_URL KD PROVE WRAP R0VM LT ZONE DEPLOYMENT CROWN_ADMIN CROWN_FREEZE_AUTHORITY ADMIN_PUB0 USER_PUB0 USER_PRIV0; do
+           FRESH CHAIN_URL ETH_FRONT KD PROVE WRAP R0VM LT ZONE DEPLOYMENT CROWN_ADMIN CROWN_FREEZE_AUTHORITY ADMIN_PUB0 USER_PUB0 USER_PRIV0; do
     printf '%s=%q\n' "$v" "${!v}"; done
   printf 'GSEQ=\nGD=\nRL=\nGWP=\n'
   printf 'D=(%s)\n' "$(printf '%q ' "${D[@]}")"
@@ -190,13 +198,22 @@ CORE1="keystore_module signer_manager_module eth_rpc_module fee_module tx_sender
 basecamp() {   # basecamp N HOME OUT TEST [VAR=VALUE...]
   # FERRATA_DEPLOYMENTS: the vault the person running Logos Core lets the module send to (send.rs, as ../hook.sh sets it;
   # without it deposit 1 was refused before anything was asked, abc-3). FERRATA_DEPLOYMENT: the zone's deployment.
-  local n="$1" home="$2" out="$3" t="$4"; shift 4
+  # The test framework waits 15 s for Basecamp to open its inspector; a busy machine may need more. Nothing has been done
+  # by then: it is started again, with an empty home.
+  local n="$1" home="$2" out="$3" t="$4" try rc; shift 4
+  for try in 1 2 3 4 5 6; do
+  rm -rf "$home"; mkdir -p "$home"
   ( cd "$HERE" && env -u RISC0_DEV_MODE -u FERRATA_SEQUENCER -u FERRATA_ETH_RPC -u FERRATA_VAULT -u FERRATA_FROM_BLOCK \
       -u FERRATA_BRIDGE_ACCOUNT RISC0_SERVER_PATH="$R0VM_MOD" PATH="$(dirname "$R0VM"):$PATH" RAYON_NUM_THREADS=5 FERRATA_RPC_PACE_MS=0 \
       TMPDIR="$LT" HOME="$home" QML_INSPECTOR_PORT="$INSPECTOR_PORT" LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-36000}" \
       FERRATA_DEPLOYMENTS="$CHAIN:$VAULT" FERRATA_DEPLOYMENT="$DEPLOYMENT" BASECAMP_OUT="$out" BC041_ENV="$W/bc041.env" BC041_OPS="bash $HERE/ops.sh" \
       BC041_RELAYER_CFG="$RELAYER_CFG" BC041_LEZCORE_PASSWORD_FILE="$KD/lezcore.pass" BC041_USER_PHRASE_FILE="$KD/user.phrase" "$@" \
       "$BC_DEV/bin/logos-basecamp-dev" --module "$BC_UI" --modules-dir "$BC_ROOT" --width 1440 --height 1300 --test "$HERE/$t" ) > "$out/basecamp-run.log" 2>&1
+  rc=$?
+  grep -q '^Inspector not available' "$out/basecamp-run.log" || return $rc
+  say "Basecamp $n was not up within the test framework's 15 s (start $try)"; sleep 5
+  done
+  return $rc
 }
 say "Basecamp: $(readlink -f "$BC_DEV" | cut -c1-80); the round trip in it (inspector port $INSPECTOR_PORT)"
 t0=$(date +%s)

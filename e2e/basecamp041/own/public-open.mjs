@@ -84,7 +84,7 @@ step("the positions: the zone's whole history read by the module, with no query 
   await waitView(app, "positions !== null && zoneRead !== null", 300000, "the positions' first answer");
   await idle(app, 120000);
   out.zone_first = await getJson(app, "zoneRead");
-  log({ zone_read_at_first: out.zone_first, shown: await evalIn(app, "positions.zone", "text") });
+  log({ zone_read_at_first: out.zone_first, shown: await evalIn(app, "positions.reading", "text") });
   await shot(app, "d05-positions-while-the-zone-is-read");
   // The view goes on by itself: it asks how far the reading is and reads the positions again once it is whole.
   await waitView(app, "zoneRead !== null && zoneRead.whole === true && busy === 0", 1800000, "the zone read to its head");

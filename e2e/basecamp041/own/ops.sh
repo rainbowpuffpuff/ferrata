@@ -65,10 +65,10 @@ case "${1:-}" in
     ;;
   env)
     # ops.sh's public values and this run's: the tools' directory (the bridge program's binary the host names), the zone,
-    # the public account ids of the two phrases.
+    # the public account ids of the two phrases; rpc, Logos Core's Ethereum endpoint, is the run's front (eth-front.py).
     bash "$SHARED" env | tail -n 1 | jq -c --arg b "$B" --arg z "$ZONE" --arg d "$DEPLOYMENT" --arg u0 "$USER_PUB0" --arg up0 "$USER_PRIV0" \
       --arg a0 "$ADMIN_PUB0" --arg a1 "$CROWN_ADMIN" --arg a2 "$CROWN_FREEZE_AUTHORITY" \
-      '. + {tools: $b, zone: $z, deployment_file: $d, user_public_0: $u0, user_private_0: $up0, admin_public_0: $a0, lez_admin: $a1, lez_freeze_authority: $a2}'
+      --arg f "${ETH_FRONT:-}" '. + (if $f == "" then {} else {rpc: $f} end) + {tools: $b, zone: $z, deployment_file: $d, user_public_0: $u0, user_private_0: $up0, admin_public_0: $a0, lez_admin: $a1, lez_freeze_authority: $a2}'
     ;;
   fresh)
     # A fresh Sepolia address for a burn's recipient (random; no key is made: nothing is ever spent from it), checksummed.

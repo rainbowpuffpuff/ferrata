@@ -2291,7 +2291,6 @@ impl Chain {
         let seal = unhex(proof["seal"].as_str().ok_or("the prover's seal")?)?;
         let (data, recipient) = crate::user::release_call(&mut v, &r, &seal)?;
         let sender = e["release_sender"].as_str().ok_or("release_sender")?.to_string();
-        let before = v.balance(&recipient)?;
         let vault: [u8; 20] = fixed(&self.s["vault"], "vault")?;
         crate::user::preflight(&mut v, &fixed(&json!(sender), "release_sender")?, &vault, &data, "0")?;
         let calls = [crate::send::Call::new(vault, "0", data, "Ferrata release to the burn's recipient")];
@@ -2307,8 +2306,7 @@ impl Chain {
         }
         let receipt = sent.last().cloned().ok_or("tx_sender_module broadcast no transaction")?;
         let (ok, block, _) = crate::evm::receipt_summary(&receipt, &vault)?;
-        let after = v.balance(&recipient)?;
-        let paid = crate::evm::as_u128(&after)?.saturating_sub(crate::evm::as_u128(&before)?);
+        let paid = v.paid_in(&recipient, block)?;
         Ok(json!({
             "settled": ok && paid > 0,
             "what": if ok && paid > 0 { Value::Null } else { json!(format!("the release in block {block} paid the recipient nothing")) },
@@ -2367,9 +2365,7 @@ impl Chain {
             return Err(format!("refused: the release guest proven ({}) is not the vault's releaseImageId ({}); nothing was handed over",
                                hex(&proven.image_id), hex(&image)));
         }
-        // What the recipient holds before the relayer has the job: read after it, the balance could already hold the payment.
         let recipient: [u8; 20] = fixed(&r["public"]["recipient"], "public.recipient")?;
-        let before = v.balance(&recipient)?;
         let receipt: Value = serde_json::from_slice(&proven.receipt).map_err(|e| format!("the receipt: {e}"))?;
         let name = format!("release-{}.json", &hex(&plan.nullifier).trim_start_matches("0x")[..16]);
         let job = json!({ "kind": "release-succinct", "receipt": receipt });
@@ -2386,9 +2382,10 @@ impl Chain {
             return Err(format!("the relayer refused the release ({}): {}", name, outcome["reason"].as_str().unwrap_or("no reason given")));
         }
         let used = v.nullifier_used(&plan.nullifier)?;
-        let after = v.balance(&recipient)?;
-        let paid = crate::evm::as_u128(&after)?.saturating_sub(crate::evm::as_u128(&before)?);
-        let block = if tx.is_empty() { Value::Null } else { v.receipt(&tx, 20).map(|rc| rc["blockNumber"].clone()).unwrap_or(Value::Null) };
+        // The relayer may have had this burn's job already (the app was closed after an earlier hand-over) and have sent it
+        // while the proof above was made: what counts is what the recipient got in the block of the relayer's transaction.
+        let block = crate::evm::receipt_summary(&v.receipt(&tx, 20)?, &v.vault)?.1;
+        let paid = v.paid_in(&recipient, block)?;
         Ok(json!({
             "settled": used && paid > 0,
             "what": if used && paid > 0 { Value::Null } else { json!(format!("the relayer reported the release sent ({tx}), but the vault shows nullifier used {used}, paid {paid} wei")) },

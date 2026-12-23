@@ -16,12 +16,17 @@ PORT="${BC041_INSPECTOR_PORT:-37712}"; LT="${BC041_SOCKETS:?a short directory fo
 mkdir -p "$OUT" "$LT"
 ROOT="$OUT/modules-root"
 bash "$HERE/../modules-root.sh" "$BC" "$ROOT" "$LGX" > "$OUT/modules-root.log" 2>&1
-HOME_D="$OUT/home"; rm -rf "$HOME_D"; mkdir -p "$HOME_D"
+HOME_D="$OUT/home"
 echo "[public-open $(date -u +%T)] Basecamp against ${BC041_LEZ_RPC:-https://testnet.lez.logos.co} (inspector port $PORT)"
-rc=0
+# The test framework waits 15 s for Basecamp to open its inspector; a busy machine may need more: started again then.
+for try in 1 2 3 4 5 6; do
+rc=0; rm -rf "$HOME_D"; mkdir -p "$HOME_D"
 ( cd "$HERE" && env -u RISC0_DEV_MODE -u FERRATA_DEPLOYMENT TMPDIR="$LT" HOME="$HOME_D" QML_INSPECTOR_PORT="$PORT" \
     LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-3600}" BASECAMP_OUT="$OUT" BC041_LEZ_RPC="${BC041_LEZ_RPC:-https://testnet.lez.logos.co}" \
     "$BC/bin/logos-basecamp-dev" --module "$UI" --modules-dir "$ROOT" --width 1440 --height 1300 --test "$HERE/public-open.mjs" ) \
   > "$OUT/basecamp-run.log" 2>&1 || rc=$?
+grep -q '^Inspector not available' "$OUT/basecamp-run.log" || break
+echo "[public-open $(date -u +%T)] Basecamp was not up within the test framework's 15 s (start $try)"; sleep 5
+done
 echo "[public-open $(date -u +%T)] exit $rc: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$OUT/basecamp-run.log" | tr '\n' ' ')"
 exit $rc

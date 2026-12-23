@@ -392,6 +392,13 @@ impl Vault {
         hex32(&self.rpc.call("eth_getBalance", json!([hex(who), "latest"]))?, "eth_getBalance")
     }
 
+    /// What `who`'s balance grew by in block `block`: what a release there paid it. Not what it holds more than before the
+    /// release was asked for: its job may have been with the relayer already, and sent meanwhile.
+    pub fn paid_in(&mut self, who: &Address, block: u64) -> Result<u128, String> {
+        let mut at = |n: u64| as_u128(&hex32(&self.rpc.call("eth_getBalance", json!([hex(who), quantity(n)]))?, "eth_getBalance")?);
+        Ok(at(block)?.saturating_sub(at(block.saturating_sub(1))?))
+    }
+
     pub fn chain_id(&mut self) -> Result<u64, String> {
         parse_quantity(&self.rpc.call("eth_chainId", json!([]))?, "eth_chainId")
     }
@@ -1067,6 +1074,26 @@ pub(crate) mod tests {
         let (mut v, _) = chain(true, &["symbol()", "decimals()"], 0);
         let (tokens, _) = v.registries(&[COIN]).unwrap();
         assert_eq!((&tokens[0]["symbol"], &tokens[0]["decimals"]), (&json!("0xc0c0c0…"), &json!(18)));
+    }
+
+    /// What a release paid is what the recipient's balance grew by in its block: neither what it got or spent since, nor
+    /// nothing because the relayer had sent the release before this module read the balance (abc-5, 23 December).
+    #[test]
+    fn what_a_release_paid_is_read_in_its_own_block() {
+        let url = crate::net::tests::http_stand_in(|request| {
+            (200, crate::net::tests::rpc_answer(request, &|method, p| {
+                assert_eq!((method, p[0].as_str()), ("eth_getBalance", Some("0x0404040404040404040404040404040404040404")));
+                json!(match p[1].as_str().unwrap() {
+                    "0x9" => "0x32",
+                    "0xa" => "0x3e8", // the release, in block 10
+                    "0xb" => "0x7",   // spent since
+                    other => panic!("asked for the balance at {other}"),
+                })
+            }))
+        });
+        let mut v = Vault::new(&json!({ "via": "http", "rpc_url": url }), [9; 20], 0).unwrap();
+        assert_eq!(v.paid_in(&[4; 20], 10).unwrap(), 1000 - 50);
+        assert_eq!(v.paid_in(&[4; 20], 11).unwrap(), 0, "a block in which it spent more than it got");
     }
 
     #[test]
