@@ -55,7 +55,7 @@ run lockfile bash -c "cd '$M/rust-lib' && cargo metadata --format-version 1 > /d
 pin_circuits() {
   cd "$M/rust-lib"
   local c
-  for c in risc0-circuit-recursion risc0-circuit-keccak risc0-circuit-rv32im; do
+  for c in risc0-circuit-keccak risc0-circuit-rv32im risc0-circuit-recursion; do   # keccak 4.2.0 needs recursion 4.2.0: it goes first
     cargo update --offline -p "$c" --precise 4.1.0 || cargo update -p "$c" --precise 4.1.0
   done
   grep -A1 -E '^name = "risc0-(circuit-(recursion|keccak|rv32im)|zkvm)"$' Cargo.lock
