@@ -84,6 +84,7 @@ fn log(entry: Value) {
 fn call(method: &str, args: &Value, timeout_ms: u64) -> Result<(String, u64), String> {
     let f = LEZ_CORE.get().ok_or("lez_core is reachable only inside Logos Core (the module crate installs the call)")?;
     let t0 = Instant::now();
+    crate::outcalls::count("lez_core", method);
     let reply = f(method, &args.to_string(), timeout_ms).map_err(|e| format!("lez_core.{method}: {e}"))?;
     Ok((reply, t0.elapsed().as_millis() as u64))
 }
@@ -372,6 +373,103 @@ pub(crate) fn private_state(account: &str, program: &str, plain: &Value) -> Resu
                 "ms": { "height": ms_h, "sync": ms_s, "read": ms_a } }));
     Ok(json!({ "known": known, "bridge_state": state, "native_balance": plain["native_balance"],
                "lez": { "via": "lez_core.get_account_private", "synced_to": head, "equal": equal, "plain_bridge_state": plain_state } }))
+}
+
+/// The checks of the wallet `lez_core` holds, for the network session (net.rs `private_ready`): a client of the
+/// session's sequencer (`get_sequencer_addr`) that holds the session's private account /0 (`list_accounts`). The zone is
+/// the caller's to check, at the same address: lez_core answers no zone query. The reply names the sequencer and how
+/// many private accounts the wallet holds; a refusal says that nothing was signed or sent.
+pub(crate) fn check_held(sequencer: &str, private0: &str) -> Result<Value, String> {
+    let (addr, _) = call("get_sequencer_addr", &json!([]), READ_MS)?;
+    let addr = addr.trim().to_string();
+    if addr.is_empty() {
+        return Err("refused before anything was signed or sent: lez_core holds no LEZ wallet: open or restore it there from this phrase first (LEZ's wallet app), then try again".into());
+    }
+    if !same_sequencer(&addr, sequencer) {
+        return Err(format!(
+            "refused before anything was signed or sent: the LEZ wallet lez_core holds is a client of {addr}, not of this session's network {sequencer}: another sequencer, and another chain's state; open the wallet for this network in lez_core first"
+        ));
+    }
+    let (accounts, _) = call("list_accounts", &json!([]), READ_MS)?;
+    let list: Value = serde_json::from_str(&accounts).map_err(|_| "refused before anything was signed or sent: lez_core's list_accounts did not answer a list".to_string())?;
+    let ids: Vec<String> = list.as_array().into_iter().flatten().filter(|a| a["is_public"] == false)
+        .filter_map(|a| a["account_id"].as_str().map(norm)).collect();
+    if !ids.contains(&norm(private0)) {
+        return Err("refused before anything was signed or sent: the LEZ wallet lez_core holds does not hold this session's private account /0: it was made from another phrase; restore it in lez_core from this phrase first".into());
+    }
+    Ok(json!({ "sequencer": addr, "private_accounts": ids.len(), "holds_private_0": true }))
+}
+
+/// The network session takes the wallet `lez_core` holds (checked by [`check_held`]: `held`), with no password and
+/// without the phrase crossing Logos Core's IPC, and the bridge program's binary (`program_elf`, its image checked by
+/// the caller): from now on the session's private calls go through it, and the wallet is checked again before each.
+pub(crate) fn use_held(held: &Value, program_elf: Vec<u8>) -> Result<Value, String> {
+    let elf_sha256 = hex(&ferrata_bridge_core::sha256(&program_elf));
+    let wallet = json!({ "held": true, "sequencer": held["sequencer"], "private_accounts": held["private_accounts"], "holds_private_0": true });
+    let summary = json!({
+        "via": "lez_core (the wallet it holds: no password, no phrase over Logos Core's IPC)",
+        "wallet": wallet,
+        "program_bin_sha256": elf_sha256,
+        "program_bin_bytes": program_elf.len(),
+        "private_holding": "lez_core.sync_to_block + get_account_private (LEZ's wallet decrypts it)",
+        "private_sends": "lez_core.send_generic_private_transaction_with_accounts (executed and proven by LEZ's wallet inside Logos Core), after a dry run",
+    });
+    let log = vec![json!({ "kind": "held", "wallet": summary["wallet"].clone() })];
+    *LEZ.lock().map_err(|_| "the lez lock is poisoned")? = Some(Lez { program_elf, elf_sha256, wallet, probe_unauthorized: false, log });
+    Ok(summary)
+}
+
+/// A private account's bridge state as LEZ's wallet in `lez_core` reads it (it decrypts it), after a sync to the zone's
+/// head: `{known, bridge_state, read_by}`.
+pub(crate) fn private_read(account: &str, program: &str) -> Result<Value, String> {
+    let (height, _) = call("get_current_block_height", &json!([]), READ_MS)?;
+    let head: i64 = height.trim().parse().map_err(|_| format!("get_current_block_height: {height}"))?;
+    let (synced, _) = call("sync_to_block", &json!([head]), SYNC_MS)?;
+    let (reply, ms) = call("get_account_private", &json!([norm(account)]), READ_MS)?;
+    let p = norm(program);
+    let (known, state) = if reply.trim().is_empty() {
+        (false, "0x".to_string())
+    } else {
+        let v: Value = serde_json::from_str(&reply).map_err(|e| format!("get_account_private: not JSON ({e})"))?;
+        let s = v["actor_states"].as_array().into_iter().flatten()
+            .find(|s| s["program"].as_str().map(norm) == Some(p.clone()))
+            .and_then(|s| s["data"].as_str())
+            .map(norm)
+            .unwrap_or_else(|| "0x".into());
+        (true, s)
+    };
+    log(json!({ "kind": "private", "account": norm(account), "head": head, "sync": synced.trim(), "known": known, "ms": ms }));
+    Ok(json!({ "known": known, "bridge_state": state, "synced_to": head,
+               "read_by": "LEZ's wallet in lez_core (sync_to_block, then get_account_private: it decrypts the account)" }))
+}
+
+/// What LEZ's wallet in `lez_core` would do with a private call, without sending it (`dry_run = true`: executed
+/// unproven, priced at the head's fee state, nothing proven or sent): its fee reserve, the cycles of its public part,
+/// the wire size and the program's refusal, if any (`reserve`, `cycles`, `wire_bytes`, `fee_at_head`, `revert_reason`,
+/// `payer`).
+pub(crate) fn dry_run_private(message_hex: &str, accounts: &Value, root_index: u64, program: &str) -> Result<Value, String> {
+    if !cfg!(feature = "lez-040") {
+        return Err("refused before anything was signed or sent: lez_core before 0.7 (LEZ v0.4.0) prices no private call ahead (no dry run)".into());
+    }
+    let elf = with(|l| l.program_elf.clone()).ok_or("the lez_core path is not configured")?;
+    let message = unhex(message_hex)?;
+    let p = norm(program);
+    let kind = json!({ "kind": "disclosed", "account_id": p }).to_string();
+    let (height, _) = call("get_current_block_height", &json!([]), READ_MS)?;
+    let head: i64 = height.trim().parse().map_err(|_| format!("get_current_block_height: {height}"))?;
+    call("sync_to_block", &json!([head]), SYNC_MS)?;
+    let (acc, programs) = accounts_json(accounts, None)?;
+    let args = json!([acc, root_index, bytes_arg(&message), bytes_arg(&elf), kind, [], [], programs, "", true]);
+    let (reply, ms) = call("send_generic_private_transaction_with_accounts", &args, SEND_MS)?;
+    let v: Value = serde_json::from_str(&reply).map_err(|e| format!("lez_core's dry run: not JSON ({e}): {reply}"))?;
+    log(json!({ "kind": "dry_run", "reply": v, "ms": ms }));
+    if v["is_dry_run"] != true {
+        return Err(format!("refused before anything was signed or sent: lez_core did not price the call: {}", v["error"].as_str().unwrap_or(&reply)));
+    }
+    let d = &v["dry_run"];
+    Ok(json!({ "reserve": v["fee"]["reserve"], "payer": v["fee"]["payer"], "fee_kind": v["fee"]["kind"], "cycles": d["cycles"],
+               "wire_bytes": d["wire_bytes"], "fee_at_head": d["fee_at_head"], "headroom_reserve": d["headroom_reserve"],
+               "revert_reason": d["revert_reason"], "synced_to": head, "ms": ms }))
 }
 
 /// The module's accounts (the chain service's `module.submit` shape) as `lez_core`'s `accounts_json`
@@ -870,5 +968,92 @@ mod tests {
         assert!(call("list_accounts", &json!([]), 10).is_err());
         assert!(!active());
         assert_eq!(report(), json!({ "via": "plain" }));
+    }
+
+    #[test]
+    fn a_held_wallet_is_checked_for_its_sequencer_and_private_account() {
+        let _s = crate::jobs::tests::serial();
+        let p0 = "0x".to_string() + &"ab".repeat(32);
+        fake::install(fake::FakeLez { sequencer: "http://127.0.0.1:9/".into(), private: vec![p0.clone()], ..Default::default() });
+        // The same sequencer (a bare `/` path and the case of the host aside) and /0 held: taken.
+        let held = check_held("HTTP://127.0.0.1:9", &p0).unwrap();
+        assert_eq!(held["holds_private_0"], true);
+        let e = check_held("http://127.0.0.1:10", &p0).unwrap_err();
+        assert!(e.starts_with("refused before anything was signed or sent") && e.contains("is a client of http://127.0.0.1:9/"), "{e}");
+        let e = check_held("http://127.0.0.1:9", &("0x".to_string() + &"cd".repeat(32))).unwrap_err();
+        assert!(e.contains("does not hold this session's private account /0"), "{e}");
+        fake::install(fake::FakeLez::default());
+        let e = check_held("http://127.0.0.1:9", &p0).unwrap_err();
+        assert!(e.contains("holds no LEZ wallet"), "{e}");
+        fake::remove();
+    }
+}
+
+/// A stand-in `lez_core` for the tests (installed as the module crate installs the real one): what it answers is set by
+/// the test, and every call is kept.
+#[cfg(test)]
+pub(crate) mod fake {
+    use super::*;
+
+    #[derive(Clone, Default)]
+    pub(crate) struct FakeLez {
+        /// What `get_sequencer_addr` answers ("" : no wallet open).
+        pub sequencer: String,
+        /// The private accounts `list_accounts` names (hex).
+        pub private: Vec<String>,
+        /// A dry run's fee reserve and cycles, and the program's refusal in it.
+        pub reserve: u128,
+        pub cycles: u64,
+        pub revert: Option<String>,
+        /// The hash a send answers.
+        pub tx_hash: String,
+        pub calls: Vec<(String, String)>,
+    }
+
+    pub(crate) static FAKE: Mutex<Option<FakeLez>> = Mutex::new(None);
+
+    fn answer(method: &str, args: &str, _timeout_ms: u64) -> Result<String, String> {
+        let mut g = FAKE.lock().unwrap();
+        let f = g.as_mut().ok_or("no lez_core in this test")?;
+        f.calls.push((method.to_string(), args.to_string()));
+        Ok(match method {
+            "get_sequencer_addr" => f.sequencer.clone(),
+            "list_accounts" => json!(f.private.iter().map(|a| json!({ "account_id": a, "is_public": false })).collect::<Vec<_>>()).to_string(),
+            "get_current_block_height" => "5".into(),
+            "sync_to_block" => "0".into(),
+            "get_account_private" => String::new(),
+            "poll_transaction_status" => "true".into(),
+            "send_generic_private_transaction_with_accounts" => {
+                let a: Value = serde_json::from_str(args).map_err(|e| e.to_string())?;
+                if a[9] == true {
+                    json!({ "success": true, "is_dry_run": true,
+                            "fee": { "kind": "private", "payer": "p", "reserve": f.reserve.to_string(), "tip": "0", "refund_to": null },
+                            "dry_run": { "cycles": f.cycles.to_string(), "wire_bytes": "1000", "fee_at_head": "1",
+                                         "headroom_reserve": f.reserve.to_string(), "revert_reason": f.revert } })
+                    .to_string()
+                } else {
+                    json!({ "success": true, "tx_hash": f.tx_hash, "is_dry_run": false }).to_string()
+                }
+            }
+            m => return Err(format!("{m}: not answered by the test's lez_core")),
+        })
+    }
+
+    pub(crate) fn install(f: FakeLez) {
+        set_lez_core(answer);
+        *FAKE.lock().unwrap() = Some(f);
+        let _ = LEZ.lock().map(|mut l| l.take());
+    }
+
+    /// The calls made, by method.
+    pub(crate) fn calls(method: &str) -> Vec<Value> {
+        FAKE.lock().unwrap().as_ref().map_or_else(Vec::new, |f| {
+            f.calls.iter().filter(|(m, _)| m == method).map(|(_, a)| serde_json::from_str(a).unwrap_or(Value::Null)).collect()
+        })
+    }
+
+    pub(crate) fn remove() {
+        *FAKE.lock().unwrap() = None;
+        let _ = LEZ.lock().map(|mut l| l.take());
     }
 }

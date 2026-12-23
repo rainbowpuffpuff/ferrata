@@ -65,8 +65,71 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 /// `freeze_authority` (each held by `keystore_module`; the module holds no key).
 static ETH_PATH: Mutex<Option<Value>> = Mutex::new(None);
 
+/// The network session's registry as last read (the session's chain, when, the reply): a public network's registry
+/// takes many reads (the vault's tokens, caps and fees; the token gates on LEZ, at two requests a second), longer than
+/// Basecamp gives a view's call (20 s). A read the view gave up on still finishes here, and the view's next call within
+/// [`REGISTRY_FRESH`] gets it at once, with its age.
+static REGISTRY_LAST: Mutex<Option<(String, Instant, Value)>> = Mutex::new(None);
+const REGISTRY_FRESH: Duration = Duration::from_secs(60);
+
+/// The registry read last is not given again: a send was asked for, or a job ended (`jobs.rs`).
+pub(crate) fn registry_stale() {
+    *REGISTRY_LAST.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+fn registry_net(c: &Chain) -> Result<Value, String> {
+    {
+        let g = REGISTRY_LAST.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((chain, at, v)) = g.as_ref() {
+            if *chain == c.url && at.elapsed() < REGISTRY_FRESH {
+                let mut v = v.clone();
+                v["read_s_ago"] = json!(at.elapsed().as_secs());
+                return Ok(v);
+            }
+        }
+    }
+    let v = c.registry()?;
+    *REGISTRY_LAST.lock().unwrap_or_else(|p| p.into_inner()) = Some((c.url.clone(), Instant::now(), v.clone()));
+    Ok(v)
+}
+
 fn eth_path() -> Option<Value> {
     ETH_PATH.lock().ok().and_then(|g| g.clone())
+}
+
+/// Whether the session's Ethereum path sends (through Logos Core's tx_sender_module, approved in the Logos signer): on
+/// eth_rpc_module's route. A network session over the module's own client reads only.
+fn eth_sends() -> bool {
+    eth_path().is_some_and(|e| e["eth"]["via"] == "eth_rpc_module")
+}
+
+/// This machine's settings for the next network session (`wallet {"method": "host"}`, Basecamp's set-up before the
+/// person opens one): `program_bin` (the bridge program's binary LEZ's wallet in lez_core proves private calls with; its
+/// image is held to the deployment's), `relayer` (the relayer module a release is handed to, [`relayer_of`]), `admin`
+/// and `freeze_authority` (the Ethereum accounts the vault's role calls are sent from, held by keystore_module). Taken
+/// into the session when it opens and fixed for its life; refused while one is open.
+static HOST: Mutex<Option<Value>> = Mutex::new(None);
+
+fn host_settings(params: &Value) -> Result<Value, String> {
+    if crate::net::is_open() {
+        return Err(crate::net::ALREADY_OPEN.into());
+    }
+    let relayer = relayer_of(&params["relayer"])?;
+    let mut h = json!({ "program_bin": null, "relayer": relayer, "admin": null, "freeze_authority": null });
+    for k in ["admin", "freeze_authority"] {
+        if let Some(a) = params[k].as_str() {
+            fixed::<20>(&json!(a), k)?;
+            h[k] = json!(a.to_lowercase());
+        }
+    }
+    if let Some(b) = params["program_bin"].as_str() {
+        if !std::path::Path::new(b).is_file() {
+            return Err(format!("program_bin {b}: no such file"));
+        }
+        h["program_bin"] = json!(b);
+    }
+    *HOST.lock().unwrap_or_else(|p| p.into_inner()) = Some(h.clone());
+    Ok(json!({ "host": h, "taken": "into the next network session when it opens, fixed for its life" }))
 }
 
 /// `wallet {"method": "eth", "params": {...}}`: the Ethereum path (`{"via": "plain"}`: back to the chain service).
@@ -234,6 +297,17 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
     if method == "job" {
         return crate::jobs::get(params);
     }
+    if method == "calls" {
+        // Every call this module made, by its target and method (`outcalls.rs`): what it depended on. `reset: true`
+        // starts the count again (a run's set-up), answering the count until then.
+        return Ok(if params["reset"] == true { crate::outcalls::reset() } else { crate::outcalls::report() });
+    }
+    if method == "host" {
+        return host_settings(params);
+    }
+    if method == "reading" {
+        return crate::net::reading();
+    }
     if method == "jobs" {
         // The view asks this first, on load: with it, whether Qt's debug logging is on in this process (Basecamp's
         // environment), which writes every key typed in Basecamp's window to its log: the view then warns before the
@@ -265,18 +339,19 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
         return open_network(params);
     }
     if network_session() {
-        // A private claim or burn is refused at once in the network session (it needs a proof this module does not
-        // make), rather than started as a job that fails.
-        if matches!(method, "claim" | "burn") && params["private"] != false {
-            return Err(crate::net::PRIVATE_NEEDS_PROOF.into());
-        }
         if let Some(why) = match method {
-            "lez" | "eth" | "lez_probe" => Some("this session reads and sends through the network's own endpoints"),
+            "lez" | "eth" | "lez_probe" => Some("this session reads and sends through the network's own endpoints, and LEZ's wallet in lez_core (checked before each private call)"),
             "set_endpoints" => Some("this session's endpoints are the network's: close it and open it again with another Ethereum endpoint"),
-            "admin.vault" | "admin.set_cap" | "admin.lez" => Some("the bridge's admin calls are its operator's, not a user's"),
+            "admin.vault" if !eth_sends() => Some("this session reads Ethereum over the module's own client, which sends nothing: open it with Ethereum through Logos Core (eth_rpc_module, tx_sender_module)"),
             _ => None,
         } {
             return Err(format!("{method}: {why}"));
+        }
+        // A LEZ call is prepared for approval in the view's call: not while a job holds lez_core or the session's sends.
+        if let Some(job) = crate::jobs::active() {
+            if matches!(method, "claim" | "burn" | "admin.set_cap" | "admin.lez") {
+                return Err(crate::jobs::busy(method, &job));
+            }
         }
     }
     if method == "lez" {
@@ -300,6 +375,9 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
     if method == "set_endpoints" {
         return set_endpoints(params);
     }
+    if matches!(method, "confirm" | "deposit" | "release" | "admin.vault" | "admin.set_cap" | "admin.lez" | "claim" | "burn" | "faucet") {
+        registry_stale();
+    }
     let (chain, s) = {
         let mut g = SESSION.lock().map_err(|_| "the session lock is poisoned")?;
         let sess = g.as_mut().ok_or("no wallet session: open it first (wallet {\"method\":\"open\",\"params\":{\"chain\":URL}})")?;
@@ -311,8 +389,9 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
         "faucet" if c.network() => crate::net::faucet(params["account"].as_u64().unwrap_or(0) as u32),
         "balances" if c.network() => Ok(json!({ "accounts": crate::net::lgo_balances()?, "unit": "10^-9 LGO" })),
         "deposit_plan" => c.deposit_plan(params),
-        "deposit" if c.network() => Err(DEPOSITS_IN_THE_WEB_WALLET.into()),
-        "release" if c.network() => c.release_handoff(params),
+        "deposit" if c.network() && !eth_sends() => Err(DEPOSITS_IN_THE_WEB_WALLET.into()),
+        "release" if c.network() && !(eth_sends() && eth_path().is_some_and(|e| !e["relayer"].is_null())) => c.release_handoff(params),
+        "admin.set_cap" | "admin.lez" if c.network() => c.admin_lez_net(method, params),
         // A LEZ transaction of the network session: built for the person's approval (signed by nothing yet), then
         // `confirm` with its id signs exactly that and sends it (a job: it waits for its block).
         "claim" if c.network() => c.claim(params),
@@ -326,6 +405,7 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
         // The fee payer a private claim and burn get (the network's gas-drop relayer by default; `no_gas_drop` opts out),
         // in the tool's words: what the view shows before the person claims.
         "gas_drop" => c.gas_drop(params),
+        "registry" if c.network() => registry_net(&c),
         "registry" => c.registry(),
         "price" => match eth_path() {
             Some(e) => c.vault(&e)?.price(&[0u8; 20], params["denomination"].as_u64().unwrap_or(0) as u8),
@@ -863,21 +943,44 @@ fn open_network(params: &Value) -> Result<Value, String> {
     let key_id = params["key_id"].as_u64().ok_or("open_network needs key_id (from seal_key)")?;
     let view_pk: [u8; 32] = fixed(&params["view_key"], "view_key")?;
     let (channel, _) = crate::seal::agree(key_id, &view_pk)?;
-    let (s, mut summary) = crate::net::open(params, channel)?;
+    let mut params = params.clone();
+    let host = HOST.lock().unwrap_or_else(|p| p.into_inner()).clone().unwrap_or(Value::Null);
+    params["host"] = host.clone();
+    let (s, mut summary) = crate::net::open(&params, channel)?;
+    // Ethereum: through Logos Core (eth_rpc_module reads; tx_sender_module sends, each approved in the Logos signer) with
+    // this machine's relayer and role accounts, or the module's own client (reads only).
+    let sends = s["eth_via"] == "eth_rpc_module";
+    let from_host = |k: &str| if sends { host[k].clone() } else { Value::Null };
     let eth = json!({
-        "eth": { "via": "http", "rpc_url": s["eth_rpc"] },
+        "eth": s["eth_path"],
         "chain_id": s["chain_id"],
         "from_block": s["from_block"],
         "user": s["depositor"].as_str().map(str::to_lowercase),
         "release_sender": null,
+        "relayer": from_host("relayer"),
+        "admin": from_host("admin"),
+        "freeze_authority": from_host("freeze_authority"),
         "network_session": true,
+        "sends": sends,
     });
     *ETH_PATH.lock().unwrap_or_else(|p| p.into_inner()) = Some(eth);
     if crate::lez::active() {
         crate::lez::configure(&json!({ "via": "plain" }), None)?;
     }
+    // Private calls: through LEZ's wallet in lez_core, when this machine names the bridge program's binary; checked now
+    // and again before each private call (nothing is signed or sent when a check fails).
+    summary["eth_sends"] = json!(sends);
+    summary["private_calls"] = if host["program_bin"].is_null() {
+        json!("none: this machine names no bridge program binary (host.program_bin) for LEZ's wallet in lez_core to prove with")
+    } else {
+        match crate::net::private_ready() {
+            Ok(r) => json!({ "through": "LEZ's wallet in lez_core", "checked": r }),
+            Err(e) => json!({ "not_now": e }),
+        }
+    };
     let chain = format!("network:{}", s["network"].as_str().unwrap_or(""));
     *SESSION.lock().unwrap_or_else(|p| p.into_inner()) = Some(Session { chain, s, calls: 0 });
+    crate::net::read_ahead();
     if qt_debug_logging() {
         if let Some(c) = summary["checks"].as_array_mut() {
             c.push(json!(QT_LOG_NOTE));
@@ -909,11 +1012,14 @@ fn qt_debug_logging() -> bool {
 /// `close`: ends the session; a network session's keys are wiped as they are dropped, and its jobs' records (amounts,
 /// recipients, transactions) are forgotten.
 fn close() -> Value {
+    registry_stale();
     let was = SESSION.lock().unwrap_or_else(|p| p.into_inner()).take().map(|s| s.chain.starts_with("network:"));
     *ETH_PATH.lock().unwrap_or_else(|p| p.into_inner()) = None;
     let net = crate::net::close();
     if net {
         crate::jobs::forget();
+        // The wallet lez_core holds served this session only: the next session checks and takes it again.
+        let _ = crate::lez::configure(&json!({ "via": "plain" }), None);
     }
     json!({ "closed": was.is_some() || net, "network_session": was == Some(true) || net, "keys": "wiped" })
 }
@@ -923,6 +1029,21 @@ fn close() -> Value {
 const DEPOSITS_IN_THE_WEB_WALLET: &str = "refused: deposits are made in the network's web wallet (its /wallet/ page, Bridge \
 tab) with this phrase, to one of its public accounts: this Basecamp has no Logos signer for Sepolia (Logos Core's \
 tx_sender_module, keystore_module and a signer), so this module cannot have one signed; claim and burn it here afterwards";
+
+/// The place of a burn LEZ refused: none in the zone's order.
+const REFUSED: u64 = u64::MAX;
+
+/// Every burn the zone's blocks publish, as `recover` takes them (each note's fields beside its place): the applied ones
+/// by their place, and the refused ones, whose tags are used, at [`REFUSED`].
+fn published_burns(inputs: &Value) -> Value {
+    let list = |key: &str| inputs[key].as_array().into_iter().flatten();
+    let applied = list("burns").map(|b| (b["burn_index"].clone(), &b["note"]));
+    let refused = list("refused_burns").map(|b| (json!(REFUSED), &b["note"]));
+    applied
+        .chain(refused)
+        .map(|(k, n)| json!({ "burn_index": k, "r": n["r"], "memo": n["memo"], "mac": n["mac"], "token": n["token"], "amount": n["amount"], "c_out": n["c_out"] }))
+        .collect()
+}
 
 struct Chain {
     url: String,
@@ -991,11 +1112,26 @@ impl Chain {
             "preflight": preflight,
             "signs": "Logos's signer, through Logos Core's tx_sender_module (keystore_module holds the key); this module holds no Ethereum key",
             // Review M4: Basecamp 0.4.0-rc.2 has neither, so in the network session the plan is not sent from here.
-            "sendable": !self.network(),
-            "deposit_in": if self.network() { json!(format!("{}/wallet/ (Bridge tab), with this phrase", self.s["network"].as_str().unwrap_or("the network"))) } else { Value::Null },
+            "sendable": !self.network() || eth_sends(),
+            "deposit_in": if self.network() && !eth_sends() { json!(format!("{}/wallet/ (Bridge tab), with this phrase", self.s["network"].as_str().unwrap_or("the network"))) } else { Value::Null },
             "public_on_ethereum": ["the depositor address", "the token", "the denomination and fees", "the time", "the commitment C"],
             "hidden": ["the LEZ destination (C commits to it)"],
         }))
+    }
+
+    /// The burn counter of the network session's next burn: the first one no burn of this phrase has used, applied or
+    /// refused, found in the zone's blocks, all of them read first (an error before anything is signed when they cannot
+    /// be), and above every burn this session has sent.
+    fn unused_burn_counter(&self) -> Result<u64, String> {
+        let zone = crate::net::read_zone(crate::net::Reach::Head)
+            .map_err(|e| format!("nothing was signed: a burn's tag must be one no earlier burn has used, and {e}"))?;
+        let mut req = self.seed_fields();
+        req["deposits"] = json!([]);
+        req["burns"] = zone.scan.applied.iter().chain(&zone.scan.refused).map(|n| {
+            json!({ "burn_index": REFUSED, "r": hex(&n.r), "memo": hex(&n.memo), "mac": hex(&n.mac), "token": hex(&n.token),
+                    "amount": hex(&n.amount), "c_out": hex(&n.c_out) })
+        }).collect();
+        crate::net::unused_burn_counter(crate::recover_of(&req)?["next_i"].as_u64().ok_or("recover: next_i")?)
     }
 
     /// A burn from public account `/a`'s holding (the network session; the web wallet's public burn): the note and
@@ -1009,7 +1145,7 @@ impl Chain {
         if held < amount {
             return Err(format!("refused: LEZ bridge program exit code 254 INSUFFICIENT_BALANCE (checked before sending: public /{a} holds {held} base units on the bridge)"));
         }
-        let (i, _) = crate::net::own_burns()?;
+        let i = self.unused_burn_counter()?;
         let mut req = self.seed_fields();
         req["i"] = json!(i);
         req["recipient"] = json!(hex(&recipient));
@@ -1063,10 +1199,11 @@ impl Chain {
     /// from the same phrase; then a relayer (or the person) presents it to the vault once a checkpoint holds the burn
     /// and its delay has passed. Nothing is sent from here.
     fn release_handoff(&self, params: &Value) -> Result<Value, String> {
-        let i = params["i"].as_u64().or_else(|| params["burn_index"].as_u64()).ok_or("release needs the burn's counter i")?;
-        let inputs = self.inputs(json!({ "token": ETH }))?;
+        // To the zone's head: the burn may be in its newest block.
+        let inputs = self.inputs(json!({ "token": ETH, "zone": "head" }))?;
         let (_, _, burns) = self.positions(&inputs)?;
-        let b = burns.iter().find(|b| b["i"].as_u64() == Some(i)).ok_or("not a burn of this wallet")?;
+        let b = burn_named(params, &burns)?;
+        let i = b["i"].as_u64().ok_or("the burn's counter")?;
         Ok(json!({
             "settled": false,
             "handoff": true,
@@ -1083,6 +1220,7 @@ impl Chain {
         if self.network() {
             return crate::net::answer(method, &params);
         }
+        crate::outcalls::count(crate::outcalls::CHAIN_SERVICE, method);
         let rest = self.url.strip_prefix("http://").ok_or("the chain service: only http:// (127.0.0.1)")?;
         let (authority, path) = match rest.find('/') {
             Some(i) => (&rest[..i], &rest[i..]),
@@ -1303,13 +1441,19 @@ impl Chain {
             "relayer": i["relayer"],
             "network_session": if self.network() { json!({
                 "address": self.s["network"],
+                "kind": self.s["network_kind"],
+                "deployment": self.s["deployment"],
+                "deployment_source": self.s["deployment_source"],
                 "public_accounts": self.s["public_accounts"].as_array().into_iter().flatten()
                     .filter_map(|h| fixed::<32>(h, "account").ok()).map(|id| crate::lezkey::id_string(&id)).collect::<Vec<_>>(),
-                "private_proofs": "not made here: a private claim or burn is the ferrata tool's (same phrase)",
-                "deposits": "made in the network's web wallet with the same phrase (this Basecamp has no Logos signer for Sepolia)",
-                "signing": "each LEZ transaction is built for your approval in the view and signed here only after it (confirm)",
+                "private_proofs": "made by LEZ's wallet in lez_core (opened or restored there from this phrase), checked before each private call; its fee paid by your private account inside the proof",
+                "deposits": if eth_sends() { "sent through Logos Core's tx_sender_module, each approved in the Logos signer" } else { "made in the network's web wallet with the same phrase (this session reads Ethereum only)" },
+                "signing": "each LEZ transaction is built for your approval in the view and signed (or proven by lez_core) only after it (confirm)",
             }) } else { Value::Null },
-            "backend": if self.network() {
+            "calls": crate::outcalls::report(),
+            "backend": if self.network() && eth_sends() {
+                "ferrata_bridge_module in Logos Basecamp (network session): LEZ through the network's RPC (read, and public calls sent, by the module) and LEZ's wallet in lez_core (private calls); Ethereum through eth_rpc_module (reads) and tx_sender_module (sends); releases handed to ferrata_relayer_module; no chain service"
+            } else if self.network() {
                 "ferrata_bridge_module in Logos Basecamp (network session): LEZ through the network's RPC, Ethereum through the endpoint above, both read here; LEZ public calls signed here with keys from your phrase, each after your approval; no Ethereum send (deposits in the web wallet)"
             } else if eth_path().is_some() {
                 "ferrata_bridge_module in Logos Core; Ethereum through Logos Core's eth_rpc_module (reads) and tx_sender_module (sends, approved in the Logos signer); LEZ through the chain service or lez_core"
@@ -1352,7 +1496,7 @@ impl Chain {
     /// each with its denominations (the permitted amounts), fees, caps and their use and freezes, its symbol and
     /// decimals read from the token, and its LEZ side (token(cid, token)'s gate) when the bridge program has one.
     fn registry_logos(&self, e: &Value) -> Result<Value, String> {
-        let mut v = self.vault(e)?;
+        let mut v = self.vault_listing(e)?;
         let mut tokens = Vec::new();
         let mut vault_side = Value::Null;
         let (mut lez_config, mut imported_root) = (Value::Null, Value::Null);
@@ -1432,19 +1576,7 @@ impl Chain {
         req["gap"] = json!(gap);
         req["destinations"] = json!(dests);
         req["deposits"] = inputs["deposits"].clone();
-        // `recover` takes each published burn's note fields beside its index (the chain service nests them).
-        req["burns"] = Value::Array(
-            inputs["burns"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|b| {
-                    let n = &b["note"];
-                    json!({ "burn_index": b["burn_index"], "r": n["r"], "memo": n["memo"], "mac": n["mac"],
-                            "token": n["token"], "amount": n["amount"], "c_out": n["c_out"] })
-                })
-                .collect(),
-        );
+        req["burns"] = published_burns(inputs);
         let rec = crate::recover_of(&req)?;
         let program = self.program()?;
         let cid = self.cid()?;
@@ -1455,20 +1587,23 @@ impl Chain {
         let refunded: Vec<u64> = inputs["refunded_leaves"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
         let released: Vec<String> = inputs["released_nullifiers"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_lowercase)).collect();
         let imported = inputs["imported"].as_array().into_iter().flatten().filter_map(Value::as_u64).max().unwrap_or(0);
+        // While the zone's blocks are being read, a deposit's claim may be in the rest.
+        let reading = inputs["zone_read"]["whole"] == false;
         let mut deposits = Vec::new();
         for d in rec["deposits"].as_array().into_iter().flatten() {
             let n: Hash = fixed(&d["nullifier"], "nullifier")?;
             let n_account = hex(bw::nullifier_actor(program, &cid, chain_id, &vault, &n).account_id.value()).to_lowercase();
             let leaf = d["leaf_index"].as_u64().unwrap_or(0);
-            let spent_on_lez = self.network() && crate::net::exists(&bw::nullifier_actor(program, &cid, chain_id, &vault, &n))?;
-            let state = if claimed.contains(&hex(&n).to_lowercase()) || touched.contains(&n_account) || spent_on_lez {
+            let state = if claimed.contains(&hex(&n).to_lowercase()) || touched.contains(&n_account) {
                 "claimed"
             } else if refunded.contains(&leaf) {
                 "refunded"
-            } else if leaf < imported {
-                "claimable"
-            } else {
+            } else if leaf >= imported {
                 "waiting for the root import"
+            } else if reading {
+                "checking"
+            } else {
+                "claimable"
             };
             deposits.push(json!({
                 "leaf_index": leaf,
@@ -1484,11 +1619,10 @@ impl Chain {
             }));
         }
         let mut burns = Vec::new();
-        for b in rec["burns"].as_array().into_iter().flatten() {
+        for b in rec["burns"].as_array().into_iter().flatten().filter(|b| b["burn_index"].as_u64() != Some(REFUSED)) {
             let n = b["nullifier"].as_str().unwrap_or("").to_lowercase();
             burns.push(json!({
-                // In the network session the zone's own burn index is not read (it needs the zone's history): the counter.
-                "burn_index": if self.network() { Value::Null } else { b["burn_index"].clone() },
+                "burn_index": b["burn_index"],
                 "i": b["i"],
                 "amount": word_dec(&b["amount"])?,
                 "recipient": b["recipient"],
@@ -1503,7 +1637,7 @@ impl Chain {
     fn private_holding(&self, a: u64) -> Result<(u128, Value), String> {
         let id = self.account("private", a)?;
         let mut p = self.post("module.private", json!({ "account": id }))?;
-        if crate::lez::active() {
+        if crate::lez::active() && !self.network() {
             p = crate::lez::private_state(&id, self.s["program"].as_str().ok_or("program")?, &p)?;
         }
         let state = p["bridge_state"].as_str().unwrap_or("0x");
@@ -1525,7 +1659,7 @@ impl Chain {
     fn scan(&self) -> Result<Value, String> {
         let gap = self.s["gap"].as_u64().unwrap_or(8);
         let publics: Vec<Value> = (0..gap).map(|a| self.account("public", a).map(Value::from)).collect::<Result<_, _>>()?;
-        let inputs = self.inputs(json!({ "token": ETH, "public_holders": publics }))?;
+        let inputs = self.inputs(json!({ "token": ETH, "public_holders": publics, "zone": "soon" }))?;
         let (rec, deposits, burns) = self.positions(&inputs)?;
         let mut holdings = Vec::new();
         let (held, _) = self.private_holding(0)?;
@@ -1549,8 +1683,9 @@ impl Chain {
             "holdings": holdings,
             "vault_deposits": inputs["deposits"].as_array().map(|a| a.len()),
             "imported_roots": inputs["imported"],
+            "zone_read": inputs["zone_read"],
             "how": if self.network() {
-                "ferrata_bridge_module recover over the vault's whole deposit list (checked against depositRoot) and your burns found by their tags; claims read from their nullifier accounts on LEZ"
+                "ferrata_bridge_module recover over the vault's whole deposit list (checked against depositRoot) and the zone's blocks, read through the network's RPC and parsed as the checkpoint program parses them: no per-item query"
             } else {
                 "ferrata_bridge_module recover over the whole deposit list (checked against depositRoot by the chain service) and the zone's applied calls: no per-item query"
             },
@@ -1565,7 +1700,7 @@ impl Chain {
     /// account by default: any other answer stops here, naming the opt-out.
     fn gas_drop(&self, params: &Value) -> Result<Value, String> {
         if self.network() {
-            return Err("no gas drop in the network session: its claim and burn are public, paid by your public account (the faucet's LGO); a gas drop pays a private claim's LEZ fee".into());
+            return Err("no gas drop in the network session: your private account pays a private claim's or burn's LEZ fee inside its proof, and your public account a public call's".into());
         }
         let no = params["no_gas_drop"] == true;
         self.post("module.gas_drop", json!({ "no_gas_drop": no }))
@@ -1575,9 +1710,6 @@ impl Chain {
     fn claim(&self, params: &Value) -> Result<Value, String> {
         let leaf = params["leaf_index"].as_u64().ok_or("claim needs leaf_index")?;
         let private = params["private"].as_bool().unwrap_or(true);
-        if private && self.network() {
-            return Err(crate::net::PRIVATE_NEEDS_PROOF.into());
-        }
         let inputs = self.inputs(json!({ "token": ETH }))?;
         let (_, deposits, _) = self.positions(&inputs)?;
         let d = deposits.iter().find(|d| d["leaf_index"].as_u64() == Some(leaf)).ok_or("not a deposit of this wallet")?;
@@ -1601,8 +1733,8 @@ impl Chain {
         if private && d["kind"] == "public" {
             req["prover"] = json!(self.account("private", 0)?);
         }
-        if self.network() && d["kind"] != "public" {
-            return Err(format!("leaf {leaf} was deposited to your private account /{}: {}", d["account"], crate::net::PRIVATE_NEEDS_PROOF));
+        if self.network() && !private && d["kind"] != "public" {
+            return Err(format!("leaf {leaf} was deposited to your private account /{}: a plaintext claim pays a public account; claim it privately", d["account"]));
         }
         // A private claim's fee payer: the network's gas-drop relayer by default (the claim names it and pays it the
         // relay fee), else, opted out or none published, the private account that proves.
@@ -1625,6 +1757,35 @@ impl Chain {
             return Err(format!("refused by the module (checked before sending): {} {}", c["error"].as_str().unwrap_or(""), c["detail"].as_str().unwrap_or("")));
         }
         let what = format!("{} of leaf {leaf}", c["variant"].as_str().unwrap_or("claim"));
+        if self.network() && private {
+            // Executed, proven and sent by LEZ's wallet in lez_core after the person's approval (`confirm`); built here.
+            let n: Hash = fixed(&c["nullifier"], "nullifier")?;
+            let chain_id = self.s["chain_id"].as_u64().ok_or("chain_id")?;
+            let vault: [u8; 20] = fixed(&self.s["vault"], "vault")?;
+            let expect = bw::nullifier_actor(self.program()?, &self.cid()?, chain_id, &vault, &n);
+            let root_index = c["root_index"].as_u64().unwrap_or(0) as usize;
+            let a = d["account"].as_u64().unwrap_or(0);
+            let public = json!(["the nullifier N (its account)", "the token and denomination", "the root read"]);
+            let hidden = json!(["the destination account (an alias appears)", "the leaf index", "the depositor", "the private balance"]);
+            let reply = json!({
+                "private": true,
+                "account": a,
+                "nullifier": d["nullifier"],
+                "root_leaf_count": c["leaf_count"],
+                "variant": c["variant"],
+                "accounts": c["accounts"],
+                "made_by": "ferrata_bridge_module claim (the tool's claim with LEZ state); executed, proven and sent by LEZ's wallet in lez_core after your approval",
+                "public_on_lez": public,
+                "hidden": hidden,
+            });
+            let message = unhex(c["message"].as_str().ok_or("message")?)?;
+            let mut rec = crate::net::prepare_private("claim", &message, &c["accounts"], root_index, &what, expect, reply, hidden, public)?;
+            rec["leaf_index"] = json!(leaf);
+            rec["account"] = json!(a);
+            rec["amount"] = d["amount"].clone();
+            rec["destination"] = json!(format!("your private account /{a}"));
+            return Ok(json!({ "to_approve": rec }));
+        }
         if self.network() {
             // Paid and co-signed by the deposit's own public account (it needs LGO for the fee: the faucet), built for the
             // person's approval; `confirm` signs it.
@@ -1698,10 +1859,7 @@ impl Chain {
 
     fn burn(&self, params: &Value) -> Result<Value, String> {
         let private = params["private"].as_bool().unwrap_or(true);
-        if self.network() {
-            if private {
-                return Err(crate::net::PRIVATE_NEEDS_PROOF.into());
-            }
+        if self.network() && !private {
             return self.burn_public(params);
         }
         if !private {
@@ -1709,14 +1867,26 @@ impl Chain {
         }
         let a = params["account"].as_u64().unwrap_or(0);
         let amount: u128 = params["amount"].as_str().ok_or("amount (base units, a string)")?.parse().map_err(|_| "amount: a decimal")?;
-        let recipient = params["recipient"].as_str().filter(|s| !s.is_empty()).ok_or("burn needs a recipient")?;
+        // In the network session the release's address is entered in its checksummed form (review M3), as for a public burn.
+        let checked = if self.network() { Some(crate::net::checksummed_address(params["recipient"].as_str().unwrap_or(""), "release to")?) } else { None };
+        let recipient_text = checked.map(|r| hex(&r));
+        let recipient = match &recipient_text {
+            Some(r) => r.as_str(),
+            None => params["recipient"].as_str().filter(|s| !s.is_empty()).ok_or("burn needs a recipient")?,
+        };
         let (held, _) = self.private_holding(a)?;
         if held < amount {
             return Err(format!("refused: LEZ bridge program exit code 254 INSUFFICIENT_BALANCE (checked before sending: the private holding of /{a} is {held} base units)"));
         }
-        let inputs = self.inputs(json!({ "token": ETH }))?;
-        let (rec, _, _) = self.positions(&inputs)?;
-        let i = rec["next_i"].as_u64().unwrap_or(0);
+        // The burn's place among the zone's: known here on the chain service's path only (in the network session the
+        // positions show it once its block is read).
+        let (i, burn_index) = if self.network() {
+            (self.unused_burn_counter()?, 0)
+        } else {
+            let inputs = self.inputs(json!({ "token": ETH }))?;
+            let (rec, _, _) = self.positions(&inputs)?;
+            (rec["next_i"].as_u64().unwrap_or(0), inputs["burns"].as_array().map_or(0, |v| v.len()))
+        };
         let mut req = self.seed_fields();
         req["i"] = json!(i);
         req["recipient"] = json!(recipient);
@@ -1748,12 +1918,38 @@ impl Chain {
             pda(&c.account_id, &c.program_account_id, cs.as_bytes()),
             pda(&u.account_id, &u.program_account_id, us.as_bytes()),
         ]);
+        if self.network() {
+            // Executed, proven and sent by LEZ's wallet in lez_core after the person's approval (`confirm`); built here.
+            let what = format!("Burn (private) of /{a} with tag counter {i}");
+            let public = json!(["the note: r, memo, mac, c_out (the recipient encrypted)", "the token and denomination", "the time"]);
+            let hidden = json!(["the holder (a private account: an alias appears)", "the Ethereum recipient (encrypted in the memo; only your phrase opens it)"]);
+            let shown = crate::net::eip55(&checked.expect("the network session checked it"));
+            let reply = json!({
+                "private": true,
+                "burn_index": null,
+                "i": i,
+                "account": a,
+                "amount": amount.to_string(),
+                "recipient": shown,
+                "release_delay_ms": params["release_delay_ms"],
+                "made_by": "ferrata_bridge_module burn (the note and the Burn message); executed, proven and sent by LEZ's wallet in lez_core after your approval",
+                "public_on_lez": public,
+                "hidden": hidden,
+            });
+            let message = unhex(b["message"].as_str().ok_or("message")?)?;
+            let mut rec = crate::net::prepare_private("burn", &message, &accounts, 0, &what, u, reply, hidden, public)?;
+            rec["account"] = json!(a);
+            rec["amount"] = json!(amount.to_string());
+            rec["recipient"] = json!(shown);
+            rec["recipient_note"] = json!("the vault releases to exactly this address, once a checkpoint holds the burn: check it is yours; a release to a wrong address cannot be undone");
+            rec["i"] = json!(i);
+            return Ok(json!({ "to_approve": rec }));
+        }
         // Its fee payer: what a claim's gas drop left in its one-time account, by default (the tool's burn); with none, the
         // chain service lets the account that proves pay only when the network publishes no relayer. `no_gas_drop`: the
         // account that proves pays.
         let gd = (params["no_gas_drop"] != true).then(|| json!({ "for": "burn" }));
         let sent = self.submit(&b["message"], &accounts, &json!(0), &format!("Burn (private) with tag counter {i}"), gd.as_ref())?;
-        let burn_index = inputs["burns"].as_array().map_or(0, |v| v.len());
         Ok(json!({
             "settled": sent["settled"],
             "private": true,
@@ -1883,6 +2079,16 @@ fn follow_relayer(module: &str, job: &str, mut since: u64, wait: Duration, poll:
 }
 
 /// What the release needs, after a burn of counter `i` in the network session.
+/// The burn a release names: by its place in the zone's burn tree (`burn_index`), or by the wallet's own counter (`i`).
+fn burn_named<'a>(params: &Value, burns: &'a [Value]) -> Result<&'a Value, String> {
+    let (key, n) = match (params["burn_index"].as_u64(), params["i"].as_u64()) {
+        (Some(k), _) => ("burn_index", k),
+        (None, Some(i)) => ("i", i),
+        (None, None) => return Err("release needs burn_index (or the burn's tag counter i)".into()),
+    };
+    burns.iter().find(|b| b[key].as_u64() == Some(n)).ok_or_else(|| "not a burn of this wallet".into())
+}
+
 fn release_handoff_text(i: u64) -> String {
     format!("Release on Sepolia, outside Basecamp for now: with the same phrase, `ferrata release --burn {i}` proves on your \
              machine that one of the checkpointed burns is yours without saying which (a prover service given that input \
@@ -1917,13 +2123,18 @@ impl Chain {
         crate::evm::Vault::new(&e["eth"], vault, e["from_block"].as_u64().unwrap_or(0))
     }
 
+    /// The vault for a call that lists its events: in the network session with those it has read already (net.rs).
+    fn vault_listing(&self, e: &Value) -> Result<crate::evm::Vault, String> {
+        if self.network() { crate::net::vault_with_logs() } else { self.vault(e) }
+    }
+
     /// `module.inputs` for LEZ alone (`lez_only`), with Ethereum's part read here: the deposit list (checked against
     /// `depositRoot`), its leaves, the released nullifiers, the refunded leaves and Ethereum's time.
     fn inputs_logos(&self, e: &Value, params: Value) -> Result<Value, String> {
         let mut p = params;
         p["lez_only"] = json!(true);
         let mut inputs = self.post("module.inputs", p)?;
-        let mut v = self.vault(e)?;
+        let mut v = self.vault_listing(e)?;
         let (block, deposits, root) = v.deposit_list()?;
         inputs["leaves"] = json!(deposits
             .iter()
@@ -2027,14 +2238,16 @@ impl Chain {
     /// stand-in prover's seal (the vault's verifier is the tests' mock), then `release(r, seal)` after one approval.
     fn release_logos(&self, params: &Value) -> Result<Value, String> {
         let e = eth_path().ok_or("the Ethereum path is no longer Logos Core's")?;
-        let burn_index = params["burn_index"].as_u64().ok_or("release needs burn_index")?;
-        let inputs = self.inputs(json!({ "token": ETH }))?;
+        // In the network session every burn of the zone is read from its blocks, to the zone's head (net.rs `read_zone`):
+        // the release proves against the burn tree they make. A burn is named by its place there (`burn_index`) or by its
+        // tag counter (`i`).
+        let inputs = self.inputs(json!({ "token": ETH, "zone": "head" }))?;
         let (_, _, burns) = self.positions(&inputs)?;
-        let b = burns.iter().find(|b| b["burn_index"].as_u64() == Some(burn_index)).ok_or("not a burn of this wallet")?;
+        let b = burn_named(params, &burns)?;
         if b["released"] == true {
             return Err("already released: the vault's NullifierAlreadyUsed for this burn's NOut (checked before sending)".into());
         }
-        let mut v = self.vault(&e)?;
+        let mut v = self.vault_listing(&e)?;
         let roots = v.roots_for_release(&[0u8; 20])?;
         let reg = v.registry(&[0u8; 20])?;
         let denominations = reg["token"]["denominations"].as_array().cloned().unwrap_or_default();
@@ -2322,6 +2535,119 @@ impl Chain {
     }
 }
 
+/// The LEZ admin calls of the network session (`admin.set_cap`, `admin.lez`: SetCap, Freeze and its lift, Tick; Pause
+/// and Sunset too), built by the module (`admin.rs`) at the role's own actor and signed with the key of the session's
+/// public account that holds the configuration's role (read from config(cid)'s state): refused before anything is signed
+/// when the phrase holds no such account, and a `Pause` when the configuration names no watcher (no account can sign
+/// it). Built for the person's approval (`to_approve`: the call, its signer and payer, the fee ceiling, the message
+/// hash); `confirm` signs exactly that and sends it. A `Tick` is anyone's: public /0 (or `payer`) signs and pays it.
+impl Chain {
+    fn admin_lez_net(&self, method: &str, params: &Value) -> Result<Value, String> {
+        let (action, mut p) = if method == "admin.set_cap" {
+            ("lez_set_cap".to_string(), json!({ "token": ETH, "mints": params["mints"].as_bool().unwrap_or(true),
+                                                "capacity": params["capacity"], "refill_per_second": params["refill_per_second"] }))
+        } else {
+            (params["action"].as_str().ok_or("admin.lez needs an action (lez_*)")?.to_string(), params["params"].clone())
+        };
+        let token: Option<[u8; 20]> = if p["token"].is_null() { None } else { Some(fixed(&p["token"], "params.token")?) };
+        let inputs = self.lez_inputs(&token.unwrap_or([0u8; 20]))?;
+        let config_state = inputs["config_state"].as_str().filter(|h| h.len() > 2).ok_or("the bridge has no configuration on LEZ yet")?.to_string();
+        // A Freeze, Pause or Tick is timed by a record of the configuration's attestation instance: the newest one when
+        // the call names none, and a freeze given in seconds runs that long from the record's attested time.
+        let mut timed_from = Value::Null;
+        if matches!(action.as_str(), "lez_freeze" | "lez_pause" | "lez_tick") && p["record"].is_null() {
+            let config = match BridgeState::try_from_slice(&unhex(&config_state)?) {
+                Ok(BridgeState::Config(c)) => c.config().clone(),
+                _ => return Err("the configuration's state on LEZ does not decode".into()),
+            };
+            let (record, now_ms) = crate::net::newest_record(&config)?;
+            if action == "lez_freeze" && p["until_ms"].is_null() {
+                let seconds = p["seconds"].as_u64().ok_or("a Freeze needs until_ms (0 lifts it) or seconds")?;
+                p["until_ms"] = json!(now_ms + seconds.saturating_mul(1000));
+            }
+            timed_from = json!({ "record_slot": record["record_slot"], "attested_time_ms": now_ms, "header_given": !record["header"].is_null() });
+            p["record"] = record;
+        }
+        let mut req = json!({ "action": action, "program": self.s["program"], "config_id": self.s["config_id"], "params": p,
+                              "config_state": config_state });
+        let probe = { let mut r = req.clone(); r["signer"] = json!(format!("0x{}", "00".repeat(32))); crate::admin::admin_of(&r)? };
+        let role = probe["role"].as_str().unwrap_or("").to_string();
+        // The role's account signs the call as the role; the fee is paid by `payer` (public /0 by default, the account
+        // the session funds), which signs too when it is another account.
+        let payer = params["payer"].as_u64().unwrap_or(0) as u32;
+        let role_k = role_account(&probe, crate::net::index_of)?;
+        if let Some(k) = role_k {
+            req["signer"] = json!(hex(&crate::net::public_account(k)?.0));
+        }
+        let built = crate::admin::admin_of(&req)?;
+        if role != "anyone" && built["signer_holds_role"] != true {
+            return Err(format!("refused before anything was signed or sent: public /{} is not the configuration's {role} ({})", role_k.unwrap_or(payer), built["role_holder"]));
+        }
+        let signed_by = match role_k {
+            Some(k) if k != payer => format!("public /{k} (the role) and public /{payer} (the fee)"),
+            Some(k) => format!("public /{k}"),
+            None => format!("public /{payer}"),
+        };
+        let program = self.program()?;
+        let cid = self.cid()?;
+        // What the call changes: the token's gate when it names a token (SetCap, Freeze, Tick), else config(cid).
+        let changed = match token {
+            Some(t) if action != "lez_sunset" => bw::token_actor(program, &cid, &t),
+            _ => bw::config_actor(program, &cid),
+        };
+        let what = format!("{} (LEZ admin, {role}){}", built["what"].as_str().unwrap_or("LEZ admin"),
+                           if action == "lez_sunset" { ": ends this configuration for good (irreversible)" } else { "" });
+        let gas = params["gas_limit"].as_u64().unwrap_or(crate::net::CLAIM_GAS);
+        let reply = json!({
+            "action": action,
+            "role": role,
+            "what": built["what"],
+            "signer": if role == "anyone" { Value::Null } else { built["signer"].clone() },
+            "made_by": format!("ferrata_bridge_module admin (the message at the role's own actor), signed by {signed_by} with keys from your phrase after your approval, sent to the network's RPC"),
+            "public_on_lez": ["the role's account and the call", "the configuration or token gate it changes"],
+        });
+        let message = unhex(built["message"].as_str().ok_or("message")?)?;
+        let root_index = built["root_index"].as_u64().unwrap_or(0) as usize;
+        let mut rec = crate::net::prepare_changing("admin", &message, &built["accounts"], root_index, &what, payer, changed, gas, reply)?;
+        rec["action"] = json!(action);
+        rec["role"] = json!(role);
+        rec["role_holder"] = built["role_holder"].clone();
+        rec["role_account"] = match role_k { Some(k) => json!(format!("public /{k}")), None => json!("none (anyone may send it)") };
+        rec["fee_payer"] = json!(format!("public /{payer}"));
+        rec["timed_by"] = timed_from;
+        Ok(json!({ "to_approve": rec }))
+    }
+}
+
+/// The session's public account that signs a LEZ admin call of `probe`'s role (`admin_of`'s reply for a zero signer): none
+/// for anyone's call (`Tick`). Refused before anything is signed when the configuration names no holder of the role (a
+/// `Pause`: no watcher) or the phrase holds none of its holders (`index_of`: which of the session's accounts an id is).
+fn role_account(probe: &Value, index_of: impl Fn(&[u8; 32]) -> Option<u32>) -> Result<Option<u32>, String> {
+    let role = probe["role"].as_str().unwrap_or("");
+    if role == "anyone" {
+        return Ok(None);
+    }
+    let holders: Vec<[u8; 32]> = match &probe["role_holder"] {
+        Value::String(h) => fixed::<32>(&json!(h), "role holder").into_iter().collect(),
+        Value::Array(m) => m.iter().filter_map(|h| fixed::<32>(h, "role holder").ok()).collect(),
+        _ => Vec::new(),
+    };
+    if holders.is_empty() {
+        return Err(if role == "watcher" {
+            "refused before anything was signed or sent: a Pause is a watcher's call, and this configuration names no watcher (the zone has none): no account can sign it".to_string()
+        } else {
+            format!("refused before anything was signed or sent: the configuration names no {role}")
+        });
+    }
+    match holders.iter().find_map(|h| index_of(h)) {
+        Some(k) => Ok(Some(k)),
+        None => Err(format!(
+            "refused before anything was signed or sent: this phrase holds no account that is the configuration's {role} ({}): an admin call is signed by the role's own LEZ account; open the session with the phrase that holds it",
+            probe["role_holder"]
+        )),
+    }
+}
+
 /// Who signs a LEZ admin message (`admin_lez`): nobody for anyone's call (`Tick`, role `anyone`: the gate's own PDA is
 /// its root); else `given` (`"user"`: the wallet's first public account, from `user`), else the one role holder the
 /// configuration names (`probe`: `admin_of`'s reply for a zero signer).
@@ -2388,14 +2714,22 @@ impl Chain {
 }
 
 /// Where a reply's LEZ states came from: `lez_core` (read again and compared: how many reads, how many equal, how many
-/// it answered nothing for: an account the zone does not have, which is not counted as equal) or the chain service
-/// alone.
+/// it answered nothing for: an account the zone does not have, which is not counted as equal), this module's own reads
+/// of the network's LEZ RPC (a network session: no chain service), or the chain service alone.
 fn lez_read_via(inputs: &Value) -> Value {
+    lez_read_via_for(inputs, crate::net::is_open())
+}
+
+fn lez_read_via_for(inputs: &Value, network: bool) -> Value {
     match inputs["lez"]["via"].as_str() {
         Some(via) => json!({ "via": via, "reads": inputs["lez"]["reads"], "equal": inputs["lez"]["equal"], "unanswered": inputs["lez"]["unanswered"] }),
+        None if network => json!({ "via": NETWORK_LEZ_READS }),
         None => json!({ "via": "the chain service (seqnet-chain)" }),
     }
 }
+
+/// A network session's LEZ reads: the module's own JSON-RPC calls to the network's LEZ RPC.
+const NETWORK_LEZ_READS: &str = "ferrata_bridge_module's own LEZ JSON-RPC reads of the network (no chain service)";
 
 /// A token's LEZ side as the registry view shows it (token(cid, token)'s gate), or null when it has none.
 fn lez_token(t: &Value) -> Value {
@@ -2614,6 +2948,11 @@ mod tests {
     /// A network session opened by the view on a stand-in LEZ (the network's checks skipped), public /0 of the test
     /// phrase holding `held` base units of ETH on the bridge: the view's client, the stand-in, open_network's reply.
     fn open_view(held: u128) -> (ViewClient, crate::net::tests::StandIn, Value) {
+        open_view_on(held, None)
+    }
+
+    /// [`open_view`] on a zone with `blocks`, block 1 the first.
+    fn open_view_on(held: u128, blocks: Option<Vec<Vec<u8>>>) -> (ViewClient, crate::net::tests::StandIn, Value) {
         close();
         let seed = crate::lezkey::seed_of_phrase(PHRASE).unwrap();
         let id0 = crate::net::tests::account0(&seed);
@@ -2622,6 +2961,9 @@ mod tests {
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
         let holder = *bw::holder_actor(program, &cid, AccountId::new(id0)).account_id.value();
         let net = stand_in_lez(holder, held, Duration::ZERO);
+        if let Some(blocks) = blocks {
+            *net.blocks.lock().unwrap() = blocks;
+        }
         SKIP_CHECKS.store(true, Ordering::SeqCst);
         let mut view = ViewClient::new(VIEW);
         let (reply, _) = view.open(&json!({ "network": net.url, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE));
@@ -2708,6 +3050,107 @@ mod tests {
         assert!(r["error"].as_str().unwrap().contains("no transaction waits"), "{r}");
         view.call("close", &json!({}));
         assert!(v(&view.call("jobs", &json!({})))["result"]["jobs"].as_array().unwrap().is_empty(), "the session's jobs are forgotten on close");
+    }
+
+    /// The test phrase's burn with counter `i` on [`open_view`]'s deployment, as the module makes it.
+    fn my_burn(i: u64) -> Value {
+        let dep = &crate::net::KNOWN[0];
+        let seed = crate::lezkey::seed_of_phrase(PHRASE).unwrap();
+        crate::burn_of(&json!({ "lez_seed": hex(&seed[..]), "config_id": dep.config_id, "chain_id": dep.evm_chain_id, "vault": dep.vault,
+                                "i": i, "token": ETH, "amount": "1000", "recipient": "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" })).unwrap()
+    }
+
+    /// A tag is used once it is in a block, also when LEZ refused the burn, and once this session has sent it: the next
+    /// burn's counter is above all of them, and where the zone cannot be read no burn is built.
+    #[test]
+    fn a_burn_never_takes_a_tag_an_earlier_one_has_used() {
+        use crate::zone::tests::{chain, refused, tx, By, Tx};
+        let _s = serial();
+        let program = crate::lezkey::id_from_string(crate::net::KNOWN[0].bridge_program).unwrap();
+        let burn = |by, i| Tx { program, ..tx(by, unhex(my_burn(i)["message"].as_str().unwrap()).unwrap()) };
+        // Burn 0 was applied and 1 refused; 2 and 3 never reached a block; 4 is a private one.
+        let blocks = chain(1, &[vec![burn(By::Public, 0)], vec![refused(burn(By::Public, 1)), burn(By::Private, 4)], vec![]]);
+        let mut bad = blocks.clone();
+        bad[2][72] ^= 1; // block 3's time, under its old hash
+        let (mut view, net, _) = open_view_on(1_000_000_000_000_000, Some(bad));
+        let ask = |view: &mut ViewClient| {
+            v(&view.call("burn", &json!({ "private": false, "account": 0, "amount": "1000000000000000", "recipient": "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" })))
+        };
+        let r = ask(&mut view);
+        let e = r["error"].as_str().unwrap();
+        assert!(e.contains("nothing was signed: a burn's tag must be one no earlier burn has used") && e.contains("2 of 3"), "{e}");
+        *net.blocks.lock().unwrap() = blocks;
+        let r = ask(&mut view);
+        assert_eq!(r["result"]["to_approve"]["i"], 5, "{r}");
+        // Built again without the approval, the counter is free still.
+        let r = ask(&mut view);
+        assert_eq!(r["result"]["to_approve"]["i"], 5, "{r}");
+        // Approved, signed and sent: used, though no block holds it yet.
+        let r = v(&view.call("confirm", &json!({ "pending_id": r["result"]["to_approve"]["pending_id"] })));
+        let done = wait_done(r["result"]["job"]["id"].as_u64().unwrap());
+        assert_eq!(done["state"], "settled", "{done}");
+        assert_eq!(net.sent.lock().unwrap().len(), 1);
+        let r = ask(&mut view);
+        assert_eq!(r["result"]["to_approve"]["i"], 6, "{r}");
+        view.call("close", &json!({}));
+    }
+
+    /// Positions from the zone's burns in their order: a burn's place there, not its counter; a refused burn is no
+    /// position, but its counter is used; and a deposit whose claim may be in blocks not read yet is being checked.
+    #[test]
+    fn positions_name_a_burns_place_and_hide_a_refused_one() {
+        let _s = serial();
+        let (mut view, _net, _) = open_view(0);
+        let note = |i: u64| my_burn(i)["note"].clone();
+        let theirs = json!({ "r": hex(&[9; 32]), "memo": hex(&[9; 20]), "mac": hex(&[9; 16]), "token": ETH, "amount": hex(&[0; 32]), "c_out": hex(&[9; 32]) });
+        let (chain, s) = {
+            let g = SESSION.lock().unwrap();
+            let open = g.as_ref().unwrap();
+            (open.chain.clone(), open.s.clone())
+        };
+        let c = Chain { url: chain, s };
+        let mut dep = c.seed_fields();
+        let depositor = hex(&[0x98; 20]);
+        for (k, x) in [("depositor", json!(depositor)), ("j", json!(0)), ("kind", json!("public")), ("dest", c.s["public_accounts"][0].clone()),
+                       ("token", json!(ETH)), ("leaf_index", json!(0)), ("amount", json!("1000"))] {
+            dep[k] = x;
+        }
+        let made = crate::with_session_keys(|| crate::deposit_of(&dep)).unwrap();
+        let mut amount = [0u8; 32];
+        amount[30..].copy_from_slice(&1000u16.to_be_bytes());
+        let mut inputs = json!({
+            "deposits": [{ "leaf_index": 0, "depositor": depositor, "j": 0, "token": ETH, "amount": hex(&amount), "commitment": made["commitment"] }],
+            "burns": [{ "burn_index": 0, "note": theirs }, { "burn_index": 1, "note": note(3) }, { "burn_index": 2, "note": note(0) }],
+            "refused_burns": [{ "note": note(4) }],
+            "claimed_plaintext": [], "touched_privately": [], "refunded_leaves": [], "released_nullifiers": [], "imported": [1],
+            "zone_read": { "whole": false },
+        });
+        let look = |inputs: &Value| crate::with_session_keys(|| c.positions(inputs)).unwrap();
+        let (rec, deposits, burns) = look(&inputs);
+        let mut places: Vec<_> = burns.iter().map(|b| (b["burn_index"].as_u64().unwrap(), b["i"].as_u64().unwrap())).collect();
+        places.sort();
+        assert_eq!(places, [(1, 3), (2, 0)]);
+        // A release names its burn by either; its place wins.
+        assert_eq!(burn_named(&json!({ "burn_index": 2 }), &burns).unwrap()["i"], 0);
+        assert_eq!(burn_named(&json!({ "i": 3 }), &burns).unwrap()["burn_index"], 1);
+        assert_eq!(burn_named(&json!({ "i": 3, "burn_index": 2 }), &burns).unwrap()["i"], 0);
+        for (none, why) in [(json!({ "burn_index": 0 }), "not a burn of this wallet"), (json!({ "i": 4 }), "not a burn of this wallet"), (json!({}), "release needs burn_index")] {
+            assert!(burn_named(&none, &burns).unwrap_err().contains(why));
+        }
+        assert_eq!(rec["next_i"], 5, "the refused burn's counter is used");
+        assert_eq!((deposits.len(), &deposits[0]["state"]), (1, &json!("checking")));
+        // All read: claimable, or claimed when a claim's nullifier is there.
+        inputs["zone_read"]["whole"] = json!(true);
+        assert_eq!(look(&inputs).1[0]["state"], "claimable");
+        inputs["claimed_plaintext"] = json!([made["nullifier"]]);
+        assert_eq!(look(&inputs).1[0]["state"], "claimed");
+        // A claim found counts before the rest is read, and a root that does not cover the deposit yet comes first.
+        inputs["zone_read"]["whole"] = json!(false);
+        assert_eq!(look(&inputs).1[0]["state"], "claimed");
+        inputs["claimed_plaintext"] = json!([]);
+        inputs["imported"] = json!([]);
+        assert_eq!(look(&inputs).1[0]["state"], "waiting for the root import");
+        view.call("close", &json!({}));
     }
 
     /// Review M1: the phrase is taken only sealed to the module's one-time key, and a refusal names none of it.
@@ -3018,5 +3461,35 @@ mod relayer_tests {
         assert!(e.contains("has not booked release-4.json"), "{e}");
         assert_eq!(release_refusal(&json!({ "first_open": 42 })),
                    "refused: vault error ReleaseDelayNotElapsed() (checked before sending: the roots that cover this burn open at Ethereum time 42)");
+    }
+
+    #[test]
+    fn a_network_sessions_registry_names_its_own_lez_reads_not_a_chain_service() {
+        let none = json!({});
+        assert_eq!(lez_read_via_for(&none, true)["via"], NETWORK_LEZ_READS);
+        assert!(!NETWORK_LEZ_READS.contains("seqnet-chain"));
+        assert_eq!(lez_read_via_for(&none, false)["via"], "the chain service (seqnet-chain)");
+        let core = json!({ "lez": { "via": "lez_core", "reads": 3, "equal": 3, "unanswered": 0 } });
+        assert_eq!(lez_read_via_for(&core, true)["via"], "lez_core");
+    }
+
+    #[test]
+    fn an_admin_call_is_signed_by_the_phrases_role_account_or_refused() {
+        let me = [0x11u8; 32];
+        let mine = |id: &[u8; 32]| if *id == me { Some(3) } else { None };
+        // The admin is the phrase's public /3: it signs.
+        assert_eq!(role_account(&json!({ "role": "admin", "role_holder": hex(&me) }), mine).unwrap(), Some(3));
+        // A freeze authority (members) that holds the phrase's account.
+        assert_eq!(role_account(&json!({ "role": "freeze_authority", "role_holder": [hex(&[0x22u8; 32]), hex(&me)] }), mine).unwrap(), Some(3));
+        // Anyone's call (Tick): no role account.
+        assert_eq!(role_account(&json!({ "role": "anyone", "role_holder": null }), mine).unwrap(), None);
+        // A phrase without the role's account: refused before anything is signed, the holder named.
+        let other = hex(&[0x33u8; 32]);
+        let e = role_account(&json!({ "role": "admin", "role_holder": other }), mine).unwrap_err();
+        assert!(e.starts_with("refused before anything was signed or sent") && e.contains("holds no account that is the configuration's admin")
+                && e.contains(&other[2..]), "{e}");
+        // Pause: the configuration names no watcher.
+        let e = role_account(&json!({ "role": "watcher", "role_holder": [] }), mine).unwrap_err();
+        assert!(e.starts_with("refused before anything was signed or sent") && e.contains("names no watcher"), "{e}");
     }
 }

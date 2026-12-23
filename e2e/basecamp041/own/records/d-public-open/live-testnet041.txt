@@ -1,0 +1,35 @@
+2026-12-23T07:32:12Z
+Ferrata on the public LEZ testnet (v0.4.1), read 2026-12-23 07:32:24Z. Nothing was sent.
+
+1. The light client (RFP-021)
+   newest finalized Sepolia slot it holds on LEZ: 11,855,935 (1 h 45 min old)  [read 2026-12-23 07:32:13Z from testnet.lez.logos.co]
+   its block root: 0x55de850b3a1f98fa4e3b6fe6f8e570ad933bd13a3444dbb742299bb962b37743
+   lodestar-sepolia.chainsafe.io: root at that slot 0x55de850b3a1f98fa4e3b6fe6f8e570ad933bd13a3444dbb742299bb962b37743: the same
+   ethereum-sepolia-beacon-api.publicnode.com: root at that slot 0x55de850b3a1f98fa4e3b6fe6f8e570ad933bd13a3444dbb742299bb962b37743: the same
+   Sepolia's newest finalized slot now: 11,856,384  [read 2026-12-23 07:32:14Z from lodestar-sepolia.chainsafe.io]
+   updates applied: 53  [read 2026-12-23 07:32:13Z from testnet.lez.logos.co, the instance's counter less its Init]
+   the last one in LEZ block 27,308, 2026-12-23 06:20:35Z  [read 2026-12-23 07:32:22Z from testnet.lez.logos.co]
+
+2. The bridge (RFP-022). Deposits and claims are counted apart, and so are burns and releases: nothing
+   public links one to the other. That is what the design is for.
+   deposits on Sepolia: 10 of ETH, 0.019 ETH; 10 of TUSD, 1,000 TUSD  [read 2026-12-23 07:32:17Z from ethereum-sepolia-rpc.publicnode.com, rpc.sepolia.ethpandaops.io]
+   claims on LEZ: 10 of ETH, 0.019 ETH; 10 of TUSD, 1,000 TUSD  [read 2026-12-23 07:32:23Z from testnet.lez.logos.co]
+   burns on LEZ: 11 of ETH, 0.011 ETH; 9 of TUSD, 900 TUSD  [read 2026-12-23 07:32:23Z from testnet.lez.logos.co]
+   releases on Sepolia: 2 of ETH, 0.002 ETH  [read 2026-12-23 07:32:17Z from ethereum-sepolia-rpc.publicnode.com, rpc.sepolia.ethpandaops.io]
+   deposits imported on LEZ (the newest ImportRoot's leaf count): 20  [read 2026-12-23 07:32:22Z from testnet.lez.logos.co, 2 ImportRoot transactions]
+   the vault holds: 0.01704 ETH; 1,002.5 TUSD  [read 2026-12-23 07:32:13Z from ethereum-sepolia-rpc.publicnode.com]
+
+3. The return leg (rule A)
+   newest finalised checkpoint: #0, finalised 2026-12-20 03:46:24Z, 2 burns, 2 deposits imported  [read 2026-12-23 07:32:14Z from ethereum-sepolia-rpc.publicnode.com]
+   no candidate waiting  [read 2026-12-23 07:32:17Z from ethereum-sepolia-rpc.publicnode.com, rpc.sepolia.ethpandaops.io]
+
+4. State
+   frozen on the vault: nothing  [read 2026-12-23 07:32:13Z from ethereum-sepolia-rpc.publicnode.com]
+   frozen on LEZ: nothing  [read 2026-12-23 07:32:24Z from testnet.lez.logos.co]
+   the vault's verifier: RISC Zero's Groth16 verifier 3.1.0 at 0x119e2a7f1a1be7656ae07d86e6423c74618bafa3, behind an emergency stop (not tripped, no owner)
+   RISC Zero's advisory of 15 December 2026: verifier 3.1.0 accepts forged receipts; docs/security/risc0-advisory-2026-12-15/README.md
+
+Everything read agrees.
+requests: ethereum-sepolia-beacon-api.publicnode.com 1, ethereum-sepolia-rpc.publicnode.com 9, lodestar-sepolia.chainsafe.io 2, rpc.sepolia.ethpandaops.io 4, testnet.lez.logos.co 22
+LEZ transactions are named by hash, not linked: on 22 December 2026 the LEZ Block Explorer at explorer.testnet.lez.logos.co answered "not found" for this run's blocks and transactions.
+EXIT 0

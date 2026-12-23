@@ -1,0 +1,257 @@
+{
+  "eth": {
+    "calls": 45,
+    "routes": [
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https",
+      "https"
+    ],
+    "rpc_url": "https://rpc.sepolia.ethpandaops.io",
+    "via": "https"
+  },
+  "imported_root": {
+    "block_number": 12389984,
+    "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    "evm_chain_id": 11155111,
+    "leaf_count": 20,
+    "record_slot": 11851072,
+    "root": "0x6992c046fbb8b290236c358ab750f4b27f368985a824571962ea6f9ff5de42d9",
+    "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112"
+  },
+  "lez_config": {
+    "attestation": "0x8757873e914a43cfee870f5057dc0438ba315508ea7d79053bc0cef217c34508",
+    "attestation_root_id": "0x8f891d1259ef64409bc254256882349d84131cd29b0c23a33d7807d8325e7d86",
+    "bedrock_genesis_id": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
+    "bridge_image_id": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+    "channel_id": "0x0404040404040404040404040404040404040404040404040404040404040404",
+    "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    "controls": {
+      "admin": "0x073c26d3650c0be66c349afecabdbff9b490f98c0803b020d3c61375ce975fe3",
+      "fee_recipient": "0x0aae29a916274b25e5b84a56fb7e79780c213fcada616cda32af38babcc2f118",
+      "floor": {
+        "capacity": "300000000",
+        "refill_per_second": "3473"
+      },
+      "freeze_authority": "0xf366f1dc1bf8a0d9194086ea152b667e4f3b1aadf3c0ed45fbce8b20dd50b523",
+      "token_cap": {
+        "capacity": "30000000000",
+        "refill_per_second": "347223"
+      }
+    },
+    "evm_chain_id": 11155111,
+    "instance_id": "0x5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79",
+    "phase": "ready",
+    "sunset": false,
+    "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112"
+  },
+  "tokens": [
+    {
+      "decimals": 18,
+      "denominations": [
+        {
+          "amount": "1000000000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "1000000000000",
+          "index": 0,
+          "mint_fee": "0",
+          "relay_fee": "2000000000000"
+        },
+        {
+          "amount": "10000000000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "10000000000000",
+          "index": 1,
+          "mint_fee": "0",
+          "relay_fee": "20000000000000"
+        },
+        {
+          "amount": "100000000000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "100000000000000",
+          "index": 2,
+          "mint_fee": "0",
+          "relay_fee": "200000000000000"
+        }
+      ],
+      "deposits_enabled": true,
+      "deposits_frozen_until": "0",
+      "escrowed": "17038000000000000",
+      "fee_schedule": 0,
+      "fee_schedule_pending_at": 0,
+      "lez": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 1797803988000,
+          "level": "29967000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 2,
+        "mint_cap": {
+          "capacity": "30000000000",
+          "last_ms": 1797803988000,
+          "level": "29942886000",
+          "refill_per_second": "347223"
+        },
+        "mints_frozen_until_ms": 0,
+        "now_ms": 1797803988000
+      },
+      "lez_read_via": {
+        "via": "the chain service (seqnet-chain)"
+      },
+      "lez_unit": "1000000000000",
+      "registered": true,
+      "release_delay_next": 120,
+      "releases_frozen_until": "0",
+      "symbol": "ETH",
+      "token": "0x0000000000000000000000000000000000000000",
+      "unit_weight": "3000",
+      "vault_deposit_cap": {
+        "available": "10000000000000000000",
+        "capacity": "10000000000000000000",
+        "refill_per_second": "115740740740741"
+      },
+      "vault_release_cap": {
+        "available": "10000000000000000000",
+        "capacity": "10000000000000000000",
+        "refill_per_second": "115740740740741"
+      }
+    },
+    {
+      "decimals": 6,
+      "denominations": [
+        {
+          "amount": "100000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "100000",
+          "index": 0,
+          "mint_fee": "0",
+          "relay_fee": "250000"
+        },
+        {
+          "amount": "1000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "1000000",
+          "index": 1,
+          "mint_fee": "0",
+          "relay_fee": "2500000"
+        },
+        {
+          "amount": "10000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "10000000",
+          "index": 2,
+          "mint_fee": "0",
+          "relay_fee": "25000000"
+        }
+      ],
+      "deposits_enabled": true,
+      "deposits_frozen_until": "0",
+      "escrowed": "1002500000",
+      "fee_schedule": 0,
+      "fee_schedule_pending_at": 0,
+      "lez": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29100000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 2,
+        "mint_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "28997500000",
+          "refill_per_second": "347223"
+        },
+        "mints_frozen_until_ms": 0,
+        "now_ms": 0
+      },
+      "lez_read_via": {
+        "via": "the chain service (seqnet-chain)"
+      },
+      "lez_unit": "1",
+      "registered": true,
+      "release_delay_next": 120,
+      "releases_frozen_until": "0",
+      "symbol": "TUSD",
+      "token": "0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f",
+      "unit_weight": "1",
+      "vault_deposit_cap": {
+        "available": "1000000000000",
+        "capacity": "1000000000000",
+        "refill_per_second": "11574075"
+      },
+      "vault_release_cap": {
+        "available": "1000000000000",
+        "capacity": "1000000000000",
+        "refill_per_second": "11574075"
+      }
+    }
+  ],
+  "vault": {
+    "checkpoints": "1",
+    "checkpoints_frozen_until": "1797814416",
+    "deposits": 20,
+    "deposits_frozen_until": "0",
+    "global_deposit_cap": {
+      "available": "1030000000000",
+      "capacity": "1030000000000",
+      "refill_per_second": "11921297"
+    },
+    "global_release_cap": {
+      "available": "1030000000000",
+      "capacity": "1030000000000",
+      "refill_per_second": "11921297"
+    },
+    "releases_frozen_until": "0",
+    "retired": false
+  }
+}

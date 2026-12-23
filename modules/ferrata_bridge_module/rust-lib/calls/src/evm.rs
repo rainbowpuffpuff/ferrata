@@ -220,6 +220,8 @@ pub(crate) const EV_REFUND: &str = "Refund(uint64,address,address,uint256)";
 pub(crate) const EV_TOKEN_REGISTERED: &str = "TokenRegistered(address,uint256[],uint256[],uint256,uint256)";
 pub(crate) const EV_FINALIZED: &str =
     "CheckpointFinalized(uint256,bytes32,bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)";
+/// The events this module lists: one request asks for all of them.
+const EVENTS: [&str; 5] = [EV_DEPOSIT, EV_RELEASE, EV_REFUND, EV_TOKEN_REGISTERED, EV_FINALIZED];
 
 /// A deposit as the vault's `Deposit` event tells it, with its block.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -268,15 +270,25 @@ pub(crate) struct AcceptedRoot {
 pub(crate) struct Vault {
     pub rpc: Rpc,
     pub vault: Address,
-    pub from_block: u64,
     pub chunk: u64,
+    /// The vault's logs of [`EVENTS`] before block `next`: what a session has read already ([`Vault::knowing`]), and all
+    /// of them once a list was asked for.
+    logs: Vec<Value>,
+    next: u64,
+    /// The block the lists go to: the newest when the first of them was asked for.
+    newest: Option<u64>,
 }
 
 impl Vault {
     /// `eth`: `{"via": "eth_rpc_module", "chain_id": N}` (Logos Core) or `{"via": "http", "rpc_url": URL}`.
     pub fn new(eth: &Value, vault: Address, from_block: u64) -> Result<Self, String> {
         let rpc = Rpc::from_request(&json!({ "eth": eth }), 30_000)?;
-        Ok(Self { rpc, vault, from_block, chunk: 10_000 })
+        Ok(Self { rpc, vault, chunk: 10_000, logs: Vec::new(), next: from_block, newest: None })
+    }
+
+    /// This vault, its lists going on to block `newest` from `logs`, all of them before block `next`.
+    pub fn knowing(self, logs: Vec<Value>, next: u64, newest: u64) -> Self {
+        Self { logs, next, newest: Some(newest), ..self }
     }
 
     /// `eth_call` of `to` at `block` (`None`: latest); the returned data.
@@ -299,6 +311,11 @@ impl Vault {
 
     pub fn block_number(&mut self) -> Result<u64, String> {
         parse_quantity(&self.rpc.call("eth_blockNumber", json!([]))?, "eth_blockNumber")
+    }
+
+    /// Block `n`'s hash; `None`: the RPC has no such block.
+    pub fn block_hash(&mut self, n: u64) -> Result<Option<String>, String> {
+        Ok(self.rpc.call("eth_getBlockByNumber", json!([quantity(n), false]))?["hash"].as_str().map(str::to_lowercase))
     }
 
     /// The latest block's time (Ethereum time, seconds).
@@ -438,12 +455,11 @@ impl Vault {
     /// Every token the vault registered, ETH first: the `TokenRegistered` logs from `from_block`, and ETH when its
     /// entry is registered (whatever block registered it).
     pub fn registered_tokens(&mut self) -> Result<Vec<Address>, String> {
-        let to = self.block_number()?;
         let mut out: Vec<Address> = Vec::new();
         if self.token_config(&[0u8; 20])?.0 {
             out.push([0u8; 20]);
         }
-        for log in self.logs(EV_TOKEN_REGISTERED, to)? {
+        for log in self.list(EV_TOKEN_REGISTERED)? {
             let t = as_address(&hex32(&log["topics"][1], "TokenRegistered's token")?);
             if !out.contains(&t) {
                 out.push(t);
@@ -482,28 +498,53 @@ impl Vault {
         }))
     }
 
-    /// The vault's logs of `event` from `from_block` to `to`, in ranges of `chunk` blocks.
-    pub fn logs(&mut self, event: &str, to: u64) -> Result<Vec<Value>, String> {
-        let topic = hex(&keccak(event.as_bytes()));
+    /// The vault's logs of [`EVENTS`] in the blocks `from` to `to`, in one request: each one's topics, data and block.
+    pub fn logs_between(&mut self, from: u64, to: u64) -> Result<Vec<Value>, String> {
+        let topics: Vec<String> = EVENTS.iter().map(|e| hex(&keccak(e.as_bytes()))).collect();
+        let r = self.rpc.call(
+            "eth_getLogs",
+            json!([{ "address": hex(&self.vault), "topics": [topics], "fromBlock": quantity(from), "toBlock": quantity(to) }]),
+        )?;
+        let logs = r.as_array().ok_or("eth_getLogs: the RPC did not answer with a list of logs")?;
+        Ok(logs.iter().map(|l| json!({ "topics": l["topics"], "data": l["data"], "blockNumber": l["blockNumber"] })).collect())
+    }
+
+    /// The block this vault's lists go to: the newest when the first of them was asked for. The logs up to it are read
+    /// then, in ranges of `chunk` blocks.
+    fn listed(&mut self) -> Result<u64, String> {
+        let to = match self.newest {
+            Some(to) => to,
+            None => self.block_number()?,
+        };
+        self.newest = Some(to);
+        while self.next <= to {
+            let end = (self.next + self.chunk.max(1) - 1).min(to);
+            let more = self.logs_between(self.next, end)?;
+            self.logs.extend(more);
+            self.next = end + 1;
+        }
+        Ok(to)
+    }
+
+    /// The vault's logs of `event`, oldest first, up to the block its lists go to.
+    fn list(&mut self, event: &str) -> Result<Vec<Value>, String> {
+        let to = self.listed()?;
+        let topic = keccak(event.as_bytes());
         let mut out = Vec::new();
-        let mut start = self.from_block;
-        while start <= to {
-            let end = (start + self.chunk.max(1) - 1).min(to);
-            let r = self.rpc.call(
-                "eth_getLogs",
-                json!([{ "address": hex(&self.vault), "topics": [topic], "fromBlock": quantity(start), "toBlock": quantity(end) }]),
-            )?;
-            out.extend(r.as_array().cloned().unwrap_or_default());
-            start = end + 1;
+        for log in &self.logs {
+            let of_event = log["topics"][0].as_str().and_then(|t| unhex(t).ok()).is_some_and(|t| t == topic);
+            if of_event && (log["blockNumber"].is_null() || parse_quantity(&log["blockNumber"], "a log's blockNumber")? <= to) {
+                out.push(log.clone());
+            }
         }
         Ok(out)
     }
 
     /// Every deposit, checked against the vault at one block (`eth.rs`'s `deposit_list`): `(block, deposits, root)`.
     pub fn deposit_list(&mut self) -> Result<(u64, Vec<DepositEvent>, Hash), String> {
-        let block = self.block_number()?;
+        let block = self.listed()?;
         let mut deposits = Vec::new();
-        for log in self.logs(EV_DEPOSIT, block)? {
+        for log in self.list(EV_DEPOSIT)? {
             if let Some(d) = deposit_of_log(&log)? {
                 deposits.push(d);
             }
@@ -535,9 +576,8 @@ impl Vault {
 
     /// Every nullifier the vault has released (`Release` events, topic 1).
     pub fn released_nullifiers(&mut self) -> Result<Vec<Hash>, String> {
-        let block = self.block_number()?;
         let mut out = Vec::new();
-        for log in self.logs(EV_RELEASE, block)? {
+        for log in self.list(EV_RELEASE)? {
             let t = log["topics"].as_array().and_then(|t| t.get(1)).ok_or("a Release log without its nullifier")?;
             out.push(hex32(t, "a Release log's nullifier")?);
         }
@@ -546,9 +586,8 @@ impl Vault {
 
     /// Every leaf index the vault has refunded (`Refund` events, topic 1).
     pub fn refunded_leaves(&mut self) -> Result<Vec<u64>, String> {
-        let block = self.block_number()?;
         let mut out = Vec::new();
-        for log in self.logs(EV_REFUND, block)? {
+        for log in self.list(EV_REFUND)? {
             let t = log["topics"].as_array().and_then(|t| t.get(1)).ok_or("a Refund log without its leaf index")?;
             out.push(as_u64(&hex32(t, "a Refund log's leaf index")?)?);
         }
@@ -557,9 +596,8 @@ impl Vault {
 
     /// Every accepted burn root, oldest first (`CheckpointFinalized` events, each confirmed by `burnRootStatus`).
     pub fn accepted_roots(&mut self) -> Result<Vec<AcceptedRoot>, String> {
-        let block = self.block_number()?;
         let mut out = Vec::new();
-        for log in self.logs(EV_FINALIZED, block)? {
+        for log in self.list(EV_FINALIZED)? {
             let topics = log["topics"].as_array().ok_or("a CheckpointFinalized log without topics")?;
             let index = as_u64(&hex32(topics.get(1).ok_or("no index topic")?, "index")?)?;
             let data = unhex(log["data"].as_str().unwrap_or("0x")).map_err(|e| format!("CheckpointFinalized data: {e}"))?;

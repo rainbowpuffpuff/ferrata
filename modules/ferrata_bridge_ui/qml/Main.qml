@@ -128,7 +128,8 @@ Rectangle {
             phrase.set(phraseBuf.subarray(0, Math.min(len, 256)));
             phraseClear();
         }
-        var p = { network: fNet.text.trim(), eth_rpc: fNetEth.text.trim() };
+        var p = fNetBare.checked ? { lez_rpc: fNet.text.trim() } : { network: fNet.text.trim() };
+        if (fNetEthLogos.checked) p.eth_via = "eth_rpc_module"; else p.eth_rpc = fNetEth.text.trim();
         if (fDepositor.text.trim() !== "") p.depositor = fDepositor.text.trim();
         var fail = function (why) { Seal.wipe(phrase); netOpening = false; netStatus = "Not opened: " + why; netStatusBad = true; };
         call("seal_key", {}, function (ok, k) {
@@ -155,8 +156,10 @@ Rectangle {
                 }
                 netKeys = a.keys; netN = 0; netAccount0 = String(v.account0);
                 netSession = v; netOpen = true;
+                delaysAgain();
                 recipient = "";
-                netStatus = "Open (Logos Core named this view as the caller: " + netCaller + "). Checked: " + v.checks.join("; ") + ".";
+                netStatus = "Open (Logos Core named this view as the caller: " + netCaller + "). Deployment: " + v.deployment_source + ". Ethereum: " + v.eth_via
+                            + ". Private claim and burn: " + privateCallsText(v.private_calls) + ". Checked: " + v.checks.join("; ") + ".";
                 if (v.words_sealed) {
                     var w = Seal.openWords(a.keys, v.words_sealed.ct, v.words_sealed.mac);
                     if (w) { netWordsText = bytesText(w); Seal.wipe(w); }
@@ -166,12 +169,44 @@ Rectangle {
             }, true);
         }, true);
     }
+    // Whether private claims and burns can be made in this session: through LEZ's wallet in lez_core, checked at open
+    // (its sequencer, the session's private account /0, the zone, the program binary's image) and again before each.
+    function privateCallsText(pc) {
+        if (!pc) return "not offered by this module";
+        if (typeof pc === "string") return pc;
+        if (pc.not_now) return "not now: " + pc.not_now;
+        return "through " + pc.through;
+    }
+    // Ethereum through Logos Core in this session: deposits, releases (handed to this machine's relayer) and the vault's
+    // admin calls are sent through tx_sender_module, each approved in the Logos signer.
+    function netSends() { return netOpen && !!netSession && netSession.eth_sends === true; }
+    // The module's own count of the calls it made, by target (Logos modules, the LEZ RPC, any other).
+    function callsText(c) {
+        if (!c || !c.targets) return "";
+        var parts = [];
+        for (var t in c.targets) parts.push(t + " " + c.targets[t].calls);
+        return "Calls this module made since " + (c.since_ms ? new Date(c.since_ms).toISOString() : "it started") + ": " + (parts.length ? parts.join(", ") : "none") + ".";
+    }
     // The view's side of the session dropped: its key wiped, everything it showed cleared.
     function wipeNet() {
         Seal.wipeKeys(netKeys);
+        keepDelays();
         netKeys = null; netN = 0; netAccount0 = ""; netOpen = false; netSession = null; netWordsText = "";
-        info = null; positions = null; registry = null; connectedAccount = ""; faucetText = ""; recipient = "";
+        info = null; positions = null; zoneRead = null; vaultRead = null; positionsAsked = false; registry = null; admin = null; connectedAccount = ""; faucetText = ""; recipient = "";
+        claimJob = null; burnJob = null; ethJob = null; appliedJobs = {}; claimReply = null; burnReply = null;
+        claimText = ""; burnText = ""; releaseText = ""; depositText = ""; adminText = ""; claimLeaf = -1; releaseBurn = -1;
         approval = null; phraseClear();
+    }
+    // The random delays chosen for a phrase's claims and releases: only its sessions see them (another phrase's burns
+    // have the same counters), and they hold when it is opened again. In this view's memory only.
+    property var delaysOf: ({})
+    function keepDelays() {
+        if (netAccount0 !== "") delaysOf[netAccount0] = { claims: heldUntil, releases: releaseHeldUntil };
+        heldUntil = {}; releaseHeldUntil = {};
+    }
+    function delaysAgain() {
+        var d = delaysOf[netAccount0];
+        heldUntil = d ? d.claims : {}; releaseHeldUntil = d ? d.releases : {};
     }
     function netClose() {
         call("close", {}, function () {
@@ -193,8 +228,9 @@ Rectangle {
             faucetText = ok ? "LGO for LEZ fees: " + v.accounts.map(function (a) { return "/" + a.index + " " + Fmt.units(a.balance, 9, ""); }).join(", ") : String(v);
         }, true);
     }
-    // A burn in the positions list: by the zone's index, or (network session) by the wallet's counter.
-    function burnKey(b) { return (b.burn_index !== null && b.burn_index !== undefined) ? b.burn_index : b.i; }
+    // A burn in the positions list, and the hold on its release: in the network session by the wallet's own counter, which
+    // the burn's reply names (its place among the zone's burns is known once its block is read), else by the zone's index.
+    function burnKey(b) { return netOpen || b.burn_index === null || b.burn_index === undefined ? b.i : b.burn_index; }
     Component.onDestruction: if (netOpen) call("close", {}, null, true)
 
     // ---- state ---------------------------------------------------------------------------------
@@ -428,7 +464,43 @@ Rectangle {
     }
     function refreshPositions(done) {
         if (jobRunning()) { positionsDeferred = true; if (done) done(false, "deferred: a job is running"); return; }
-        call("scan", {}, function (ok, v) { if (ok) positions = v; if (done) done(ok, v); });
+        positionsAsked = true;
+        call("scan", {}, function (ok, v) {
+            if (ok) { positions = v; if (v.zone_read) { zoneRead = v.zone_read; vaultRead = null; } }
+            if (done) done(ok, v);
+        });
+    }
+
+    // ---- the two histories of a network session: the zone's blocks on LEZ and the vault's events on Ethereum. The module
+    // reads them on its own from the session's open, minutes for long ones; positions need all of the vault's events and
+    // show what is found in the zone's blocks so far. The view asks how far it is (`reading`: from the module's memory)
+    // and reads the positions again at the end, or every half minute when the reading stopped short.
+    property var zoneRead: null
+    property var vaultRead: null
+    property bool positionsAsked: false
+    property int readingTicks: 0
+    function stillReading() { return netOpen && (zoneRead === null || !zoneRead.whole || (vaultRead !== null && !vaultRead.whole)); }
+    function farText(what, r) {
+        return what + ": block " + r.read_to + " of " + r.head + (r.trouble ? ", then: " + r.trouble + " (tried again on its own)" : "");
+    }
+    function readingText() {
+        if (!stillReading() || zoneRead === null) return "";
+        var far = [];
+        if (vaultRead !== null && !vaultRead.whole) far.push(farText("the vault's events on Ethereum", vaultRead));
+        if (!zoneRead.whole) far.push(farText("the zone's blocks on LEZ", zoneRead));
+        return "Still reading " + far.join("; ") + ". Your burns and claims in the rest are not shown yet; a new burn waits until all of them are read.";
+    }
+    Timer {
+        interval: 2000; repeat: true; running: stillReading()
+        onTriggered: {
+            if (busy > 0 || jobRunning()) return;
+            call("reading", {}, function (ok, r) {
+                if (!ok || !netOpen) return;
+                zoneRead = r.zone; vaultRead = r.vault;
+                readingTicks += 1;
+                if (positionsAsked && (!stillReading() || ((zoneRead.trouble || vaultRead.trouble) && readingTicks % 15 === 0))) refreshPositions();
+            }, true);
+        }
     }
 
     // ---- jobs (the module's claim and burn) ----
@@ -565,6 +637,7 @@ Rectangle {
     }
     Timer { id: jobTimer; interval: jobPollMs; repeat: true; running: jobRunning(); onTriggered: pollJobs() }
     function refreshAdmin(done) { call("admin.status", {}, function (ok, v) { if (ok) { admin = v; registry = v.registry; } if (done) done(ok, v); }); }
+    readonly property string ethToken: "0x0000000000000000000000000000000000000000"
     function token() { return registry && registry.tokens && registry.tokens.length ? registry.tokens[0] : null; }
     // The module's session sends Ethereum through Logos Core's send stack (`wallet eth`): the release goes from the
     // user's release account (no relayer on this path), the vault's admin runs from this view.
@@ -613,7 +686,7 @@ Rectangle {
         return "0";
     }
     function burnHolding() { return holding(burnKind); }
-    function proofText(p) { return p ? (p.mode === "real" ? "real proof, " + p.receipt_bytes + "-byte receipt in " + (p.prove_ms / 1000).toFixed(1) + " s, verified at settlement" : "dev mode (RISC0_DEV_MODE=1: a fake receipt)") : ""; }
+    function proofText(p) { return p ? (p.by && p.mode === undefined ? "by " + p.by + (p.prove_ms ? ", " + (p.prove_ms / 1000).toFixed(1) + " s" : "") : p.mode === "real" ? "real proof, " + p.receipt_bytes + "-byte receipt in " + (p.prove_ms / 1000).toFixed(1) + " s, verified at settlement" : "dev mode (RISC0_DEV_MODE=1: a fake receipt)") : ""; }
 
     // The wallet's approval prompt: who asks, which account, the asset, amount, destination, and what
     // the call does, before anything is signed or sent (LP-0021's selection and approval flow).
@@ -775,8 +848,20 @@ Rectangle {
             ColumnLayout {
                 visible: !netOpen
                 Layout.fillWidth: true
-                RowLayout { PlainLabel { text: "Network address"; Layout.preferredWidth: 170 } TextField { id: fNet; objectName: "net.address"; placeholderText: "https://… (the test network's address, as its /basecamp/ page names it)"; Layout.preferredWidth: 560 } }
-                RowLayout { PlainLabel { text: "Sepolia RPC"; Layout.preferredWidth: 170 } TextField { id: fNetEth; objectName: "net.eth"; text: "https://ethereum-sepolia-rpc.publicnode.com"; Layout.preferredWidth: 560 } }
+                RowLayout { PlainLabel { text: fNetBare.checked ? "LEZ RPC address" : "Network address"; Layout.preferredWidth: 170 } TextField { id: fNet; objectName: "net.address"; placeholderText: fNetBare.checked ? "https://… (a LEZ sequencer's JSON-RPC: the deployment is found by its zone id)" : "https://… (the test network's address, as its /basecamp/ page names it)"; Layout.preferredWidth: 560 } }
+                RowLayout {
+                    PlainLabel { text: ""; Layout.preferredWidth: 170 }
+                    // A bare LEZ RPC: no gateway and no /wallet/config.json; the module finds the deployment it knows by the
+                    // zone's id (getZoneId) and checks it as for a gateway (program image, configuration, vault).
+                    CheckBox { id: fNetBare; objectName: "net.bare"; text: "This is a LEZ RPC address (no gateway: the deployment is found by the zone's id)" }
+                }
+                RowLayout {
+                    PlainLabel { text: "Ethereum"; Layout.preferredWidth: 170 }
+                    // Through Logos Core: eth_rpc_module reads, tx_sender_module sends (each send approved in the Logos
+                    // signer), so deposits, releases and the vault's admin calls are made here; otherwise read-only HTTPS.
+                    CheckBox { id: fNetEthLogos; objectName: "net.ethLogos"; text: "Through Logos Core (eth_rpc_module reads; tx_sender_module sends, each send approved in the Logos signer)" }
+                }
+                RowLayout { visible: !fNetEthLogos.checked; PlainLabel { text: "Sepolia RPC"; Layout.preferredWidth: 170 } TextField { id: fNetEth; objectName: "net.eth"; text: "https://ethereum-sepolia-rpc.publicnode.com"; Layout.preferredWidth: 560 } }
                 RowLayout {
                     PlainLabel { text: "Recovery phrase"; Layout.preferredWidth: 170 }
                     // Not a text field: each key goes into phraseBuf (bytes), so the phrase is never one string here.
@@ -836,7 +921,8 @@ Rectangle {
                     Button { objectName: "net.balances"; text: "LGO balances"; enabled: busy === 0 && !jobRunning(); onClicked: netReadBalances() }
                 }
                 PlainLabel { objectName: "net.faucetText"; text: faucetText; visible: faucetText !== ""; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: 12 }
-                Note { text: "In this session: the registry and the vault read, your positions found from your phrase, the plaintext claim of a deposit to one of your public accounts and the public burn (each shown to you before the module signs it), and the release handed to the ferrata tool. Deposits are made in the network's web wallet with this phrase. A private claim or burn needs a proof made on your machine (the ferrata tool, same phrase)." }
+                Note { objectName: "net.offers"; text: "In this session: the registry and the vault read, your positions found from your phrase, the plaintext claim of a deposit to one of your public accounts and the public burn (signed here), the private claim and private burn (executed, proven and sent by LEZ's wallet in lez_core, which must hold this phrase's private account /0; your private account pays its fee inside the proof, no gas drop here), and the LEZ admin calls of a role this phrase holds. Each is shown to you before anything is signed. " + (netSends() ? "Ethereum goes through Logos Core: deposits, releases (handed to this machine's relayer) and the vault's admin calls are sent by tx_sender_module, each approved in the Logos signer." : "Ethereum is read over HTTPS only: deposits are made in the network's web wallet with this phrase, and a release is handed to the ferrata tool.") }
+                PlainLabel { objectName: "net.calls"; text: callsText(info ? info.calls : null); visible: text !== ""; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: 12; color: "#4a5563" }
             }
         }
 
@@ -919,20 +1005,22 @@ Rectangle {
                 StepTable { step: "deposit" }
                 Note {
                     objectName: "deposit.net"
-                    visible: netOpen
+                    visible: netOpen && !netSends()
                     color: "#8a4b00"
-                    text: "In Basecamp, deposits are made in the network's web wallet: open " + (netSession ? netSession.address : "the network's address") + "/wallet/, Bridge tab, with this same recovery phrase, and deposit to one of its public accounts (public /0 is " + netAccount0 + "). This Basecamp has no Logos signer for Sepolia (Logos Core's tx_sender_module, keystore_module and a signer), so the app cannot send one. Once the deposit is final and its root imported (15 to 25 minutes), claim it and burn it here."
+                    text: netSession && netSession.network_kind === "lez_rpc"
+                          ? "This session reads Ethereum over HTTPS only, and a bare LEZ RPC address has no web wallet: a deposit is sent from this view when the session is opened with Ethereum through Logos Core (eth_rpc_module reads, tx_sender_module sends, each approved in the Logos signer), or with the ferrata tool and this phrase. Public /0 is " + netAccount0 + "."
+                          : "In Basecamp, deposits are made in the network's web wallet: open " + (netSession ? netSession.address : "the network's address") + "/wallet/, Bridge tab, with this same recovery phrase, and deposit to one of its public accounts (public /0 is " + netAccount0 + "). This Basecamp has no Logos signer for Sepolia (Logos Core's tx_sender_module, keystore_module and a signer), so the app cannot send one. Once the deposit is final and its root imported (15 to 25 minutes), claim it and burn it here."
                 }
                 RowLayout {
                     Button {
                         objectName: "deposit.review"
                         text: "Review deposit"
-                        enabled: !netOpen && busy === 0 && token() !== null && connectedAccount !== "" && (destKind === "private" || publicAcknowledged)
+                        enabled: (!netOpen || netSends()) && busy === 0 && token() !== null && connectedAccount !== "" && (destKind === "private" || publicAcknowledged)
                         onClicked: reviewDeposit(false)
                     }
                     Button {
                         objectName: "deposit.again"
-                        visible: depositAgainOffered && !netOpen
+                        visible: depositAgainOffered && (!netOpen || netSends())
                         text: "Deposit again anyway"
                         enabled: busy === 0 && token() !== null && connectedAccount !== "" && (destKind === "private" || publicAcknowledged)
                         onClicked: reviewDeposit(true)
@@ -1055,12 +1143,13 @@ Rectangle {
                         Button { objectName: "redeem.checkpoint"; text: "Checkpoint (devnet stand-in prover)"; visible: transport === "devnet"; onClicked: call("checkpoint", {}, function (ok) { if (ok) refreshPositions(); }) }
                         Button { objectName: "redeem.refresh"; text: "Refresh burns"; onClicked: refreshPositions() }
                     }
+                    PlainLabel { objectName: "redeem.reading"; visible: text !== ""; text: readingText(); color: "#8a6d00"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Repeater {
                         model: positions ? positions.burns : []
                         RadioButton {
-                            objectName: "release.pick." + modelData.burn_index
+                            objectName: "release.pick." + burnKey(modelData)
                             enabled: !modelData.released
-                            text: Fmt.eth(modelData.amount) + " to " + Fmt.short(modelData.recipient) + (modelData.released ? ": released" : ": not released") + (!modelData.released && releaseHeld(modelData.burn_index) ? " (held by your delay)" : "")
+                            text: Fmt.eth(modelData.amount) + " to " + Fmt.short(modelData.recipient) + (modelData.released ? ": released" : ": not released") + (!modelData.released && releaseHeld(burnKey(modelData)) ? " (held by your delay)" : "")
                             checked: releaseBurn === burnKey(modelData)
                             onClicked: releaseBurn = burnKey(modelData)
                         }
@@ -1073,7 +1162,7 @@ Rectangle {
                     }
                     CheckBox { objectName: "release.skipDelay"; visible: releaseBurn >= 0 && releaseHeld(releaseBurn); text: "Release now anyway (less private)"; checked: false; onClicked: releaseSkipDelay = checked }
                     Button { objectName: "release.wait"; visible: transport === "devnet" && releaseBurn >= 0 && releaseHeld(releaseBurn); text: "Devnet: let the delay pass (moves the devnet clock " + hoursLeft(releaseHeldUntil[releaseBurn]) + " h on)"; onClicked: letTimePass(releaseHeldUntil[releaseBurn]) }
-                    Button { objectName: "release.submit"; text: netOpen ? "How to release (the ferrata tool proves it)" : (relayerEth() ? "Release through your relayer" : logosEth() ? "Release from your release account" : "Release through a relayer"); enabled: busy === 0 && !jobRunning() && releaseBurn >= 0 && connectedAccount !== "" && (!releaseHeld(releaseBurn) || releaseSkipDelay); onClicked: reviewRelease() }
+                    Button { objectName: "release.submit"; text: netOpen && !(netSends() && relayerEth()) ? "How to release (the ferrata tool proves it)" : (relayerEth() ? "Release through your relayer" : logosEth() ? "Release from your release account" : "Release through a relayer"); enabled: busy === 0 && !jobRunning() && releaseBurn >= 0 && connectedAccount !== "" && (!releaseHeld(releaseBurn) || releaseSkipDelay); onClicked: reviewRelease() }
                 }
                 PlainLabel { objectName: "release.result"; text: releaseText; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 RowLayout {
@@ -1088,9 +1177,10 @@ Rectangle {
                 objectName: "page.positions"
                 spacing: 8
                 Heading { text: "Positions, recovered from the seed" }
-                Note { text: netOpen ? "Everything below is found from your phrase alone: the vault's whole deposit list (checked against its depositRoot), your burns found on LEZ by their tags, and each claim read from its nullifier's account. Private holdings are read by LEZ's wallet (the ferrata tool), not here."
+                Note { text: netOpen ? "Everything below is found from your phrase alone: the vault's whole deposit list (checked against its depositRoot), and your claims and burns in the zone's blocks, which this module reads through the network's RPC, with no query about any single position. Private holdings come from LEZ's wallet, when it holds this phrase."
                                     : "Everything below is found from your seed alone: the whole deposit list (checked against the vault's depositRoot) and the zone's history, with no query about any single position." }
                 Button { objectName: "positions.recover"; text: "Recover from the seed"; onClicked: refreshPositions() }
+                PlainLabel { objectName: "positions.reading"; visible: text !== ""; text: readingText(); color: "#8a6d00"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 PlainLabel {
                     objectName: "positions.summary"
                     text: positions ? "Found " + positions.deposits.length + " deposits of this wallet (" + positions.deposits.filter(function (d) { return d.state !== "claimed"; }).length + " not claimed) among " + positions.vault_deposits + " in the vault, and " + positions.burns.length + " burns (" + positions.burns.filter(function (b) { return !b.released; }).length + " not released)." : "Not scanned yet."
@@ -1100,12 +1190,12 @@ Rectangle {
                     PlainLabel { text: "Deposits"; font.bold: true }
                     Repeater {
                         model: positions ? positions.deposits : []
-                        PlainLabel { text: "#" + modelData.leaf_index + "  " + Fmt.eth(modelData.amount) + "  to " + modelData.kind + " /" + modelData.account + "  " + modelData.state }
+                        PlainLabel { text: "#" + modelData.leaf_index + "  " + Fmt.eth(modelData.amount) + "  to " + modelData.kind + " /" + modelData.account + "  " + (modelData.state === "checking" ? "claimed or not: known once the zone's blocks are read" : modelData.state) }
                     }
                     PlainLabel { text: "Burns"; font.bold: true }
                     Repeater {
                         model: positions ? positions.burns : []
-                        PlainLabel { text: "burn " + modelData.burn_index + "  " + Fmt.eth(modelData.amount) + "  to " + Fmt.short(modelData.recipient) + "  " + (modelData.released ? "released" : "not released") }
+                        PlainLabel { objectName: "positions.burn." + burnKey(modelData); text: "burn " + modelData.burn_index + "  " + Fmt.eth(modelData.amount) + "  to " + Fmt.short(modelData.recipient) + "  " + (modelData.released ? "released" : "not released") }
                     }
                     PlainLabel { text: "Holdings"; font.bold: true }
                     Repeater {
@@ -1179,8 +1269,10 @@ Rectangle {
                         PlainLabel { text: "LEZ units" }
                     }
                     Button {
-                        objectName: "admin.setcap"; text: "Set cap"; enabled: busy === 0
-                        onClicked: propose({
+                        objectName: "admin.setcap"; text: "Set cap"; enabled: busy === 0 && !(netOpen && jobRunning())
+                        // The network session: the module builds it at the admin's actor and shows it; once approved, your
+                        // phrase's account that is the configuration's admin signs it (refused before signing if none is).
+                        onClicked: if (netOpen) prepareNet("admin.set_cap", { mints: capMints.checked, capacity: capCapacity.text, refill_per_second: capRefill.text }); else propose({
                             title: "SetCap on the bridge program (admin)",
                             rows: [["Requested by", "Ferrata Bridge (admin view)"], ["Account", "the configuration's admin"], ["Asset", "ETH"], ["Cap", capCapacity.text + " LEZ units, refill " + capRefill.text + "/s on " + (capMints.checked ? "mints" : "burns")], ["Program", "the bridge program, configuration " + Fmt.short(info ? info.config_id : "")]],
                             effects: ["Changes the token's rate limit; refused below the floor", "Moves no funds"]
@@ -1196,7 +1288,28 @@ Rectangle {
                         })
                     }
                 }
-                Note { visible: onModule(); text: "LEZ Freeze and its lifting: ferrata_bridge_module builds them (admin lez_freeze) but does not send them on this path yet: their attested time record needs the execution block's header, which the module does not fetch." }
+                Box {
+                    visible: netOpen
+                    PlainLabel { text: "Freeze, its lift, Tick and Pause on LEZ"; font.bold: true }
+                    RowLayout {
+                        CheckBox { id: lzMints; objectName: "admin.lez.mints"; text: "mints"; checked: true }
+                        CheckBox { id: lzBurns; objectName: "admin.lez.burns"; text: "burns"; checked: true }
+                        PlainLabel { text: "freeze for hours" }
+                        SpinBox { id: lzHours; objectName: "admin.lez.hours"; from: 1; to: 720; value: 1 }
+                    }
+                    RowLayout {
+                        Button { objectName: "admin.lez.freeze"; text: "Freeze (freeze authority)"; enabled: busy === 0 && !jobRunning()
+                                 onClicked: prepareNet("admin.lez", { action: "lez_freeze", params: { token: ethToken, mints: lzMints.checked, burns: lzBurns.checked, seconds: lzHours.value * 3600 } }) }
+                        Button { objectName: "admin.lez.lift"; text: "Lift the freeze"; enabled: busy === 0 && !jobRunning()
+                                 onClicked: prepareNet("admin.lez", { action: "lez_freeze", params: { token: ethToken, mints: lzMints.checked, burns: lzBurns.checked, until_ms: 0 } }) }
+                        Button { objectName: "admin.lez.tick"; text: "Tick (anyone)"; enabled: busy === 0 && !jobRunning()
+                                 onClicked: prepareNet("admin.lez", { action: "lez_tick", params: { token: ethToken } }) }
+                        Button { objectName: "admin.lez.pause"; text: "Pause (a watcher)"; enabled: busy === 0 && !jobRunning()
+                                 onClicked: prepareNet("admin.lez", { action: "lez_pause", params: { token: ethToken, mints: lzMints.checked, burns: lzBurns.checked } }) }
+                    }
+                    Note { text: "Each is built by the module at the role's own actor, timed by the newest record of the configuration's attestation instance on LEZ (an execution header the record binds is read through this session's Ethereum path and checked against it), shown to you, and signed only once you approve, by the account of your phrase that holds the role: refused before anything is signed when your phrase holds none. A Pause is a watcher's call: refused before signing when the configuration names no watcher." }
+                }
+                Note { visible: onModule() && !netOpen; text: "LEZ Freeze and its lifting: ferrata_bridge_module builds them (admin lez_freeze) but does not send them on this path yet: their attested time record needs the execution block's header, which the module does not fetch." }
                 Box {
                     visible: !onModule()
                     PlainLabel { text: "Freeze (freeze authority)"; font.bold: true }
@@ -1400,7 +1513,7 @@ Rectangle {
 
     // again: the person sends a deposit although the module refused it while their earlier one is not mined yet.
     function reviewDeposit(again) {
-        if (netOpen) return;  // the web wallet's (the deposit tab says so)
+        if (netOpen && !netSends()) return;  // the web wallet's (the deposit tab says so)
         call("price", { denomination: denomIndex }, function (ok, p) {
             if (!ok) return;
             var effects = ["Moves " + Fmt.eth(p.total) + " from your address into the vault's escrow", "Publishes a commitment C; the LEZ destination stays hidden", "Grants no token approval"];
@@ -1417,6 +1530,7 @@ Rectangle {
         if (again) params.again = true;
         if (receiptWaitS > 0) params.receipt_timeout_s = receiptWaitS;
         depositAgainOffered = false;
+        depositText = "";
         ethStep("deposit", "deposit", params, function (ok2, v, job) {
             if (!ok2) {
                 depositText = notDone("Not deposited", v, job);
@@ -1439,24 +1553,44 @@ Rectangle {
         call(kind, params, function (ok, v) {
             if (!ok || !v || !v.to_approve) return;
             var r = v.to_approve;
-            var rows = [["Requested by", "Ferrata Bridge (ferrata_bridge_ui)"], ["Call", r.what], ["Amount", Fmt.eth(r.amount)]];
+            var admin = kind === "admin.set_cap" || kind === "admin.lez";
+            var rows = [["Requested by", "Ferrata Bridge (ferrata_bridge_ui)"], ["Call", r.what]];
+            if (admin) rows.push(["Role", r.role + (r.role === "anyone" ? " (anyone may send it)" : ": held by " + r.role_account + " of your phrase (the configuration names " + JSON.stringify(r.role_holder) + ")")]);
+            else rows.push(["Amount", Fmt.eth(r.amount)]);
             if (kind === "burn") rows.push(["Release to", r.recipient + " on Sepolia (encrypted in the note)"], ["Check the address", r.recipient_note]);
-            else rows.push(["To", r.destination], ["Deposit", "#" + r.leaf_index + " (a plaintext claim names it)"]);
-            rows.push(["Signed by", r.signers.join(", ") + ", by ferrata_bridge_module, once you approve"],
-                      ["LEZ fee", "paid by " + r.payer + ": at most " + Fmt.units(r.max_fee, 9, "LGO") + " (it holds " + Fmt.units(r.payer_balance, 9, "LGO") + ")"],
-                      ["Message hash", r.message_hash]);
+            else if (kind === "claim" && !r.private) rows.push(["To", r.destination], ["Deposit", "#" + r.leaf_index + " (a plaintext claim names it)"]);
+            else if (kind === "claim") rows.push(["To", "your private account /" + r.account], ["Deposit", "#" + r.leaf_index + " (not named on LEZ: the proof shows only its nullifier)"]);
+            if (r.private) {
+                rows.push(["Executed and proven by", r.by],
+                          ["LEZ fee", r.payer + ": at most " + Fmt.units(r.max_fee, 9, "LGO") + " (" + r.fee_rule + ")"],
+                          ["Gas ceiling", String(r.gas_limit)],
+                          ["Stays hidden", r.hidden.join(", ")],
+                          ["Public on LEZ", r.public_on_lez.join(", ")],
+                          ["Message hash", r.message_hash + " (" + r.message_hash_is + ")"]);
+            } else {
+                rows.push(["Signed by", r.signers.join(", ") + ", by ferrata_bridge_module, once you approve"],
+                          ["LEZ fee", "paid by " + r.payer + ": at most " + Fmt.units(r.max_fee, 9, "LGO") + " (it holds " + Fmt.units(r.payer_balance, 9, "LGO") + ")"],
+                          ["Message hash", r.message_hash]);
+            }
+            var effects;
+            if (admin) effects = ["Changes the bridge's " + (r.action === "lez_set_cap" || r.action === "lez_freeze" || r.action === "lez_tick" ? "token gate" : "configuration") + " on LEZ: " + r.what, "Public on LEZ: the role's account and the call", "Nothing is signed until you approve; then exactly this message"];
+            else if (r.private && kind === "burn") effects = ["Debits " + Fmt.eth(r.amount) + " from your private account /" + r.account + " inside the proof", "Publishes a burn note whose memo encrypts the address above; the release follows once a checkpoint holds it", "lez_core executes and proves exactly this message only after you approve (a dry run first: refused if it reverts or its fee passes the ceiling)"];
+            else if (r.private) effects = ["Spends the deposit's nullifier; does not say which deposit", "Credits " + Fmt.eth(r.amount) + " to your private account /" + r.account, "lez_core executes and proves exactly this message only after you approve (a dry run first: refused if it reverts or its fee passes the ceiling)"];
+            else if (kind === "burn") effects = ["Debits " + Fmt.eth(r.amount) + " from public /" + r.account + "'s holding", "Publishes a burn note whose memo encrypts the address above; the release follows once a checkpoint holds it", "Nothing is signed until you approve; then exactly this message"];
+            else effects = ["Spends the deposit's nullifier in public, naming the deposit", "Credits " + Fmt.eth(r.amount) + " to your public account /" + r.account, "Nothing is signed until you approve; then exactly this message"];
             propose({
-                title: kind === "burn" ? "Burn on LEZ (public)" : "Plaintext claim on LEZ",
+                title: admin ? "LEZ admin call: " + r.what : (kind === "burn" ? (r.private ? "Private burn on LEZ" : "Burn on LEZ (public)") : (r.private ? "Private claim on LEZ" : "Plaintext claim on LEZ")),
                 rows: rows,
-                effects: kind === "burn"
-                    ? ["Debits " + Fmt.eth(r.amount) + " from public /" + r.account + "'s holding", "Publishes a burn note whose memo encrypts the address above; the release is then made with the ferrata tool", "Nothing is signed until you approve; then exactly this message"]
-                    : ["Spends the deposit's nullifier in public, naming the deposit", "Credits " + Fmt.eth(r.amount) + " to your public account /" + r.account, "Nothing is signed until you approve; then exactly this message"]
-            }, function () { step("confirm", { pending_id: r.pending_id }); });
+                effects: effects
+            }, function () {
+                if (admin) ethStep("admin", "confirm", { pending_id: r.pending_id }, function (ok2, v2, job) { adminText = ok2 ? "Done: " + v2.what + (v2.settled === false ? " (not applied)" : "") + "." : notDone("Not done", v2, job); refreshAdmin(); });
+                else step("confirm", { pending_id: r.pending_id });
+            });
         });
     }
 
     function reviewClaim() {
-        if (netOpen) { prepareNet("claim", { leaf_index: claimLeaf, private: false }); return; }
+        if (netOpen) { prepareNet("claim", { leaf_index: claimLeaf, private: claimMode === "private" }); return; }
         var d = depositOf(claimLeaf);
         propose({
             title: claimMode === "private" ? "Private claim on LEZ" : "Plaintext claim on LEZ",
@@ -1470,8 +1604,9 @@ Rectangle {
     function claimFinished(ok, v, job) {
         if (!ok) { claimText = ""; return; }
         claimReply = v;
-        if (v.settled && v.private) claimText = "Claimed privately: " + v.what + ". Private balance /" + v.account + ": " + Fmt.eth(v.balance) + ". Nullifier " + Fmt.short(v.nullifier) + ". Proof: " + proofText(v.proof) + ". Public on LEZ: " + v.public_on_lez.join(", ") + ". Hidden: " + v.hidden.join(", ") + ".";
+        if (v.settled && v.private) claimText = "Claimed privately: " + v.what + (v.balance !== undefined ? ". Private balance /" + v.account + ": " + Fmt.eth(v.balance) : "") + ". Nullifier " + Fmt.short(v.nullifier) + ". Proof: " + proofText(v.proof) + ". Public on LEZ: " + v.public_on_lez.join(", ") + ". Hidden: " + v.hidden.join(", ") + ".";
         else if (v.settled) claimText = "Claimed: " + v.what + ". Balance " + Fmt.eth(v.balance) + ". Nullifier " + Fmt.short(v.nullifier) + ".";
+        else if (v.reverted) claimText = "Sent, but not applied on LEZ: " + v.what + ".";
         else claimText = "Private claim built (nullifier " + Fmt.short(v.nullifier) + ", root of " + v.root_leaf_count + " leaves). Public on LEZ once proven: " + v.public_on_lez.join(", ") + ". Not settled here: " + v.not_settled_because + ".";
         refreshPositions();
     }
@@ -1504,15 +1639,17 @@ Rectangle {
         if (v.settled && delay > 0 && v.i !== undefined) h[burnKey(v)] = from + delay;
         releaseHeldUntil = h;
         var after = " Release to " + Fmt.short(v.recipient) + " after the next checkpoint" + (delay > 0 ? " and your random delay (" + Math.round(delay / 3600000) + " h)." : ".");
-        if (v.settled && v.private) burnText = "Burned privately " + Fmt.eth(v.amount) + " (" + v.what + "); private balance /" + v.account + " " + Fmt.eth(v.balance) + ". Proof: " + proofText(v.proof) + ". Public on LEZ: " + v.public_on_lez.join(", ") + "." + after;
+        if (v.settled && v.private) burnText = "Burned privately " + Fmt.eth(v.amount) + " (" + v.what + ")" + (v.balance !== undefined ? "; private balance /" + v.account + " " + Fmt.eth(v.balance) : "") + ". Proof: " + proofText(v.proof) + ". Public on LEZ: " + v.public_on_lez.join(", ") + "." + after;
         else if (v.settled) burnText = "Burned " + Fmt.eth(v.amount) + " (" + v.what + "); balance " + Fmt.eth(v.balance) + "." + after;
-        else burnText = "Private burn not settled here: " + v.not_settled_because + ".";
+        else burnText = v.reverted ? "Sent, but not applied on LEZ: " + v.what + "." : "Private burn not settled here: " + v.not_settled_because + ".";
         refreshPositions();
     }
 
+    // The burn released, named as `burnKey` names it.
+    function releaseParams() { return netOpen ? { i: releaseBurn } : { burn_index: releaseBurn }; }
     function reviewRelease() {
-        if (netOpen) {
-            call("release", { i: releaseBurn }, function (ok, v) { if (ok) releaseText = (v.released ? "Released already. " : "") + v.what + "."; });
+        if (netOpen && !(netSends() && relayerEth())) {
+            call("release", releaseParams(), function (ok, v) { if (ok) releaseText = (v.released ? "Released already. " : "") + v.what + "."; });
             return;
         }
         propose({
@@ -1521,7 +1658,8 @@ Rectangle {
             effects: relayerEth() ? ["This machine proves the release (r0vm: minutes on a CPU); the journal names your relayer, which alone is paid the relay fee", "The relayer wraps the proof to Groth16 and sends it", "The vault pays the burn's amount to the recipient", "Spends the burn's release nullifier NOut; does not say which burn"]
                                   : ["The vault pays the burn's amount to the recipient", "Spends the burn's release nullifier NOut; does not say which burn"]
         }, function () {
-            ethStep("release", "release", { burn_index: releaseBurn }, function (ok, v, job) {
+            releaseText = "";
+            ethStep("release", "release", releaseParams(), function (ok, v, job) {
                 if (!ok) { releaseText = notDone("Not released", v, job); return; }
                 releaseText = "Released: " + Fmt.eth(v.paid_wei) + " paid to " + v.recipient + " in block " + v.block + " (transaction " + Fmt.short(v.tx_hash) + "), sent by " + v.sent_by + ".";
                 refreshPositions();

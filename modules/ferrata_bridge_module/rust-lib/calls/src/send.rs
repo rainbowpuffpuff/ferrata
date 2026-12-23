@@ -152,6 +152,7 @@ pub(crate) fn request(chain_id: u64, from: &str, calls: &[Call], purpose: &str) 
 
 fn module_call(method: &str, args: Value) -> Result<Value, String> {
     let f = CALL.get().ok_or_else(|| format!("{TX_SENDER}.{method}: Logos Core's send stack is reachable only from inside Logos Core"))?;
+    crate::outcalls::count(TX_SENDER, method);
     let text = f(TX_SENDER, method, &args, CALL_TIMEOUT_MS)?;
     Ok(serde_json::from_str(&text).unwrap_or_else(|_| json!({ "ok": false, "error": text })))
 }
@@ -160,6 +161,7 @@ fn module_call(method: &str, args: Value) -> Result<Value, String> {
 /// endpoints): its reply as JSON (a reply that is not JSON as `{"ok": false, "error": text}`), or why it did not reach it.
 pub(crate) fn call_module(module: &str, method: &str, args: Value, timeout_ms: u64) -> Result<Value, String> {
     let f = CALL.get().ok_or_else(|| format!("{module}.{method}: reachable only from inside Logos Core"))?;
+    crate::outcalls::count(module, method);
     let text = f(module, method, &args, timeout_ms)?;
     Ok(serde_json::from_str(&text).unwrap_or_else(|_| json!({ "ok": false, "error": text })))
 }

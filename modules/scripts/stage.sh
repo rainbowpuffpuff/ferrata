@@ -2,7 +2,8 @@
 # Copy the crates each module links into the module's crate directory (ignored by git), where cargo
 # and the module builder find them: the builder copies only rust-lib/.
 #   ferrata_attest_module,   stage.py: the repository's crates under rust-lib/staged/ (ferrata-core,
-#   ferrata_bridge_module:   lez/wire, lez/advance; ferrata-bridge-core, lez/bridge-wire, cli/wallet),
+#   ferrata_bridge_module:   lez/wire, lez/advance; ferrata-bridge-core, lez/bridge-wire, cli/wallet,
+#                            checkpoint/crates/{checkpoint-core,attestor-core}),
 #                            LEZ's lee_core under rust-lib/upstream/, in their own layouts, manifests
 #                            with their inherited fields resolved (rust-lib/staged/STAGED.json)
 #   ferrata_attestor_module: checkpoint/attestor and checkpoint/crates/{checkpoint-core,attestor-core}

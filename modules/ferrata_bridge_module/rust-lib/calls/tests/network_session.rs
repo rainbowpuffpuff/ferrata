@@ -4,6 +4,8 @@
 //! chains: they serve real Borsh states, a Deposit log and its recomputed root. The deployment pins B1 (the test
 //! network's program): the plaintext claim is built in B1's layout (its fee schedule range), approved, and its confirm
 //! must decode as that exact B1 claim, and the burn's as this tree's exact `Burn`, before resulting state is exposed.
+//! What the session sends is put into the stand-in's next block as it was sent, and the session reads the zone's burns
+//! from those blocks.
 //!
 //! Run all targets: `cargo test --locked --offline` from calls/. The replay uses the same `wallet_calls` function as
 //! `cargo run --example call -- wallet examples/network-session.jsonl` (with loopback URLs substituted here).
@@ -15,6 +17,10 @@ use std::thread;
 
 use base64::Engine as _;
 use borsh::BorshDeserialize as _;
+#[cfg(not(feature = "lez-040"))]
+use checkpoint_core::lez as block;
+#[cfg(feature = "lez-040")]
+use checkpoint_core::lez_0_4_0 as block;
 use ferrata_bridge_calls::{wallet_as, wallet_calls, ViewClient};
 use ferrata_bridge_core::{chain_id_u256, hmac_sha256, inbound, outbound, sha256, tree::Tree, BridgeKeys, Hash, U256};
 use ferrata_lez_bridge_wire::{self as bw, BridgeState};
@@ -303,7 +309,7 @@ impl Fixture {
         let deposit_log = json!({
             "topics": [hex(&keccak("Deposit(address,uint64,uint64,address,uint256,bytes32)")), hex(&word_addr(&depositor)), hex(&word_addr(&[0u8; 20]))],
             "data": hex(&[word64(0), word64(0), amount(CLAIM_AMOUNT), commitment].concat()),
-            "blockNumber": "0x2a",
+            "blockNumber": format!("0x{:x}", 12_196_190),
         });
         Self {
             holder: id58(bw::holder_actor(program, &cid, AccountId::new(account0)).account_id.value()),
@@ -331,12 +337,35 @@ impl Fixture {
 #[derive(Clone, Debug)]
 struct NetworkRequest {
     method: String,
+    /// The account a getAccount asks for.
+    account: Option<String>,
     /// The send ledger's length before this request was served; a sendTransaction records the preceding count.
     sends_before: usize,
 }
 
-#[derive(Debug, Default)]
+/// The zone's head before the session sends anything.
+const HEAD: usize = 5;
+
+/// An unsigned public transaction of this build's LEZ that calls `program` with `message`: an empty context, no nonces, no
+/// fee declaration, no evidence and no witnesses.
+fn public_call(program: &Hash, message: &[u8]) -> Vec<u8> {
+    let v040 = cfg!(feature = "lez-040");
+    let sets = if v040 { 4 } else { 3 };
+    let mut tx = vec![0u8];
+    tx.extend(vec![0u8; 4 * sets]);
+    tx.extend([0x70; 32]); // the account of the program it calls
+    tx.extend(program);
+    tx.extend((message.len() as u32).to_le_bytes());
+    tx.extend(message);
+    tx.extend([0u8; 4 + 1 + 4 + 4]);
+    tx
+}
+
+#[derive(Debug)]
 struct NetworkState {
+    /// The zone's blocks from block 1 on, and the last one's hash.
+    blocks: Vec<Vec<u8>>,
+    tip: Hash,
     sent: Vec<String>,
     decoded: Vec<bw::BridgeMessage>,
     /// Plaintext claims the network decoded in B1's layout.
@@ -346,6 +375,65 @@ struct NetworkState {
     requests: Vec<NetworkRequest>,
     faucet_body: Option<Value>,
     faucet_called: bool,
+}
+
+impl NetworkState {
+    fn new() -> Self {
+        let mut st = Self {
+            blocks: Vec::new(),
+            tip: [0; 32],
+            sent: Vec::new(),
+            decoded: Vec::new(),
+            claims: Vec::new(),
+            claim_applied: false,
+            burn_applied: false,
+            requests: Vec::new(),
+            faucet_body: None,
+            faucet_called: false,
+        };
+        // Somebody else's burn is in the zone's third block: the first of the checkpoint's burn tree.
+        let program: Hash = bs58::decode(PROGRAM_B58).into_vec().unwrap().try_into().unwrap();
+        let theirs = bw::BridgeMessage::Burn {
+            config_id: fixed(CID_HEX),
+            r: [9; 32],
+            memo: [9; 20],
+            mac: [9; 16],
+            token: [0; 20],
+            amount: amount(BURN_AMOUNT),
+            c_out: [9; 32],
+        };
+        let theirs = [public_call(&program, &borsh::to_vec(&theirs).unwrap())];
+        for id in 1..=HEAD {
+            st.next_block(if id == 3 { &theirs } else { &[] });
+        }
+        st
+    }
+
+    /// The zone's next block of this build's LEZ, with the transactions `txs` as they were sent, all applied.
+    fn next_block(&mut self, txs: &[Vec<u8>]) {
+        let v040 = cfg!(feature = "lez-040");
+        let id = self.blocks.len() as u64 + 1;
+        let count = |n: usize| (n as u32).to_le_bytes();
+        // The header: id, the hash of the block before, this one's (set below), the time.
+        let mut b = [id.to_le_bytes().as_slice(), &self.tip, &[0; 32], &(1_700_000_000_000 + id).to_le_bytes()].concat();
+        // From v0.4.0 a block ends with the sequencer's fee and clock calls, which have no receipt.
+        let own = if v040 { 2 } else { 0 };
+        b.extend(count(txs.len() + own));
+        b.extend(txs.concat());
+        for _ in 0..own {
+            b.extend(public_call(&[0xfe; 32], &[0]));
+        }
+        // The receipts: applied, with the gas used; before v0.4.0 the list of the transactions refused.
+        b.extend(count(if v040 { txs.len() } else { 0 }));
+        for _ in txs.iter().filter(|_| v040) {
+            b.push(1);
+            b.extend([0; 64]);
+        }
+        b.push(0); // pending
+        self.tip = block::hash_parsed_block(&b).expect("a block of this build's LEZ");
+        b[40..72].copy_from_slice(&self.tip);
+        self.blocks.push(b);
+    }
 }
 
 /// Decode a captured public transaction's root call with the current bridge wire. Unlike the old send-count
@@ -498,9 +586,11 @@ fn network(f: Arc<Fixture>, state: Arc<Mutex<NetworkState>>) -> String {
         let method = req["method"].as_str().unwrap_or("").to_string();
         let mut st = state.lock().unwrap();
         let sends_before = st.sent.len();
-        st.requests.push(NetworkRequest { method: method.clone(), sends_before });
+        let account = (method == "getAccount").then(|| req["params"][0].as_str().unwrap_or("").to_string());
+        st.requests.push(NetworkRequest { method: method.clone(), account, sends_before });
         let burn_applied = st.burn_applied;
         let claim_applied = st.claim_applied;
+        let head = st.blocks.len();
         // The version check at open, on every build: this stand-in is a sequencer of the build's LEZ, a v0.4.0 one (its
         // status) or a release candidate's (method not found).
         if method == "getSequencerStatus" && !cfg!(feature = "lez-040") {
@@ -516,8 +606,14 @@ fn network(f: Arc<Fixture>, state: Arc<Mutex<NetworkState>>) -> String {
             };
         }
         let result = match method.as_str() {
-            "getLastBlockId" => json!(5),
-            "getSequencerStatus" => json!({ "state": "online", "height": 5, "isOurTurn": true }),
+            "getLastBlockId" => json!(head),
+            "getSequencerStatus" => json!({ "state": "online", "height": head, "isOurTurn": true }),
+            "getBlockRange" => {
+                let (first, last) = (req["params"][0].as_u64().unwrap() as usize, req["params"][1].as_u64().unwrap() as usize);
+                assert!(first >= 1 && last >= first && last - first < 1024, "LEZ refuses the range {first}..={last}");
+                let blocks = st.blocks.iter().take(last).skip(first - 1);
+                blocks.map(|b| json!(base64::engine::general_purpose::STANDARD.encode(b))).collect()
+            }
             "getAccountsNonces" => {
                 let n = req["params"][0].as_array().map_or(0, Vec::len);
                 json!(vec![0; n])
@@ -527,7 +623,7 @@ fn network(f: Arc<Fixture>, state: Arc<Mutex<NetworkState>>) -> String {
                 let first = req["params"][0].as_str() == Some(ACCOUNT0);
                 json!(if first && st.faucet_called { FAUCET_LGO } else { INITIAL_LGO }.to_string())
             }
-            "getTransaction" => json!(["loopback-block", 6]),
+            "getTransaction" => json!(["loopback-block", head]),
             "sendTransaction" => {
                 let wire = req["params"][0].as_str().unwrap().to_string();
                 let tx = base64::engine::general_purpose::STANDARD.decode(&wire).unwrap();
@@ -545,6 +641,7 @@ fn network(f: Arc<Fixture>, state: Arc<Mutex<NetworkState>>) -> String {
                     let reply = hash_hex(&sha256(&tx[1..]));
                     st.claims.push(claim);
                     st.claim_applied = true;
+                    st.next_block(&[tx.clone()]);
                     st.sent.push(wire);
                     return (200, json!({ "jsonrpc": "2.0", "id": req["id"], "result": reply }));
                 }
@@ -566,6 +663,7 @@ fn network(f: Arc<Fixture>, state: Arc<Mutex<NetworkState>>) -> String {
                 let reply = hash_hex(&sha256(&tx[1..]));
                 st.decoded.push(decoded);
                 st.burn_applied = true;
+                st.next_block(&[tx.clone()]);
                 st.sent.push(wire);
                 json!(reply)
             }
@@ -620,11 +718,16 @@ fn ethereum(f: Arc<Fixture>) -> String {
             "eth_chainId" => json!(format!("0x{CHAIN:x}")),
             "eth_getCode" => json!("0x6080604052"),
             "eth_blockNumber" => json!(format!("0x{:x}", 12_196_200)),
-            "eth_getBlockByNumber" => json!({ "number": format!("0x{:x}", 12_196_200), "timestamp": "0x6553f100" }),
+            "eth_getBlockByNumber" => json!({ "number": format!("0x{:x}", 12_196_200), "hash": hex(&[7u8; 32]), "timestamp": "0x6553f100" }),
             "eth_getBalance" => json!("0x0"),
             "eth_getLogs" => {
-                let topic = req["params"][0]["topics"][0].as_str().unwrap_or("");
-                json!(if topic == hex(&keccak("Deposit(address,uint64,uint64,address,uint256,bytes32)")) {
+                // Every event the module lists, in one request.
+                let topics = req["params"][0]["topics"][0].as_array().unwrap();
+                assert_eq!(topics.len(), 5, "{topics:?}");
+                let number = |k: &str| u64::from_str_radix(req["params"][0][k].as_str().unwrap().trim_start_matches("0x"), 16).unwrap();
+                let deposit = json!(hex(&keccak("Deposit(address,uint64,uint64,address,uint256,bytes32)")));
+                let at = u64::from_str_radix(f.deposit_log["blockNumber"].as_str().unwrap().trim_start_matches("0x"), 16).unwrap();
+                json!(if topics.contains(&deposit) && (number("fromBlock")..=number("toBlock")).contains(&at) {
                     vec![f.deposit_log.clone()]
                 } else {
                     vec![]
@@ -738,7 +841,7 @@ fn assert_signed(wire: &str, approved_hash: &str) {
 #[test]
 fn terminal_calls_file_drives_the_whole_network_session_offline() {
     let fixture = Arc::new(Fixture::new());
-    let state = Arc::new(Mutex::new(NetworkState::default()));
+    let state = Arc::new(Mutex::new(NetworkState::new()));
     let base = network(fixture.clone(), state.clone());
     let eth = ethereum(fixture.clone());
     assert!(base.starts_with("http://127.0.0.1:") && eth.starts_with("http://127.0.0.1:"));
@@ -867,7 +970,7 @@ fn terminal_calls_file_drives_the_whole_network_session_offline() {
     // refused, a forged tag and another caller cannot replace it, and a fresh counter works afterwards.
     // A fresh B1 fixture, so the direct approval-boundary checks below begin with an empty send ledger.
     let fixture = Arc::new(Fixture::new());
-    let state = Arc::new(Mutex::new(NetworkState::default()));
+    let state = Arc::new(Mutex::new(NetworkState::new()));
     let base = network(fixture.clone(), state.clone());
     let eth = ethereum(fixture.clone());
     let mut view = ViewClient::new("module:ferrata_bridge_ui");
@@ -928,6 +1031,39 @@ fn terminal_calls_file_drives_the_whole_network_session_offline() {
         #[cfg(feature = "lez-040")]
         assert_claim_and_burn_declared040(&st.sent);
         assert_eq!(st.decoded.as_slice(), &[fixture.burn_message.clone()]);
+        assert_eq!(st.blocks.len(), HEAD + 2, "one block for each transaction sent");
+    }
+    assert_ok(&value(&view.call("close", &json!({}))));
+
+    // Opened again from the phrase alone, a session finds the claim and the burn in the zone's blocks, among them the
+    // signed transactions as they were sent: the deposit is claimed, the burn has the second place in the zone's burn tree
+    // (somebody else's burn has the first), and the next burn takes the next counter. The network is asked for ranges of
+    // blocks, and for no account of this deposit or this burn.
+    let first_request = state.lock().unwrap().requests.len();
+    let mut view = ViewClient::new("module:ferrata_bridge_ui");
+    let (opened, _) = view.open(&json!({ "network": base, "eth_rpc": eth }), Some(PHRASE));
+    assert_ok(&value(&opened));
+    let scan = value(&view.call("scan", &json!({})));
+    let found = &assert_ok(&scan)["result"];
+    assert_eq!((&found["zone_read"]["whole"], &found["zone_read"]["read_to"]), (&json!(true), &json!(HEAD + 2)), "{found}");
+    assert_eq!(found["deposits"].as_array().unwrap().len(), 1, "{found}");
+    assert_eq!((&found["deposits"][0]["leaf_index"], &found["deposits"][0]["state"]), (&json!(0), &json!("claimed")));
+    assert_eq!(found["burns"].as_array().unwrap().len(), 1, "{found}");
+    assert_eq!((&found["burns"][0]["burn_index"], &found["burns"][0]["i"]), (&json!(1), &json!(0)));
+    assert_eq!((&found["zone_read"]["burns"], &found["next_burn_counter"]), (&json!(2), &json!(1)));
+    let next = value(&view.call(
+        "burn",
+        &json!({ "private": false, "account": 0, "amount": BURN_AMOUNT.to_string(), "recipient": RECIPIENT }),
+    ));
+    assert_eq!(assert_ok(&next)["result"]["to_approve"]["i"], 1, "{next}");
+    assert_no_new_send(&state, first_request, 2, "the next burn's approval");
+    {
+        let st = state.lock().unwrap();
+        let asked = &st.requests[first_request..];
+        assert!(asked.iter().any(|r| r.method == "getBlockRange"));
+        let of = |account: &str| asked.iter().filter(|r| r.account.as_deref() == Some(account)).count();
+        assert_eq!((of(&fixture.nullifier), of(&fixture.burn)), (0, 0), "no query names this deposit or this burn");
+        assert!(of(&fixture.holder) > 0, "the holding of the session's own public account is read");
     }
     assert_ok(&value(&view.call("close", &json!({}))));
 }

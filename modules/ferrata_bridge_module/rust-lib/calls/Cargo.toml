@@ -14,6 +14,11 @@ ferrata-bridge-core = { path = "../staged/bridge/crates/ferrata-bridge-core", fe
 # The bridge program's messages, states, addresses and checks; the attestation program's records.
 ferrata-lez-bridge-wire = { path = "../staged/lez/bridge-wire" }
 ferrata-lez-wire = { path = "../staged/lez/wire" }
+# The attestation instance's store and records (`CompactStore`, `ExecutionSummary`): the newest record a LEZ Freeze,
+# Pause or Tick is timed by (net.rs `newest_record`). Already in the graph through the wire crates.
+ferrata-core = { path = "../staged/crates/ferrata-core", default-features = false }
+# The checkpoint program's own block parser and message rule (zone.rs): the zone's burns in the order its burn tree has.
+checkpoint-core = { path = "../staged/checkpoint/crates/checkpoint-core" }
 # The `ferrata` tool's wallet rules and calls (cli/wallet), with the release guest run through r0vm.
 ferrata-wallet = { path = "../staged/cli/wallet", features = ["prove"] }
 borsh = { version = "=1.6.1", features = ["derive"] }
@@ -40,8 +45,9 @@ x25519-dalek = { version = "2", features = ["static_secrets"] }
 libc = "0.2"
 
 [features]
-# LEZ v0.4.0 (modules/scripts/v040-calls.sh): the bridge program's v0.4.0 image id, as the wallet library knows it.
-lez-040 = ["ferrata-wallet/lez-040"]
+# LEZ v0.4.0 (modules/scripts/v040-calls.sh): the bridge program's v0.4.0 image id, as the wallet library knows it, and
+# v0.4.0's block layout, which v0.4.1 keeps.
+lez-040 = ["ferrata-wallet/lez-040", "checkpoint-core/lez-0-4-0"]
 # LEZ v0.4.1: the v0.4.1 build's bridge program id (the wallet library's) and the same calls; the network session
 # (src/net.rs) checks at open that the network serves getZoneId and signs for its zone (LEZ #1168) instead of the
 # unbound v0.4.0 keyed hash.

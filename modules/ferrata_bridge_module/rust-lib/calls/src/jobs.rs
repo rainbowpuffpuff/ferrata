@@ -200,9 +200,13 @@ where
         id
     };
     let p = params.clone();
+    // A job started by a verified call of the network session's view runs with the session's keys, as that call did
+    // (`crate::keys`): only such a call starts one with them.
+    let keys = crate::session_keys_on();
     let body = move || {
         CURRENT.with(|c| c.set(id));
-        let outcome = catch_unwind(AssertUnwindSafe(|| step(&p))).unwrap_or_else(|_| Err("the job's step panicked".to_string()));
+        let run = || if keys { crate::with_session_keys(|| step(&p)) } else { step(&p) };
+        let outcome = catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|_| Err("the job's step panicked".to_string()));
         CURRENT.with(|c| c.set(0));
         finish(id, outcome);
     };
@@ -231,6 +235,7 @@ where
 /// mined (`pending: true`: it may still be mined, so it is not a failure, and the reply says not to send it again);
 /// `failed` with its error otherwise (a reply that did not settle is kept as the result, and the job is `failed`).
 fn finish(id: u64, outcome: Result<Value, String>) {
+    crate::session::registry_stale();
     let mut g = lock();
     if let Some(j) = g.list.iter_mut().find(|j| j.id == id) {
         let now = now_ms();
@@ -432,5 +437,28 @@ pub(crate) mod tests {
         assert_eq!(get(&json!({ "id": id })).unwrap()["run_by"], "the call itself (wait: true)");
         let e = start("burn", &json!({ "wait": true }), |_| Err("refused by the module".into())).unwrap_err();
         assert_eq!(e, "refused by the module");
+    }
+
+    #[test]
+    fn a_job_runs_with_the_session_keys_of_the_call_that_started_it() {
+        let _s = serial();
+        let started = crate::with_session_keys(|| start("keys-test", &json!({ "wait": true }), |_| Ok(json!({ "on": crate::session_keys_on(), "settled": true })))).unwrap();
+        assert_eq!(started["on"], true, "{started}");
+        let plain = start("keys-test", &json!({ "wait": true }), |_| Ok(json!({ "on": crate::session_keys_on(), "settled": true }))).unwrap();
+        assert_eq!(plain["on"], false, "{plain}");
+        // In its own thread too.
+        let job = crate::with_session_keys(|| start("keys-test", &json!({}), |_| Ok(json!({ "on": crate::session_keys_on(), "settled": true })))).unwrap();
+        let id = job["job"]["id"].as_u64().unwrap();
+        let t0 = std::time::Instant::now();
+        loop {
+            let j = get(&json!({ "id": id })).unwrap();
+            if let Some(r) = j["result"].as_object() {
+                assert_eq!(r["on"], true, "{j}");
+                break;
+            }
+            assert!(t0.elapsed() < std::time::Duration::from_secs(10), "{j}");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        forget();
     }
 }

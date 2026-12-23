@@ -28,6 +28,8 @@ pub use lez::{set_lez_core, LezCoreCall};
 pub mod providers;
 mod rpc;
 pub use rpc::{set_eth_rpc_module, EthRpcModuleCall};
+/// This crate neither counts its Ethereum calls nor paces them (the bridge module's network session does).
+pub(crate) const RPC_HOOKS: rpc::Hooks = rpc::Hooks { count: |_, _| {}, pace: |_| {} };
 mod trie;
 mod tx;
 

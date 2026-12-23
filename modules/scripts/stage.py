@@ -45,6 +45,8 @@ MODULES = {
         ("repo", "lez/wire"),
         ("repo", "lez/bridge-wire"),
         ("repo", "cli/wallet"),
+        ("repo", "checkpoint/crates/attestor-core"),
+        ("repo", "checkpoint/crates/checkpoint-core"),
         ("lez", "lee/state_machine/core"),
     ],
 }

@@ -889,6 +889,8 @@ impl Chain {
             "deposit_root": list.root.to_string(),
             "eth_block": list.block,
             "burns": history.burns.iter().map(|b| json!({ "burn_index": b.burn_index, "note": note_value(&b.note) })).collect::<Vec<_>>(),
+            // Burns LEZ refused: nothing was burnt, but each tag is used (the wallet's next burn takes another).
+            "refused_burns": history.refused_burns.iter().map(|b| json!({ "note": note_value(&b.note) })).collect::<Vec<_>>(),
             "touched_privately": touched,
             "claimed_plaintext": history.claimed.iter().map(|n| hx(n)).collect::<Vec<_>>(),
             "eth_time": self.eth_time().await?,
@@ -935,6 +937,8 @@ impl Chain {
             "token_state": self.state_hex(token_actor(program, &self.ctx.cid, &token)).await?,
             "imported": history.roots,
             "burns": history.burns.iter().map(|b| json!({ "burn_index": b.burn_index, "note": note_value(&b.note) })).collect::<Vec<_>>(),
+            // Burns LEZ refused: nothing was burnt, but each tag is used (the wallet's next burn takes another).
+            "refused_burns": history.refused_burns.iter().map(|b| json!({ "note": note_value(&b.note) })).collect::<Vec<_>>(),
             "touched_privately": touched,
             "claimed_plaintext": history.claimed.iter().map(|n| hx(n)).collect::<Vec<_>>(),
             "lez_only": true,
