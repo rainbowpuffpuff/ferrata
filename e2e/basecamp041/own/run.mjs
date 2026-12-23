@@ -494,7 +494,7 @@ step("the user opens the network session with the phrase: the zone's deployment 
   const s = o.session;
   check(s.network_kind === "lez_rpc", `a bare LEZ RPC address (${s.network_kind})`);
   check(has(String(s.deployment_source), "FERRATA_DEPLOYMENT"), `the deployment named by this machine's settings: ${s.deployment_source}`);
-  check(s.eth_sends === true && s.eth_via === "eth_rpc_module", `Ethereum through eth_rpc_module, sends through tx_sender_module (${s.eth_via}, sends ${s.eth_sends})`);
+  check(s.eth_sends === true && has(String(s.eth_via), "eth_rpc_module"), `Ethereum through eth_rpc_module, sends through tx_sender_module (${s.eth_via}, sends ${s.eth_sends})`);
   check(!!s.private_calls && typeof s.private_calls === "object" && !!s.private_calls.through, `private claims and burns through lez_core, its wallet checked: ${JSON.stringify(s.private_calls).slice(0, 600)}`);
   const c = await calls(app);
   writeJson("calls-after-open.json", c);

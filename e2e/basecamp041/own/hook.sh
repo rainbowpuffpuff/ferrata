@@ -178,19 +178,44 @@ basecamp 1 "$W/basecamp-home-1" "$M" run.mjs BASECAMP_CORE="$CORE1" BASECAMP_APP
 brc=$?
 say "Basecamp 1 (round trip): exit $brc in $(( $(date +%s) - t0 )) s: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$M/basecamp-run.log" | tr '\n' ' ')"
 grep -E '✓|✗|check failed|not run:' "$M/basecamp-run.log" | cut -c1-300 | head -80 >> "$R/basecamp-steps.txt"
-# A failed step keeps the zone and the fork (BC041_KEEP=1) until $W/stop.request, so its state can be read; this run
-# has no resume: it is run again whole.
-if [ "$brc" != 0 ] && [ "${BC041_KEEP:-0}" = 1 ]; then
-  echo "kept: Basecamp 1 failed; to end: touch $W/stop.request" > "$W/KEPT"
-  say "kept after Basecamp 1 failed: waiting for $W/stop.request"
-  waited=0; while [ ! -f "$W/stop.request" ] && [ "$waited" -lt "${BC041_KEEP_WAIT_S:-7200}" ]; do sleep 10; waited=$((waited + 10)); done
-fi
+# Kept and resumed (BC041_KEEP=1), as e2e/basecamp041/hook.sh does: the zone, the fork and the proofs stay; this hook
+# waits for $W/resume.request (its first line: the first step to run again, a prefix of its title) or $W/stop.request,
+# then runs the test again in a new Basecamp from that step (run.mjs: BC041_RESUME_FROM; its first five steps, the
+# set-up and the user's open, run every time) with the state the last Basecamp saved. Records in basecamp/resume-N/.
+last_out="$M"; n=0
+while [ "$brc" != 0 ] && [ "${BC041_KEEP:-0}" = 1 ]; do
+  n=$((n + 1)); [ "$n" -le "${BC041_KEEP_TRIES:-3}" ] || break
+  failed_step="$(grep -o '"step":"[^"]*","ok":false' "$last_out/events.jsonl" 2>/dev/null | tail -n 1 | sed 's/^"step":"//; s/","ok":false$//')"
+  [ -s "$last_out/state.json" ] || { say "not kept: no step passed in $last_out"; break; }
+  rm -f "$W/resume.request" "$W/stop.request"
+  printf '%s\n' "kept: Basecamp failed at \"$failed_step\" ($last_out)" \
+    "to run it again: the first step to run (a prefix of its title) as the first line of $W/resume.request; to end: touch $W/stop.request" > "$W/KEPT"
+  say "kept after \"$failed_step\" failed: waiting for $W/resume.request or $W/stop.request"
+  waited=0
+  while [ ! -f "$W/resume.request" ] && [ ! -f "$W/stop.request" ] && [ "$waited" -lt "${BC041_KEEP_WAIT_S:-7200}" ]; do sleep 10; waited=$((waited + 10)); done
+  [ -f "$W/resume.request" ] || { say "not resumed (stop asked, or the wait passed)"; break; }
+  from="$(head -n 1 "$W/resume.request")"; rm -f "$W/resume.request" "$W/KEPT"
+  out="$M/resume-$n"; mkdir -p "$out" "$W/basecamp-home-1-$n"
+  { echo "resumed $(date -u +%FT%TZ): \"$failed_step\" had failed in basecamp${last_out#"$M"}"
+    echo "first step run again: $from"
+    echo "tree: $(git -C "$REPO" rev-parse HEAD); changed since: $(git -C "$REPO" status --short -- e2e/basecamp041 modules | tr '\n' ' ')"
+    ( cd "$HERE" && sha256sum run.mjs ops.sh hook.sh ); } > "$out/RESUMED.txt"
+  say "resume $n: from \"$from\" (records in basecamp/resume-$n/)"
+  basecamp 1 "$W/basecamp-home-1-$n" "$out" run.mjs BASECAMP_CORE="$CORE1" BASECAMP_APPS=evm_signer_ui \
+    BC041_LEZCORE_DIR="$(lezcore_dir "$KD/lezcore-1-$n")" BC041_RELAYER_ARGS="$RELAYER_ARGS" BC041_ADMIN_PHRASE_FILE="$KD/admin.phrase" \
+    BC041_KEYFILES="$KD/eth-1.key $KD/eth-2.key $KD/eth-4.key" BC041_PASSWORD_FILE="$KD/keystore.pass" \
+    BC041_RESUME_FROM="$from" BC041_RESUME_STATE="$last_out/state.json"
+  brc=$?
+  say "Basecamp 1, resume $n: exit $brc: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$out/basecamp-run.log" | tr '\n' ' ')"
+  grep -E '✓|✗|check failed|not run:' "$out/basecamp-run.log" | cut -c1-300 | head -80 | sed "s/^/resume $n: /" >> "$R/basecamp-steps.txt"
+  last_out="$out"
+done
 rrc=skipped
 rec_out="$M/recover"
 if [ "$brc" = 0 ]; then
   t1=$(date +%s)
   basecamp 2 "$W/basecamp-home-2" "$rec_out" recover.mjs BASECAMP_CORE="eth_rpc_module lez_core ferrata_bridge_module" \
-    BC041_LEZCORE_DIR="$(lezcore_dir "$KD/lezcore-2")" BC041_STATE="$M/state.json"
+    BC041_LEZCORE_DIR="$(lezcore_dir "$KD/lezcore-2")" BC041_STATE="$last_out/state.json"
   rrc=$?
   say "Basecamp 2 (recovery, empty): exit $rrc in $(( $(date +%s) - t1 )) s: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$rec_out/basecamp-run.log" | tr '\n' ' ')"
   grep -E '✓|✗|check failed|not run:' "$rec_out/basecamp-run.log" | cut -c1-300 | head -40 >> "$R/basecamp-steps.txt"
