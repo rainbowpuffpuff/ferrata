@@ -1,0 +1,12 @@
+logosctl version pre-release-66d098d
+669efff5700b79dae6974c59e1fa2273b8d47a62241c00edf13de8469c7b156d  logos-lez_core-module-lib.lgx
+87f9fdc4625db71663296a7d926b67c35f3ba27cef30f3a9b0ccd9e57b95d08e  logos-ferrata_attestor_module-module-lib.lgx
+1f420331600bbfc1b47a10f7b0e5c23fec466a32d2ba0f1b0df7a7ee04718e17  /home/q/ferrata-v041/lezcore041/tools/ferrata-e2e
+2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c  /home/q/ferrata-v041/lezcore041/tools/checkpoint_b.bin
+990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310  /home/q/ferrata-v041/bundle-v041/bundle/bin/r0vm
+53b6304630cb9173407dfff5f609a7dd452c730c6ffabdcc28c5be6729f38d24  e2e/runs/logoscore-daemons-v041/attestor.sh
+4b36f43114097c2c6b3ffb813f7941ac1f9714ad825dd892f4c703bfe0180cbd  e2e/runs/logoscore-daemons-v041/zone.sh
+d654f9eddc65370002b5484efbb5c2ae6449daf897af7678650a9845f153d533  e2e/runs/logoscore-daemons-v041/sockets.py
+7329d1979efaf8fe9fc033d4859c9e0e633994544ab98f128c7ef6944140aa5c  e2e/runs/logoscore-daemons-v041/build-attestor-v041.sh
+ferrata_attestor_module version: {"ferrata_attestor":{"commit":"bce582eba3531ad683801bffa24ff6484759aec9","source_sha256":"b915a1e47b2dd7b9840cf38268f8f15f8da0dc278d2e3afeec81f1fad5ee3b83","version":"0.1.0"},"lez_layout":"v0.4.0","methods":["version","keygen","pubkey","deployment","certify","tier","attest","verify","collect","assemble","base","start","status","stop"],"module":"ferrata_attestor_module","record_version":"ferrata-attestation/v1","version":"0.1.0"}
+repository: bce582eba3531ad683801bffa24ff6484759aec9 (5 modified tracked files)

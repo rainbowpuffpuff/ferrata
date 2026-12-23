@@ -51,7 +51,7 @@ operators §3.4, a stalled instance §3.5, nobody obliged above); R.9 and R.10 (
 §3.4; P.6 (resources): §9. RFP-022 U.3 and R.13 (the operator journeys): §0, §0.1, §4, §6, §7; R.9 (third-party
 outages): §10 and [`docs/trust.md`](../trust.md) §4.3; R.6 (recovery after a connectivity failure): §10.
 
-### 0.1 The relayer and the watcher in one headless Logos Core (RFP-022 U.3)
+### 0.1 The relayer, the watcher and the attestor in one headless Logos Core (RFP-022 U.3)
 
 Both daemons run as Logos modules in one headless Logos Core (`logosctl`), beside Logos's own modules for the two
 chains: `lez_core` (0.8.1) for LEZ, `eth_rpc_module` for reading Ethereum, and the send stack (`tx_sender_module`,
@@ -61,8 +61,8 @@ monitor module's process holds one, to the operator's Logos Blockchain node's HT
 ([ADR 0075](../decisions/0075-daemons-reach-the-chains-through-logos-core-modules.md)).
 
 Every command below is one that [`e2e/runs/logoscore-daemons-v041/run.sh`](../../e2e/runs/logoscore-daemons-v041/README.md)
-ran on 22 December 2026, on a local LEZ v0.4.1 zone with its own Logos Blockchain node and an anvil fork of Sepolia
-(EVIDENCE row 355). The run's `calls.jsonl` records each call with its answer. `logosctl` stands for `logosctl
+ran on 23 December 2026 (run 13), on a local LEZ v0.4.1 zone with its own Logos Blockchain node and an anvil fork of
+Sepolia (EVIDENCE row 355). The run's `calls.jsonl` records each call with its answer. `logosctl` stands for `logosctl
 --config-dir CORE`, where CORE is the Logos Core directory; KEYS is a directory only the operator reads.
 
 **Install.**
@@ -125,10 +125,11 @@ logosctl call ferrata_monitor_module custody '{"key_file":"KEYS/watcher.key","pa
 ```
 
 `custody` imports the key into `keystore_module` and unlocks it for `tx_sender_module`. `keystore_module` enrols an
-imported key with the signer manager in a thread of its own, so an unlock can come too early. `custody` then answers
-`"verdict":"refused"` at step `unlock` with the code `unknown_account`. Call it again after a few seconds: the key is
-held already, and the second call unlocks it. This happened in one of the two acceptance runs that reached this
-step, and in one of three separate tries.
+imported key with the signer manager in a thread of its own and seals its wallet after that, so an unlock can come
+before the keystore can name the account. `custody` then asks again, for up to 20 s, while the answer is that the
+account is not there yet (`unknown_account`, or no signer offering it); any other refusal is its answer at once.
+Modules built before that change (commit be29181a; run 13's were) answered `"verdict":"refused"` at step `unlock` with
+`unknown_account` instead, and a second call unlocked the key.
 
 **Run.** Each module's `start` takes the binary's arguments.
 
@@ -185,6 +186,51 @@ unload).
 The stop lines count every call each daemon made, by module and method (`moduleCalls`). A daemon started again with the
 same arguments resumes from its state, and the relayer from its LEZ scan record (`lez-core-scan.json`): it repeats no
 import, job or cancellation.
+
+**The attestor (rule (B)).** `ferrata_attestor_module` runs beside the sequencer whose channel key certifies it, in
+its own headless Logos Core with `lez_core` and the same follower as above. It reads the channel's inscriptions and
+their finality from the Logos Blockchain node's HTTP API (no Logos module serves them for a node it does not run), and
+the LEZ blocks through `lez_core`. Every command below is one that
+[`e2e/runs/logoscore-daemons-v041/attestor.sh`](../../e2e/runs/logoscore-daemons-v041/README.md) ran on 23 December
+2026 (its run 2, EVIDENCE row 355). Each request is a JSON file passed as `@FILE`.
+
+```sh
+logosctl install lgx-ferrata_attestor_module/logos-ferrata_attestor_module-module-lib.lgx -y
+logosctl module load ferrata_attestor_module
+logosctl call ferrata_attestor_module version          # "lez_layout": "v0.4.0" reads LEZ v0.4.x blocks
+curl -fsS http://127.0.0.1:NODE-API-PORT/chain/fork      # {"fork_digest":"HEX"}: the node's fork digest
+logosctl call ferrata_attestor_module tier @tier.json      # {"node":"http://127.0.0.1:NODE-API-PORT","save_dir":"ANSWERS","slot_from":SLOT}
+logosctl call ferrata_attestor_module base @base.json      # {"answers_dir":"ANSWERS","fork_digest":"HEX","n_min":1,"t_min":1,"out":"BASE"}
+logosctl call ferrata_attestor_module keygen @keygen.json  # {"out":"KEYS/attestation.key"}: a fresh key, mode 600
+logosctl call ferrata_attestor_module certify @certify.json   # {"channel_key_file":"SEQ/channel_signing_key","att_pub":"HEX","deployment_file":"DEPLOYMENT"}
+logosctl call ferrata_attestor_module start @start.json
+logosctl call ferrata_attestor_module status
+logosctl call ferrata_attestor_module collect @collect.json   # {"base_file":"BASE","att_files":["PUB/att-TIP.json"],"out":"INPUT","meta_out":"META"}
+logosctl call ferrata_attestor_module stop
+```
+
+- `base` takes the node's fork digest as the configuration's Bedrock genesis id: a Logos Blockchain node of 0.3.5-rc.1
+  or later (the v0.4.1 bundle's is 0.4.0) stamps it into the channel's transactions and serves it at
+  `GET /chain/fork`, and the rule refuses any other (`WrongForkDigest`, the attestor run 1's failure). For a
+  `d480efc6` node give `"genesis_file"`, its deployment settings, instead.
+- `start.json` is `{"deployment_file", "cert_file", "att_key_file", "node": "http://127.0.0.1:NODE-API-PORT", "lez":
+  "lez_core", "work_dir", "publish_dir", "state_file", "poll_secs": 10, "keep_rounds": 1000, "slot_from": SLOT}`. With
+  `"lez": "lez_core"` each round asks `lez_core` for its node's newest block (`getLastFinalizedBlockId`) and for each
+  block it checks (`getBlockById`). A block counts as final only when `lez_core` reports it `Finalized` and its hash equals the hash
+  LEZ's own code gives for the block the inscription carries; another id, another hash, a lower status, an empty or
+  refused answer: nothing is signed ([ADR 0075](../decisions/0075-daemons-reach-the-chains-through-logos-core-modules.md)).
+- Like the other two, `start` and `stop` reply at once (`"waits":false`, then `"stopping":true`): poll `status` until
+  it shows `"running":false`. The one-shot `attest` does not take `lez_core`; only the loop reads through it.
+- Finality: the attestor signs only what rule (B) calls final, an inscription below the Logos Blockchain node's last
+  irreversible block whose LEZ block `lez_core` reports `Finalized`. It has no depth setting of its own: its signature
+  states that finality, and the checkpoint guest counts it as such.
+- Monitor: each round is a JSON line of `WORK/attestor.log` with its `outcome` (`attested`, `unchanged`, `refused`),
+  the signed `tip_id`, `"lezVia":"lez_core"` and `"bedrockVia":"http"`; `status` counts `moduleCalls` by method; the
+  round's `lez/` directory keeps `lez_core`'s answers. The attestations are `PUBLISH/att-TIP.json`.
+- The first round reads the node's blocks from slot 0 unless `start` names `slot_from`; later rounds read from the
+  signed tip's slot. On the zone of the attestor run 1, whose slots were above 3,100,000, that first read was 6,250
+  requests and took about five minutes; run 2 named `slot_from` 2,000 slots before the node's slot when the zone came
+  up, and its first round took 2 seconds.
 
 ## 1. The roles at a glance
 

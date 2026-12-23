@@ -1,0 +1,5 @@
+[zone 02:28:48] node up: {"cryptarchia_info":{"lib":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","lib_slot":0,"tip":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","slot":0,"height":0,"state":"Bootstrapping"},"phase":"InitialBlockDownload"}
+[zone 02:28:48] seq0 set up: channel signing public key  8a4c2672987663fd4ef689f743845844a6acd2321a2ed81c654ee23a740d68c5
+[zone 02:29:09] seq0 at block 3; channel: {"accredited_keys":["8a4c2672987663fd4ef689f743845844a6acd2321a2ed81c654ee23a740d68c5"],"configuration_threshold":1,"tip_message":"13c3ff146e128e04124ef7933f63ca56b3c94aedd711f32ffaffa3fd60a454c6","config_tip_hash":"0000000000000000000000000000000000000000000000000000000000000000","tip_slot":3124980,"tip_sequencer":0,"tip_sequencer_starting_slot":3124978,"posting_timeframe":0,"posting_timeout":0,"
+[zone 02:29:24] the channel's configuration posted (94284036e51fd52db479bf4fc1f68075817855c2d913eacbddb48874385f2da6), seq0 at block 6; 1 head rewinds so far
+[zone 02:30:23] stopped

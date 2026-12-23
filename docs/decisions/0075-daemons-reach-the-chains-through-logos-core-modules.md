@@ -1,7 +1,7 @@
 # ADR 0075: In Logos Core, the daemons reach LEZ through `lez_core` and Ethereum through `eth_rpc_module`
 
 - **Date:** 22–23 December 2026
-- **Status:** accepted; built and tested with stand-in module calls; run in one headless Logos Core on a local LEZ v0.4.1 zone and an anvil fork of Sepolia (`e2e/runs/logoscore-daemons-v041/`, EVIDENCE row 355)
+- **Status:** accepted; built and tested with stand-in module calls; run on 23 December 2026 in a headless Logos Core beside a local LEZ v0.4.1 zone: the relayer and the monitor with an anvil fork of Sepolia (run 13, steps A–E), the attestor with the rule (B) guest in the executor (attestor run 2, steps F–K) (`e2e/runs/logoscore-daemons-v041/`, EVIDENCE row 355)
 - **Requirements:** RFP-022 U.3
 
 ## Context
@@ -65,7 +65,10 @@ blocks. A block counts as final only when its `bedrock_status` is `Finalized`. T
 chain bound to the configuration's T0 and checked block by block, with the nodeview adapter's rules. The channel's key
 set comes from the HTTP API of the Logos Blockchain node that the LEZ node follows (`GET URL/channel/CHANNEL`). It is
 the one connection the monitor's process opens itself. What cannot be read this way leaves the node unreadable and the
-candidate's verdict Blind, never a guess.
+candidate's verdict Blind, never a guess. The view goes through the same rules as the adapter's views, the
+founding-committee rule (ADR 0068, `--founding-committee`) included: a candidate that names the vault's founding
+committee passes while the channel's live key set still has every founding key and its posting timeframe, and is
+cancelled once one is dropped (`monitor/src/lezcore.rs`, `a_lez_core_view_goes_through_the_founding_committee_rule`).
 
 **The attestor's LEZ node.** With `"lez": "lez_core"` (the module's daemon; a one-shot `attest` refuses it, see
 below) each round asks the operator's LEZ node inside Logos Core through `lez_core` (`checkpoint/attestor/src/lib.rs`,
@@ -75,11 +78,12 @@ Logos Blockchain node anyway. A block is final in LEZ for the attestor when `lez
 hash that the inscribed block carries and re-hashes to (`LezServed::Header`). Before, the node had to serve the
 inscribed block byte for byte, all but the status byte (`LezServed::Bytes`, still the JSON-RPC path).
 
-What the hash commits to (LEZ v0.4.1, `lez/common/src/block.rs`): `HashableBlockData::compute_hash` is SHA-256 of a
+What the hash commits to (LEZ v0.4.1, the `common` crate; the files, lines and commit in
+e2e/runs/logoscore-daemons-v041/upstream.md): `HashableBlockData::compute_hash` is SHA-256 of a
 32-byte prefix (`/LEE/v0.3/Message/Block/` and eight zero bytes) and the Borsh encoding of the block's id, its parent's
 hash, its timestamp, its transactions and its receipts. That is every field of a `Block` except the stored
 `header.hash` and `bedrock_status`. The producing sequencer computes it (`into_pending_block`). A LEZ node recomputes
-it before it applies a block, and refuses a block whose stored hash differs (`lez/chain_state/src/apply.rs`,
+it before it applies a block, and refuses a block whose stored hash differs (the `chain_state` crate's
 `validate_against_tip`: hash integrity, then the id, then the parent's hash).
 
 What the check covers, against the byte comparison it replaces:
@@ -124,7 +128,8 @@ RFP-022 U.3 names the LEZ module and the Ethereum module only.
 
 **The record.** Each daemon's start line names both paths (`lezVia`, `ethVia`). Its stop line counts the module calls
 by module and method (`moduleCalls`). Each attestor round's record names its paths (`lezVia`, `bedrockVia`), its saved
-answers keep `lez_core`'s replies (`lez/lez_core-getBlockById-<id>.json`, which the attestor's replay reads), and its
+answers keep `lez_core`'s replies (`lez_core-getBlockById-<id>.json` in the round's `lez` folder, which the
+attestor's replay reads), and its
 status counts the module calls.
 
 **Start and stop reply at once.** A module's call to another module from a worker thread is served on the calling
@@ -184,11 +189,9 @@ waiting while spinning the Qt event loop from Rust; the SDK offers no call for t
   same tips as through the bytes; another hash, another id, a status below final, `lez_core` refusing or silent:
   nothing signed), `modules/ferrata_attestor_module/rust-lib/calls/tests/lez_core_daemon.rs` (the module's loop on a
   stand-in `lez_core`)
-- LEZ v0.4.1 (`34782113`): `lez/common/src/block.rs` (`HashableBlockData::compute_hash`, `Block::recompute_hash`),
-  `lez/chain_state/src/apply.rs` (`validate_against_tip`)
-- `lez_core` 0.8.0 and 0.8.2, `lez_core_module.cpp` (`LEZCoreModule::getBlockById`)
-- github.com/logos-blockchain/logos-blockchain-module `blockchain_module.lidl` and
-  github.com/logos-blockchain/lez-indexer-module `src/lez_indexer_module_impl.h`, read on 23 December 2026
+- e2e/runs/logoscore-daemons-v041/upstream.md (the upstream code read, with commits, lines and links: LEZ v0.4.1's
+  `HashableBlockData::compute_hash`, `Block::recompute_hash` and `validate_against_tip`; `lez_core` 0.8.0 and
+  0.8.2's `LEZCoreModule::getBlockById`; the Logos Blockchain's two Logos Core modules, read on 23 December 2026)
 - `modules/ferrata_relayer_module/rust-lib/calls/src/lib.rs`, `modules/ferrata_monitor_module/rust-lib/calls/src/lib.rs`
   and `modules/ferrata_attestor_module/rust-lib/calls/src/lib.rs` (`start`, `stop`, `stop_for_unload`); each module's
   `src/lib.rs` (`about_to_unload`)

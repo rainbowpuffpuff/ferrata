@@ -76,8 +76,8 @@ Limits:
 ## For reviewers: four links
 
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
-   requirements of RFP-021 and the 68 of RFP-022, **52 and 55 are shown** under our strict rule; 6 and 12 in part,
-   1 and 1 not yet, 0 and 0 wait on Logos (22 December 2026). Each row gives its reason, tests and evidence.
+   requirements of RFP-021 and the 68 of RFP-022, **52 and 56 are shown** under our strict rule; 6 and 11 in part,
+   1 and 1 not yet, 0 and 0 wait on Logos (23 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
    the 166 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
    3.11, and Node or Foundry for a few, which skip without them); then `python3 -I scripts/verify.py --all --online`
@@ -227,13 +227,13 @@ The design notes specify these; there is no code for them here. In short; in ful
   can require, or anchoring to Ethereum's FFG finality: [docs/trust.md](docs/trust.md) §2.2, design only). Chains of
   EIP-2935 hops ([row 145](docs/EVIDENCE.md)) and the F.8 full-diff test ([row 152](docs/EVIDENCE.md)) are built.
 - **Rule (B):** the watchers' `monitor` reading attestations.
-- **Daemons:** the relayer module's root imports on a running LEZ sequencer (the standalone daemon ran them:
-  `e2e/runs/seqnet-robust-1/`), `monitor`'s client of the LEZ and Logos Blockchain nodes' RPCs, the A3 gate's three
-  daemons on a running sequencer.
+- **Daemons:** the A3 gate's three daemons on a running sequencer. The relayer's, `monitor`'s and the attestor's
+  modules reach LEZ through `lez_core` and Ethereum through `eth_rpc_module`, in one headless Logos Core beside a LEZ
+  v0.4.1 zone we ran ([row 355](docs/EVIDENCE.md)).
 - **Logos modules:** Ethereum transactions through Logos Core's own modules beyond anvil and inside Basecamp (on anvil
   the two daemons' sends and the bridge module's user and admin sends go through Logos's send stack), LEZ through an
-  unpatched `lez_core` (the bridge module's wallet session and, patched, the attestation module's reads and sends go
-  through it), verified reads beyond the attestation module's.
+  unpatched `lez_core` for the bridge and attestation modules (the bridge module's wallet session and, patched, the
+  attestation module's reads and sends go through it; the three daemons' modules use it unpatched, row 355), verified reads beyond the attestation module's.
 - **The user's round trip through Logos Core's own modules on a LEZ sequencer:** inside Basecamp its Ethereum side
   went through a stand-in service; headless, it ran through Logos Core's own modules ([row 199](docs/EVIDENCE.md)).
 - **Logos Blockchain 0.3.5-rc.1:** the bridge and a t-of-n checkpoint over a zone of several sequencers on it, Logos's
