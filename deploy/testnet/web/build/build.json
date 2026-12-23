@@ -1,8 +1,8 @@
 {
- "commit": "4dd11fd330a0d9375b249b28077eb88a03d0c30d",
+ "commit": "7199a3ef15f16ba51792a730ccbf8fb63efb7296",
  "date": "2026-12-23",
  "dirty": true,
- "statuses_from": "fea62a602bd5e8b69b67805828fcfced3e494f1f",
+ "statuses_from": "7199a3ef15f16ba51792a730ccbf8fb63efb7296",
  "hard": {
   "RFP-021": {
    "shown": 54,

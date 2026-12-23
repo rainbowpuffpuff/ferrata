@@ -79,7 +79,7 @@ Limits:
 ## For reviewers: four links
 
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
-   requirements of RFP-021 and the 68 of RFP-022, **54 and 58 are shown** under our strict rule; 4 and 9 in part,
+   requirements of RFP-021 and the 68 of RFP-022, **54 and 59 are shown** under our strict rule; 4 and 8 in part,
    1 and 1 not yet, 0 and 0 wait on Logos (23 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
    the 169 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
