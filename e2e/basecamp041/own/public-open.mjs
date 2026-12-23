@@ -79,6 +79,15 @@ step("the registry read through the module", async (app) => {
 
 step("the module's calls counted, then the session closed", async (app) => {
   out.view_error = scrub(await get(app, "lastError"));
+  // With the session open only its view may call the module (each call under the session's key): the view's own read of
+  // the count (info.calls) is recorded, then the session is closed in the view and the host reads the count itself.
+  if ((await get(app, "netOpen")) === true) {
+    await get(app, "(function () { refreshInfo(); return true; })()");   // the view's own info call (its header's Refresh)
+    await idle(app, 120000);
+    out.calls_seen_by_the_view = await getJson(app, "info && info.calls ? info.calls : null");
+    await click(app, "net.close");
+    await waitView(app, "netOpen === false", 120000, "the session closed in the view");
+  }
   const calls = await wallet(app, "calls", {});
   check(calls.ok === true, `wallet calls: ${calls.error ?? ""}`);
   out.calls = calls.result;
@@ -89,7 +98,6 @@ step("the module's calls counted, then the session closed", async (app) => {
   check(!targets.includes("chain service (seqnet-chain)") && !targets.includes("tx_sender_module"), "no chain service, nothing sent through tx_sender_module");
   const sent = Object.keys((out.calls.targets || {})["LEZ JSON-RPC"]?.methods || {}).filter((m) => /send|submit/i.test(m));
   check(sent.length === 0, `no LEZ send method called (${sent.join(", ") || "none"})`);
-  if ((await get(app, "netOpen")) === true) { await click(app, "net.close"); await idle(app, 120000); }
   writeJson("public-open.json", JSON.parse(scrub(JSON.stringify(out))));
 }, { always: true });
 
