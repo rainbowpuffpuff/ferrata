@@ -69,7 +69,8 @@ Logos Blockchain node and an anvil fork of Sepolia (EVIDENCE row 355). The run's
 
 - Build the two packages from this tree as `modules/scripts/check.sh` does: `modules/scripts/stage.sh
   ferrata_relayer_module ferrata_monitor_module`, then `nix build .#lgx` in a git copy of each module directory.
-- Take `lez_core`'s package and the send stack's (`modules/scripts/send-stack.sh build`).
+- Take `lez_core`'s package and the send stack's, which `modules/scripts/send-stack.sh build` makes (the runs used
+  one such build, made on this machine before them).
 - Then:
 
 ```sh
