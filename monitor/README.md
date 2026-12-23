@@ -75,8 +75,18 @@ or as the standard output of a command (`--node cmd:COMMAND`). `--node` can be r
 `monitor node-view --chain-tsv FILE [--key-sets FILE] [--label NAME]` builds the view from a LEZ
 v0.4.0-rc1 sequencer's block record in the lab driver's `chain.tsv` format (`lez/lab/driver`: each
 block's id, hash and `bedrock_status` as `getBlock` serves them). The final tier is the run of
-`Finalized` blocks. It can be used as `--node 'cmd:monitor node-view --chain-tsv …'`. A client that
-reads the sequencer's RPC directly is not built.
+`Finalized` blocks. It can be used as `--node 'cmd:monitor node-view --chain-tsv …'`.
+
+`--node lez_core:t0=ID:HASH,keys=URL[,channel=HEX][,cache=PATH][,label=NAME]` reads the view live, when the monitor
+runs as `ferrata_monitor_module` in a Logos Core that also runs Logos's `lez_core` (`src/lezcore.rs`; ADR 0075). The
+blocks come from the operator's own LEZ node, which `lez_core` runs inside Logos Core: its `getBlocks` and
+`getBlockById`, a block final when its `bedrock_status` is `Finalized`. The final blocks are cached as a hash chain
+bound to the configuration's T0 (`t0=ID:HASH`) and checked block by block. The channel's key set comes from the Logos
+Blockchain node's HTTP API (`GET URL/channel/CHANNEL`), the one connection the monitor makes itself on this path.
+What cannot be read leaves the node unreadable, and a pending candidate's verdict is Blind. `--eth-via eth_rpc_module`
+sends the monitor's Ethereum reads to Logos Core's `eth_rpc_module`. Run on a local LEZ v0.4.1 zone:
+[`e2e/runs/logoscore-daemons-v041/`](../e2e/runs/logoscore-daemons-v041/README.md). A client of a sequencer's RPC
+outside Logos Core is not built.
 
 ## Running it
 
@@ -256,8 +266,9 @@ behind it; with the code before each fix, none was).
 
 ## Not built
 
-- A client for the LEZ sequencer's RPC and the Logos Blockchain node's channel answer, to read the
-  key sets live; today they come through the node-view adapter.
+- Outside Logos Core, a client for the LEZ sequencer's RPC and the Logos Blockchain node's channel answer, to read the
+  key sets live; there they come through the node-view adapter. Inside Logos Core, `--node lez_core:...` reads both
+  live (above).
   - What it would read: `getLastBlockId`, then `getBlock(id)`. In LEZ v0.4.0-rc1 the block arrives as
     base64 of its borsh encoding (`lez/common/src/block.rs`, `borsh_base64`): the header first, with
     `block_id` (u64) at bytes 0..8 and the block hash at 40..72, as the checkpoint program's header

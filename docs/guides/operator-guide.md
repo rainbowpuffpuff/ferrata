@@ -48,8 +48,143 @@ commands. Every component builds from this repository with the toolchains of
 **Where each clause is answered.** RFP-021 S.5 and U.3 (the operator journey end to end): §0 and §3; S.7 (the
 operator role: cost §3.3, cadence §3.1, starting without permission and what it needs §3.4 and §1, concurrent
 operators §3.4, a stalled instance §3.5, nobody obliged above); R.9 and R.10 (re-check before sending, deferral):
-§3.4; P.6 (resources): §9. RFP-022 U.3 and R.13 (the operator journeys): §0, §4, §6, §7; R.9 (third-party outages):
-§10 and [`docs/trust.md`](../trust.md) §4.3; R.6 (recovery after a connectivity failure): §10.
+§3.4; P.6 (resources): §9. RFP-022 U.3 and R.13 (the operator journeys): §0, §0.1, §4, §6, §7; R.9 (third-party
+outages): §10 and [`docs/trust.md`](../trust.md) §4.3; R.6 (recovery after a connectivity failure): §10.
+
+### 0.1 The relayer and the watcher in one headless Logos Core (RFP-022 U.3)
+
+Both daemons run as Logos modules in one headless Logos Core (`logosctl`), beside Logos's own modules for the two
+chains: `lez_core` (0.8.1) for LEZ, `eth_rpc_module` for reading Ethereum, and the send stack (`tx_sender_module`,
+signed by `keystore_module` through `signer_manager_module`) for Ethereum transactions. Run this way, neither daemon
+opens a connection of its own to LEZ or Ethereum. The relayer module's process holds no network connection at all. The
+monitor module's process holds one, to the operator's Logos Blockchain node's HTTP API, for the channel's key set
+([ADR 0075](../decisions/0075-daemons-reach-the-chains-through-logos-core-modules.md)).
+
+Every command below is one that [`e2e/runs/logoscore-daemons-v041/run.sh`](../../e2e/runs/logoscore-daemons-v041/README.md)
+ran on 22 December 2026, on a local LEZ v0.4.1 zone with its own Logos Blockchain node and an anvil fork of Sepolia
+(EVIDENCE row 355). The run's `calls.jsonl` records each call with its answer. `logosctl` stands for `logosctl
+--config-dir CORE`, where CORE is the Logos Core directory; KEYS is a directory only the operator reads.
+
+**Install.**
+
+- Build the two packages from this tree as `modules/scripts/check.sh` does: `modules/scripts/stage.sh
+  ferrata_relayer_module ferrata_monitor_module`, then `nix build .#lgx` in a git copy of each module directory.
+- Take `lez_core`'s package and the send stack's (`modules/scripts/send-stack.sh build`).
+- Then:
+
+```sh
+logosctl daemon start --detach
+logosctl install lgx-lez_core-main/logos-lez_core-module-lib.lgx -y
+for d in STACK/lgx-*/; do logosctl install "$d"/*.lgx -y; done      # eth_rpc_module, keystore_module, tx_sender_module, ...
+logosctl install lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx -y
+logosctl install lgx-ferrata_monitor_module/logos-ferrata_monitor_module-module-lib.lgx -y
+for m in lez_core tx_sender_module verified_proxy_module ferrata_relayer_module ferrata_monitor_module; do
+  logosctl module load "$m"
+done
+```
+
+**Configure the operator's LEZ node.** `lez_core` serves a zone's blocks only for a sequencer it runs itself. So the
+operator runs one inside Logos Core: a follower of the zone's channel, with a channel key of its own that the channel
+does not accredit.
+
+- Its configuration is the zone's sequencer configuration (genesis, channel, `bedrock_config`) with its own gossip
+  address, the zone's sequencer as its bootstrap peer, and its own metrics address.
+- `setup-args.json` is `{"config": FILE, "funding_public_key": HEX}`.
+- `start-args.json` is `{"bedrock_node_url", "channel_id", "rpc_listen_address", "metrics_listen_address"}`.
+
+```sh
+logosctl call lez_core setup_sequencer FOLLOWER-HOME @setup-args.json
+logosctl call lez_core init_logger info
+logosctl call lez_core start_sequencer FOLLOWER-HOME @start-args.json
+logosctl call lez_core getStatus             # "state": "Online" once it has the zone's blocks
+```
+
+**Configure the relayer's LEZ account.** The relayer pays its root imports from its own public LEZ account, held in
+`lez_core`'s wallet. The run made the wallet from the relayer's seed with the `ferrata` tools' wallet code
+(`seqnet-fund --balances`). Its `wallet_config.json` names the zone's sequencer, and `lez_core` sends through it
+(`force_rpc` true). Check that file: when it is missing, `lez_core` writes one that names LEZ's public testnet.
+
+```sh
+logosctl call lez_core open KEYS/lezcore-wallet/wallet_config.json KEYS/lezcore-wallet/storage.json @KEYS/relayer-lez.pass.arg true   # 0: open
+logosctl call lez_core get_account_public 0xACCOUNT
+```
+
+`logosctl` passes an `@FILE` argument as the file's text, exactly as it is. So the password file holds the bare
+password with no quotes and no newline. `logosctl` also turns any argument that reads as a number into a number, so
+`lez_core`'s methods that take numbers as strings (`getBlocks`, `getBlockById`) cannot be called from it. The daemons
+call them with typed arguments, and an operator reads the same blocks from the follower's RPC (`rpc_listen_address`).
+
+**Configure Ethereum.**
+
+```sh
+logosctl call eth_rpc_module set_chain_config 11155111 '{"endpoint":"RPC-URL","name":"sepolia-fork","testnet":true}'
+logosctl call keystore_module configure '{"approvers":["evm_signer_ui"],"custodians":["evm_keystore_ui","ferrata_monitor_module","ferrata_relayer_module"],"managers":["signer_manager_module"]}'
+logosctl call signer_manager_module configure '{"approvers":["evm_signer_ui"],"custodians":["evm_keystore_ui","ferrata_monitor_module","ferrata_relayer_module"],"signers":["keystore_module"]}'
+logosctl call ferrata_relayer_module custody '{"key_file":"KEYS/relayer.key","password_file":"KEYS/password","ttl_ms":43200000}'
+logosctl call ferrata_monitor_module custody '{"key_file":"KEYS/watcher.key","password_file":"KEYS/password","ttl_ms":43200000}'
+```
+
+`custody` imports the key into `keystore_module` and unlocks it for `tx_sender_module`. `keystore_module` enrols an
+imported key with the signer manager in a thread of its own, so an unlock can come too early. `custody` then answers
+`"verdict":"refused"` at step `unlock` with the code `unknown_account`. Call it again after a few seconds: the key is
+held already, and the second call unlocks it. This happened in one of the two acceptance runs that reached this
+step, and in one of three separate tries.
+
+**Run.** Each module's `start` takes the binary's arguments.
+
+- `--lez-core` makes the relayer reach LEZ through `lez_core`, and `--node lez_core:...` gives the monitor its node view
+  from it.
+- `--eth-via eth_rpc_module` sends both daemons' Ethereum reads to `eth_rpc_module`, and `--send-via logos` sends
+  their transactions through `tx_sender_module`.
+- Finality depth is set per chain:
+  - Ethereum: `--confirmations` on both daemons;
+  - LEZ, the relayer: `--lez-final-tier` (`pending`, `safe` or `finalized`: the Bedrock tier a block must reach before
+    the relayer keeps what it holds);
+  - LEZ, the monitor: its view counts a block as final only when its `bedrock_status` is `Finalized`, and
+    `--b-lag-grace` is the time a submitted tip may still be missing from that tier.
+
+```sh
+logosctl call ferrata_relayer_module start '{"args":["--lez-core","--lez-account","ACCOUNT","--bridge-account","PROGRAM","--import-roots","--eth-via","eth_rpc_module","--chain-id","11155111","--vault","VAULT","--from-block","N","--send-via","logos","--from","RELAYER","--confirmations","1","--state","STATE-DIR","run","--inbox","INBOX-DIR","--poll-secs","3"]}'
+logosctl call ferrata_monitor_module start '{"args":["--eth-via","eth_rpc_module","--vault","VAULT","--chain-id","11155111","--node","lez_core:t0=T0:HASH,keys=http://127.0.0.1:NODE-API-PORT,cache=CACHE-FILE,label=own-node","--state","STATE-FILE","--send-via","logos","--from","WATCHER","--alert-log","ALERT-LOG","--alert-level","info","--start-block","N","--poll","5","--confirmations","0"]}'
+```
+
+Each `start` replies at once, with `"verdict":"started"` and `"waits":false`. A call from either daemon to another
+module is served on the daemon module's main thread. A reply that waited for the daemon to set itself up would hold
+that thread and wait for itself. So the setup's outcome comes later, through `status`:
+
+- the relayer's `start` line appears in its `status`;
+- the monitor's `started` alert appears in its alert log;
+- if setup fails, the daemon ends, and `status` shows `"running":false` and the `error`.
+
+The binaries and the modules on their plain paths still wait for the setup, as before. A module's blocking `run`
+refuses all three module paths (`--send-via logos`, `--eth-via eth_rpc_module`, `--lez-core` or a `lez_core` node).
+
+**Monitor.**
+
+- The relayer: `logosctl call ferrata_relayer_module status '{"since":N}'` gives its JSON lines from index N. Its `start`
+  line names both paths: `lezVia` (`lez_core`, the tier and the payer) and `ethVia` (`eth_rpc_module` and the chain).
+  The other lines are `root-imported`, `checkpoint-needed`, `job-done`, `finalized` and so on (§6.1).
+- The monitor: its alert log (`--alert-log`), one JSON line per event. Its `started` alert names `lezVia` and `ethVia`
+  too; then come `candidate-passed`, `cancelled` and the rest.
+
+**Stop.**
+
+```sh
+logosctl call ferrata_relayer_module stop '{"reason":"SIGTERM","since":0}'   # its stop line: inFlight, moduleCalls
+logosctl call ferrata_monitor_module stop                                    # a stopped alert: inFlight, moduleCalls
+logosctl call lez_core stop_sequencer
+logosctl daemon stop
+```
+
+For the same reason, each `stop` replies at once with `"stopping":true`. The daemon then finishes the round or poll in
+hand and ends. Poll `status` until it shows `"running":false`. By then the relayer's last line is its `stop` line, and
+the monitor's alert log ends with its `stopped` alert. Stop `lez_core`'s sequencer and Logos Core only after both
+daemons have ended. A module asked to unload first waits for its daemon on another thread (the SDK's asynchronous
+unload).
+
+The stop lines count every call each daemon made, by module and method (`moduleCalls`). A daemon started again with the
+same arguments resumes from its state, and the relayer from its LEZ scan record (`lez-core-scan.json`): it repeats no
+import, job or cancellation.
 
 ## 1. The roles at a glance
 

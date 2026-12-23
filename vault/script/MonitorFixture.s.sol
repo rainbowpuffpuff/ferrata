@@ -20,7 +20,10 @@ contract AcceptAllStop is IRiscZeroVerifier {
 /// @notice A FerrataVault v5 with the rehearsal's roles: one watcher (the monitor's key), a freeze authority (a
 ///         second monitor's key, for the revocation scenario), a 1-day revocation window, n >= 3, t >= 2. Rule (B)
 ///         with the default wait of 1 h; with FIXTURE_MODE_A=true, rule (A) with turnSeconds 900 and delta at its
-///         default floor of 3 h 01 min (v3 D4). Roles come from the environment (FIXTURE_*).
+///         default floor of 3 h 01 min (v3 D4). Roles come from the environment (FIXTURE_*). FIXTURE_N_MIN and
+///         FIXTURE_T_MIN set another committee floor: a local zone whose channel accredits fewer keys (one, a local
+///         LEZ zone's own sequencer: e2e/runs/logoscore-daemons-v041) has no candidate a monitor reading that channel
+///         passes above it.
 contract MonitorFixture is Script {
     function run() external returns (FerrataVault vault) {
         FerrataVault.CapParams memory unlimited =
@@ -35,8 +38,8 @@ contract MonitorFixture is Script {
             releaseImageId: keccak256("monitor rehearsal: release image id"),
             lezConfigId: keccak256("monitor rehearsal: LEZ configuration id"),
             genesisState: vm.envBytes32("FIXTURE_GENESIS"),
-            nMin: 3,
-            tMin: 2,
+            nMin: uint32(vm.envOr("FIXTURE_N_MIN", uint256(3))),
+            tMin: uint32(vm.envOr("FIXTURE_T_MIN", uint256(2))),
             deltaFloor: delta,
             initialDelta: delta,
             revokeWindow: 1 days,
