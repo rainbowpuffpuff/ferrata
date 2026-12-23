@@ -1,0 +1,43 @@
+bc041-10: the modules root swapped at 2026-12-23T04:42:31Z, before the release was run again (resume-1).
+Why: the bridge module's release proof was refused by the module itself (job 11, 03:47Z): its build had let cargo take
+risc0-circuit-recursion 4.2.0, while r0vm 3.1.0 and the vault's verifier 3.1.0 use 4.1.0. The relayer module as staged
+(from f4ec1aac) linked risc0-zkvm 3.0.5 (recursion 4.0.4) and would have refused the receipt too.
+New: ferrata_bridge_module from 3d0deb2e (e2e/lezcore041/build-module.sh, circuits pinned to 4.1.0), ferrata_relayer_module
+from 208dde36 (e2e/lezcore041/build-relayer-module.sh: LEZ v0.4.1, risc0-zkvm 3.1.0, circuits 4.1.0). The other eight packages: unchanged.
+
+8,9c8,9
+< 82795092bfd8ed39d04f53fe1de0bf31597dcf5f0be6da56d305100bedb80376  <home>/ferrata-testnet041/out/trips/r6/check/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+< f66c9fa7c29f162492286ce9a726e70f23d58aba0010bd1ecd319e45979fc847  <home>/ferrata-testnet041/out/u12/build/u12-module-3/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+---
+> bf9b765f02a7edbd22b8fa0f1f0c82485499d2ddd87e3f9929beaf38be59fa2c  <home>/ferrata-testnet041/out/u12/build/u12-relayer-1/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+> 3f9381d85eba74e5038640f6a9da6f8588c0d08c6f3cb9b66cfe4d5d9f9fbcb7  <home>/ferrata-testnet041/out/u12/build/u12-module-4/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+
+== the root the run started with
+lgpm: /nix/store/4z0d79dpvrh3bva8diyizid7qia0givq-logos-package-manager-cli-1.0.0-dev/bin/lgpm
+e55ea29cb671e7ad665b278123dbbee4de1f9c2f9c53605147885955dce1c66e  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-keystore_module/logos-keystore_module-module-lib.lgx
+7955cb2565c8eccc9d9961fc6b539f303d9b0c73e59932a6baf463a55d23c84a  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-signer_manager_module/logos-signer_manager_module-module-lib.lgx
+5431b618bb8f031a854f2dd8b73eac52cb387aa530084e0c1c996bbcbbbdf21a  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-eth_rpc_module/logos-eth_rpc_module-module-lib.lgx
+e23654c45f08c7593fc438f3673008447b3cb20a686ae266462875eb6644343f  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-fee_module/logos-fee_module-module-lib.lgx
+c3c6a36cea4e3033d714273eb035297c9b702700e6453d4c41711f6368420b04  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-tx_sender_module/logos-tx_sender_module-module-lib.lgx
+8980e4f6d84312ba734aff340aae1b081faea49e52262b42b9d125d7b605fea4  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-evm_keystore_cli/logos-evm_keystore_cli-module-lib.lgx
+532b89a81af73db4fcb4ac2875fbd2fcb1a1ae275bfbe32ddb6dfec1fd0c5b2d  <home>/ferrata-lezcore041/logos/lgx-lez_core-pr/logos-lez_core-module-lib.lgx
+82795092bfd8ed39d04f53fe1de0bf31597dcf5f0be6da56d305100bedb80376  <home>/ferrata-testnet041/out/trips/r6/check/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+f66c9fa7c29f162492286ce9a726e70f23d58aba0010bd1ecd319e45979fc847  <home>/ferrata-testnet041/out/u12/build/u12-module-3/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+a5efb1da0f8526c0acf3e24367b72a70fb1149662884ddf02214f10842a99c6f  <home>/ferrata-testnet041/out/u12/build/lgx-evm_signer_ui/logos-evm_signer_ui-module.lgx
+modules: eth_rpc_module evm_keystore_cli fee_module ferrata_bridge_module ferrata_relayer_module keystore_module lez_core signer_manager_module tx_sender_module 
+plugins: evm_signer_ui 
+
+== the root from resume-1 on
+lgpm: /nix/store/4z0d79dpvrh3bva8diyizid7qia0givq-logos-package-manager-cli-1.0.0-dev/bin/lgpm
+e55ea29cb671e7ad665b278123dbbee4de1f9c2f9c53605147885955dce1c66e  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-keystore_module/logos-keystore_module-module-lib.lgx
+7955cb2565c8eccc9d9961fc6b539f303d9b0c73e59932a6baf463a55d23c84a  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-signer_manager_module/logos-signer_manager_module-module-lib.lgx
+5431b618bb8f031a854f2dd8b73eac52cb387aa530084e0c1c996bbcbbbdf21a  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-eth_rpc_module/logos-eth_rpc_module-module-lib.lgx
+e23654c45f08c7593fc438f3673008447b3cb20a686ae266462875eb6644343f  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-fee_module/logos-fee_module-module-lib.lgx
+c3c6a36cea4e3033d714273eb035297c9b702700e6453d4c41711f6368420b04  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-tx_sender_module/logos-tx_sender_module-module-lib.lgx
+8980e4f6d84312ba734aff340aae1b081faea49e52262b42b9d125d7b605fea4  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-evm_keystore_cli/logos-evm_keystore_cli-module-lib.lgx
+532b89a81af73db4fcb4ac2875fbd2fcb1a1ae275bfbe32ddb6dfec1fd0c5b2d  <home>/ferrata-lezcore041/logos/lgx-lez_core-pr/logos-lez_core-module-lib.lgx
+bf9b765f02a7edbd22b8fa0f1f0c82485499d2ddd87e3f9929beaf38be59fa2c  <home>/ferrata-testnet041/out/u12/build/u12-relayer-1/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+3f9381d85eba74e5038640f6a9da6f8588c0d08c6f3cb9b66cfe4d5d9f9fbcb7  <home>/ferrata-testnet041/out/u12/build/u12-module-4/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+a5efb1da0f8526c0acf3e24367b72a70fb1149662884ddf02214f10842a99c6f  <home>/ferrata-testnet041/out/u12/build/lgx-evm_signer_ui/logos-evm_signer_ui-module.lgx
+modules: eth_rpc_module evm_keystore_cli fee_module ferrata_bridge_module ferrata_relayer_module keystore_module lez_core signer_manager_module tx_sender_module 
+plugins: evm_signer_ui 

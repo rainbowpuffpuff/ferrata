@@ -1,0 +1,29 @@
+bc041-10: the release, 23 December 2026 03:47:19Z (the click on release.submit) — refused by the module before anything was handed over.
+
+The view's release text (read from the running view with the inspector, 04:2xZ; job 11 of ferrata_bridge_module, failed 39 s after the click):
+  Not released: the release proof failed (nothing was handed over): r0vm: receipt was produced for a version of the verifier with
+  parameters digest f57f355f816d73b9c94cf5c63baa6c70a45fff10cfe3f298a9c2508dc4a06ae8; expected d6f799c1857ba2e9471f6eaae59ddea2e2763c2cc9489429ae4ef10b073dd5c2
+
+Why (checked on this machine):
+- A succinct receipt carries the digest of the verifier parameters it was made for: the tagged hash of the recursion circuit's
+  allowed control root, the proof-system and circuit names (risc0-zkvm 3.1.0, src/receipt/succinct.rs). The prover (r0vm) writes
+  its own defaults; the client (here the module, which calls r0vm through RISC0_SERVER_PATH) checks them against its own.
+- The defaults, computed from each version's ALLOWED_CONTROL_ROOT (risc0-circuit-recursion, src/control_id.rs):
+    recursion 4.0.4 (risc0-zkvm 3.0.5): root a54dc85a...1f56 -> digest ece5e9b8ae2cd6ea6b1827b464ff0348f9a7f4decd269c0087fdfd75098da013
+    recursion 4.1.0 (risc0-zkvm 3.1.0): root e6feef13...551d -> digest f57f355f816d73b9c94cf5c63baa6c70a45fff10cfe3f298a9c2508dc4a06ae8
+  The receipt's digest is 4.1.0's: r0vm 3.1.0 (its own Cargo.lock: risc0-circuit-keccak, -recursion and -rv32im 4.1.0).
+- The module's build (e2e/lezcore041/build-module.sh at 35059aed and before) switched cli/wallet to risc0-zkvm =3.1.0 and let cargo
+  update the lock: it took risc0-circuit-keccak, -recursion and -rv32im 4.2.0 (logs/lockfile.log of the build u12-module-3), whose
+  allowed control root gives d6f799c1... . The plugin it made holds risc0-circuit-rv32im-4.2.0 and neither root above.
+- The vault's verifier is RISC Zero's Groth16 verifier 3.1.0, whose CONTROL_ROOT is e6feef13...551d (vault/lib/risc0-ethereum,
+  ControlID.sol): 4.1.0 is the version the whole path must use.
+- The relayer module as staged (r6's package of f4ec1aac) linked risc0-zkvm 3.0.5 and recursion 4.0.4 (both found in its plugin):
+  it would have refused the same receipt in wrap_release ("does not verify against the release image"), and the seal it wraps
+  would carry verifier 3.0.0's selector, which the vault's verifier 3.1.0 refuses (vault/test/Verifier31.t.sol).
+
+The LEZ proofs of the run (the private claim and the burn, composite receipts) are not checked against that root: they passed.
+
+Fixed in the tree: build-module.sh pins the three circuits to 4.1.0 (40ea0189, 3d0deb2e); e2e/lezcore041/build-relayer-module.sh
+builds the relayer module on LEZ v0.4.1 and risc0-zkvm 3.1.0 with the same pin (208dde36). Rebuilt: ferrata_bridge_module
+3f9381d8... (u12-module-4; its plugin holds the 4.1.0 root), ferrata_relayer_module bf9b765f... (u12-relayer-1; the 4.1.0 root,
+risc0-zkvm 3.1.0). See modules-root-swapped.txt.

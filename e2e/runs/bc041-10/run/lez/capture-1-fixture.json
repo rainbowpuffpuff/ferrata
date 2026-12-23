@@ -1,0 +1,52 @@
+{
+  "network": "anvil fork of Sepolia (STAND-IN: not finalized by Sepolia's beacon chain)",
+  "block": 12393623,
+  "block_hash": "0xebe49a07f3a7b66f677844421ae4884ab8a25b5c4608f5da83b4805d67d25249",
+  "anvil_block_hash": "0xbb1b3c5df72cddf15d619270d2d47cc25a7fc3ab6b2dac202cea64a1b46c59f4",
+  "state_root_patched": true,
+  "timestamp": 1797994692,
+  "state_root": "0x46089c8931bb7d738d6637c10dfce5d2c338eb37d47b6c889887e5de1d40316b",
+  "storage": [
+    {
+      "address": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+      "slots": [
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "0x8de765294b027c36b584555c3d6c7be04f5b0267bcab662682c8d0a7bef3393a"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "0x0000000000000000000000000000000000000000000000000000000000000001"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "value": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90"
+        },
+        {
+          "slot": "0x2f7d2fc425649f0a2184f57eb1355c97d45240e80cf9b2fa1972b849a0d0433c",
+          "value": "0x898160360b5b4aab318e281b88c160e31bf1f284aba2a0c877c3033809b2ce30"
+        },
+        {
+          "slot": "0x9aa0b42bfab58f5661a89501a520051162e6336036c5c42663bd4f8f1ac012ce",
+          "value": "0x3a7d232f1ff396750f581c8473630ee70338af625e303a02d4c25a4d842703ef"
+        },
+        {
+          "slot": "0x07dbb398239016a117a7e00064fdec5830d1a809cdc146e8228b3d0ed733d432",
+          "value": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "slot": "0x7562a45bac1c8819e729cd0eaeca60a92515a5573de0e2919190dbf5f3f17676",
+          "value": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    }
+  ],
+  "deposits": {
+    "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+    "from_block": 12393614,
+    "event": "Deposit(address,uint64,uint64,address,uint256,bytes32)",
+    "topic": "0x83d2d1c34c8825843c9af84bec80378e997084e8c1d6d5a3c2a6e758fe05538e",
+    "count": 1
+  },
+  "updates": []
+}

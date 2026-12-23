@@ -1,0 +1,373 @@
+{
+  "jobs": [
+    {
+      "created_ms": 1798003386142,
+      "elapsed_ms": 6137,
+      "error": null,
+      "finished_ms": 1798003392279,
+      "id": 1,
+      "kind": "deposit",
+      "params": {
+        "account": 0,
+        "denomination": 0,
+        "kind": "private"
+      },
+      "phases": [
+        {
+          "at_ms": 1798003386142,
+          "detail": {
+            "doing": "reading the chains, building the transaction"
+          },
+          "state": "queued"
+        },
+        {
+          "at_ms": 1798003386391,
+          "detail": {
+            "approve_in": "the Logos signer: evm_signer_ui in Basecamp (intent evm.signing.approve {handle}), or headless evm_signer_cli approve <handle> <bundle_id> @password-file",
+            "from": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+            "gas": [
+              {
+                "estimate": 226401,
+                "limit": 303001,
+                "source": "the stack's estimate (estimated) + 25% + 20000"
+              }
+            ],
+            "handle": "smh_3c848953d01e2f74692c60fac3e02dcd1",
+            "requestId": "snd_smh_3c848953d01e2f74692c60fac3e02dcd1"
+          },
+          "state": "awaiting_approval"
+        },
+        {
+          "at_ms": 1798003392274,
+          "detail": {
+            "by": "tx_sender_module (keystore_module signed after the approval; broadcast through eth_rpc_module)",
+            "tx_hash": "0x54ba2a275d0b78a2cf5f7671c60e4265fd9a98a6d546b7b7770d0e9e3e2547b2"
+          },
+          "state": "sent"
+        },
+        {
+          "at_ms": 1798003392279,
+          "state": "settled"
+        }
+      ],
+      "proving_ms": null,
+      "result": {
+        "account": 0,
+        "amount": "1000000000000000",
+        "block": 12394181,
+        "commitment": "0xa421c67a1128eca72fe990ac38e1cca441643b358e3740d204409386cb10ed32",
+        "eth": {
+          "calls": 7,
+          "chain_id": 11155111,
+          "routes": [
+            "direct",
+            "direct",
+            "direct",
+            "direct",
+            "direct",
+            "direct",
+            "direct"
+          ],
+          "via": "eth_rpc_module"
+        },
+        "gas_used": "0x37461",
+        "hidden": [
+          "the LEZ destination (C commits to it)"
+        ],
+        "j": 0,
+        "kind": "private",
+        "leaf_index": 0,
+        "made_by": "ferrata_bridge_module deposit (the commitment and the vault call), sent through Logos Core's tx_sender_module after one approval in the Logos signer; keystore_module signed",
+        "public_on_ethereum": [
+          "the depositor address",
+          "the token",
+          "the denomination and fees",
+          "the time",
+          "the commitment C"
+        ],
+        "send": {
+          "calls": [
+            {
+              "data": "0xf7edb8570000000000000000000000000000000000000000000000000000000000000000a421c67a1128eca72fe990ac38e1cca441643b358e3740d204409386cb10ed320000000000000000000000000000000000000000000000000000000000000000",
+              "gasLimit": "303001",
+              "label": "Ferrata deposit: 1002000000000000 wei into the vault",
+              "to": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+              "value": "1002000000000000"
+            }
+          ],
+          "final": "broadcast",
+          "from": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+          "gas": [
+            {
+              "estimate": 226401,
+              "limit": 303001,
+              "source": "the stack's estimate (estimated) + 25% + 20000"
+            }
+          ],
+          "handle": "smh_3c848953d01e2f74692c60fac3e02dcd1",
+          "hashes": [
+            "0x54ba2a275d0b78a2cf5f7671c60e4265fd9a98a6d546b7b7770d0e9e3e2547b2"
+          ],
+          "receipt_wait_s": 600,
+          "receipts": [
+            {
+              "block": 12394181,
+              "gas_limit": 303001,
+              "gas_used": 226401,
+              "hash": "0x54ba2a275d0b78a2cf5f7671c60e4265fd9a98a6d546b7b7770d0e9e3e2547b2",
+              "status": "success"
+            }
+          ],
+          "requestId": "snd_smh_3c848953d01e2f74692c60fac3e02dcd1",
+          "statuses": [
+            "awaitingApproval",
+            "broadcast"
+          ],
+          "via": "tx_sender_module"
+        },
+        "settled": true,
+        "total_paid": "1002000000000000",
+        "tx_hash": "0x54ba2a275d0b78a2cf5f7671c60e4265fd9a98a6d546b7b7770d0e9e3e2547b2"
+      },
+      "run_by": "a thread of ferrata_bridge_module (its Qt thread stays free for the view's calls)",
+      "running": false,
+      "state": "settled",
+      "tx_hash": "0x54ba2a275d0b78a2cf5f7671c60e4265fd9a98a6d546b7b7770d0e9e3e2547b2"
+    },
+    {
+      "created_ms": 1798003534945,
+      "elapsed_ms": 2259238,
+      "error": null,
+      "finished_ms": 1798005794183,
+      "id": 2,
+      "kind": "claim",
+      "params": {
+        "leaf_index": 0,
+        "no_gas_drop": false,
+        "private": true
+      },
+      "phases": [
+        {
+          "at_ms": 1798003534945,
+          "detail": {
+            "doing": "reading the chains, building the transaction"
+          },
+          "state": "queued"
+        },
+        {
+          "at_ms": 1798003535688,
+          "detail": {
+            "by": "the chain service (seqnet-chain): the gas-drop receipt proven and handed to the network's relayer, its sealed credit awaited, then the call proven with that one-time account paying the fee"
+          },
+          "state": "gas drop"
+        },
+        {
+          "at_ms": 1798005770602,
+          "detail": {
+            "block": 1024,
+            "by": "the chain service",
+            "tx_hash": "9cf9c728520007399d78889dff5725c6d17aabef176c059643f324c9dfeb49e9"
+          },
+          "state": "sent"
+        },
+        {
+          "at_ms": 1798005794183,
+          "state": "settled"
+        }
+      ],
+      "proving_ms": null,
+      "result": {
+        "account": 0,
+        "accounts": [
+          {
+            "account": "0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85",
+            "kind": "private_self",
+            "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a"
+          },
+          {
+            "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+            "kind": "pda",
+            "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+            "seed": "0x338a225f11449ef2a3db9901e5877fd3ddef4e2fb1a878126d14860a4e3231fc"
+          },
+          {
+            "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+            "kind": "pda",
+            "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+            "seed": "0xfc30e91c93b89aa95427bb1be285a37b0a4251eddebace608064da903be06ffc"
+          },
+          {
+            "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+            "kind": "pda",
+            "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+            "seed": "0x654340010fe07c911db8497d588ffcde331e7a8ababb0c6e7f38688121775f9d"
+          },
+          {
+            "account": "0x04cd45d216409fcc6b3be2963e798e0aeebd135defc374c0d448e6e614d14a0d",
+            "kind": "pda",
+            "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+            "seed": "0x187144a8b33d46814fe5e31ab6adb117a268704ad7ecddc8d88935b0728dca66"
+          },
+          {
+            "account": "0x658969a42a46f2576e7fee1a99b9e7055133b7cb71e794323cb52302f54af783",
+            "kind": "pda",
+            "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+            "seed": "0x67c10bcc90c48fff1abbdae71d0e4f805bccabdfaabfbd8c0c8485e99e976231"
+          },
+          {
+            "account": "0x6477ee9c5564790d4858f7709ae0d079f24cfb71d4694059c65d0056dec810e5",
+            "kind": "pda",
+            "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+            "seed": "0xb6e03940c8d43fb45c9b73953afe0831a2b25396eb04fe6095453a1bd9880100"
+          }
+        ],
+        "balance": "1000000000000000",
+        "block": 1024,
+        "fee_payer": "fee payer: a fresh one-time private account, credited (sealed) by the network's gas-drop relayer 0x067148f650c392e82a3da04d9596d11f058fa24def6c0c27293745267730979b (published at http://127.0.0.1:57123/relayer/gas-drop; inbox http://127.0.0.1:57123/relayer/gas-drop; 50000000 native LEZ per deposit, for: claim, burn) and swept in the claim's proof; the claim names that relayer, so the deposit's registered relay fee (the same amount whoever is named; without a relayer it goes to the configuration's fee recipient) is paid to it; the relayer learns a time, that account and the address you post from, never which deposit (reading its terms told the network's host this address prepares a claim, as the history reads do); --no-gas-drop pays from your own private account instead",
+        "gas_drop": {
+          "asked_before": [],
+          "credit": "44829672",
+          "job": "http://127.0.0.1:57123/relayer/gas-drop (job gas-drop-cd6efdc213344cb4703558dba09755f76699b31837e3c6f271bad16311b1adad.json)",
+          "one_time": "0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3",
+          "published_at": "http://127.0.0.1:57123/relayer/gas-drop",
+          "receipt_prove_s": 65.448769299,
+          "relayer": "0x067148f650c392e82a3da04d9596d11f058fa24def6c0c27293745267730979b",
+          "resumed": false,
+          "sealed": true,
+          "secs": 1432.673486675
+        },
+        "hidden": [
+          "the destination account (an alias appears)",
+          "the leaf index",
+          "the depositor",
+          "the private balance"
+        ],
+        "lez": {
+          "via": "the chain service",
+          "why": "a gas drop's one-time account pays the fee: the module's lez_core send (send_generic_private_transaction_with_accounts) names no other fee payer"
+        },
+        "made_by": "ferrata_bridge_module claim (the tool's claim with LEZ state); executed, proven and sent by LEZ's wallet library (seqnet-chain)",
+        "nullifier": "0xcd6efdc213344cb4703558dba09755f76699b31837e3c6f271bad16311b1adad",
+        "private": true,
+        "proof": {
+          "by": "LEZ's wallet library (send_privacy_preserving_tx_with_pre_check): executed and proven on this machine, verified by the sequencer",
+          "mode": "real",
+          "prove_ms": 797688,
+          "receipt_bytes": 223047,
+          "tx_bytes": 238643
+        },
+        "public_on_lez": [
+          "the nullifier N (its account)",
+          "the token and denomination",
+          "the root read",
+          "the relayer"
+        ],
+        "relayer": "0x067148f650c392e82a3da04d9596d11f058fa24def6c0c27293745267730979b",
+        "root_leaf_count": 1,
+        "settled": true,
+        "tx_hash": "9cf9c728520007399d78889dff5725c6d17aabef176c059643f324c9dfeb49e9",
+        "variant": "ClaimPrivately",
+        "what": "ClaimPrivately under root(cid, 1) (block 1024, transaction 9cf9c728520007399d78889dff5725c6d17aabef176c059643f324c9dfeb49e9)"
+      },
+      "run_by": "a thread of ferrata_bridge_module (its Qt thread stays free for the view's calls)",
+      "running": false,
+      "state": "settled",
+      "tx_hash": "9cf9c728520007399d78889dff5725c6d17aabef176c059643f324c9dfeb49e9"
+    },
+    {
+      "created_ms": 1798005805488,
+      "elapsed_ms": 696593,
+      "error": null,
+      "finished_ms": 1798006502081,
+      "id": 3,
+      "kind": "burn",
+      "params": {
+        "account": 0,
+        "amount": "1000000000000000",
+        "no_gas_drop": false,
+        "private": true,
+        "recipient": "0x166731df6644b5023eaefc0f62a1fe8a3d155497",
+        "release_delay_ms": 28800000
+      },
+      "phases": [
+        {
+          "at_ms": 1798005805488,
+          "detail": {
+            "doing": "reading the chains, building the transaction"
+          },
+          "state": "queued"
+        },
+        {
+          "at_ms": 1798005812014,
+          "detail": {
+            "by": "the chain service (seqnet-chain): the gas-drop receipt proven and handed to the network's relayer, its sealed credit awaited, then the call proven with that one-time account paying the fee"
+          },
+          "state": "gas drop"
+        },
+        {
+          "at_ms": 1798006487362,
+          "detail": {
+            "block": 1263,
+            "by": "the chain service",
+            "tx_hash": "0029949862f635961407fef00fa296187ebffe0d9efb64bc2248db1c9b31b0f3"
+          },
+          "state": "sent"
+        },
+        {
+          "at_ms": 1798006502081,
+          "state": "settled"
+        }
+      ],
+      "proving_ms": null,
+      "result": {
+        "account": 0,
+        "amount": "1000000000000000",
+        "balance": "0",
+        "block": 1263,
+        "burn_index": 0,
+        "fee_payer": "fee payer: the one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3 of a gas drop, from the 34484922 native LEZ its relayer's credit left after your claim; nothing is asked of any relayer, and on the zone the burn shows no link to that account or that claim; --no-gas-drop pays from your own private account instead",
+        "gas_drop": {
+          "left": "34484922",
+          "one_time": "0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3"
+        },
+        "hidden": [
+          "the holder (a private account: an alias appears)",
+          "the Ethereum recipient (encrypted in the memo)"
+        ],
+        "i": 0,
+        "lez": {
+          "via": "the chain service",
+          "why": "a gas drop's one-time account pays the fee: the module's lez_core send (send_generic_private_transaction_with_accounts) names no other fee payer"
+        },
+        "made_by": "ferrata_bridge_module burn (the note and the Burn message); executed, proven and sent by LEZ's wallet library (seqnet-chain)",
+        "private": true,
+        "proof": {
+          "by": "LEZ's wallet library (send_privacy_preserving_tx_with_pre_check): executed and proven on this machine, verified by the sequencer",
+          "mode": "real",
+          "prove_ms": 673230,
+          "receipt_bytes": 223047,
+          "tx_bytes": 237954
+        },
+        "public_on_lez": [
+          "the note: r, memo, mac, c_out (the recipient encrypted)",
+          "the token and denomination",
+          "the time"
+        ],
+        "recipient": "0x166731df6644b5023eaefc0f62a1fe8a3d155497",
+        "release_delay_ms": 28800000,
+        "settled": true,
+        "tx_hash": "0029949862f635961407fef00fa296187ebffe0d9efb64bc2248db1c9b31b0f3",
+        "what": "Burn (private) of /0 (block 1263, transaction 0029949862f635961407fef00fa296187ebffe0d9efb64bc2248db1c9b31b0f3)"
+      },
+      "run_by": "a thread of ferrata_bridge_module (its Qt thread stays free for the view's calls)",
+      "running": false,
+      "state": "settled",
+      "tx_hash": "0029949862f635961407fef00fa296187ebffe0d9efb64bc2248db1c9b31b0f3"
+    }
+  ],
+  "kept": "in the module's memory, while the module runs",
+  "kept_since_ms": 1798003386142,
+  "now_ms": 1798006537140,
+  "qt_debug_logging": false,
+  "running": null
+}

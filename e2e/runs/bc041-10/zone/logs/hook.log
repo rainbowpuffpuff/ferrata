@@ -1,0 +1,24 @@
+[hook 03:07:26] == fork
+[hook 03:07:28] ok: fork: Sepolia block 12393614 (2026-12-23T02:54:12Z, 795 s old), hash 0x558148f73e0d7fbd0e07f2b466e321c45ed4b8275a83c0850e7709ae591936ad, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 03:07:28] == zone: programs and the stand-in instance
+[hook 03:08:41] ok: zone: programs and the stand-in instance: attestation program 0x2a01b42b09… and bridge program 0xb6cafbf73b… deployed through LEZ's loader; stand-in instance 0x8931fd2086… (bootstrap slot 11853888); zone tip 26
+[hook 03:08:41] == vault deployed on the fork
+[hook 03:09:39] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B, FerrataVaultV040), configId 0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f; RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (VERSION 3.1.0, code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) kept: real proofs only; freeze authority 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65; checkpoint guest 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 03:09:39] == keys and the chain service
+[hook 03:09:42] ok: keys and the chain service: keystore keys for the relayer 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, the depositor 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC and the freeze authority 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65 (files in the key directory); seqnet-chain: {"holds_eth_key":false,"depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"}
+[hook 03:09:42] == Basecamp: the mini-app's round trip, then the recovery in a second, empty Basecamp
+[hook 03:09:43] Basecamp: /nix/store/hv3jz3fhvpyrrmjzzipvirg73i6xjkvf-logos-basecamp-dev; the round trip in it (inspector port 37612)
+[hook 04:28:37] Basecamp 1 (round trip): exit 143 in 4734 s: 
+[hook 04:28:37] kept after "" failed: the zone, the fork and the chain service stay up; waiting for <scratch>/work/resume.request or <scratch>/work/stop.request
+[hook 04:42:48] resume 1: from "the release" (records in basecamp/resume-1/)
+[hook 04:43:21] Basecamp 1, resume 1: exit 1: 3 passed, 17 failed 
+[hook 04:43:21] kept after "the session: the module at the chains, the relayer module started" failed: the zone, the fork and the chain service stay up; waiting for <scratch>/work/resume.request or <scratch>/work/stop.request
+[hook 04:47:41] resume 2: from "the release" (records in basecamp/resume-2/)
+[hook 04:49:09] Basecamp 1, resume 2: exit 1: 16 passed, 4 failed 
+[hook 04:49:09] kept after "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" failed: the zone, the fork and the chain service stay up; waiting for <scratch>/work/resume.request or <scratch>/work/stop.request
+[hook 04:50:10] resume 3: from "the release" (records in basecamp/resume-3/)
+[hook 04:52:31] Basecamp 1, resume 3: exit 1: 16 passed, 4 failed 
+[hook 04:52:37] ethtxs.py failed:   File "<repo>/e2e/seqnet/ethtxs.py", line 20, in rpc
+    raise RuntimeError(f"{method}: {out['error']}")
+RuntimeError: eth_getBlockTransactionCountByNumber: {'code': -32603, 'message': 'Fork Error: Transport(HttpError(HttpError { status: 403, body: "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32602,\\"message\\":\\"Archive requests require a personal token. Get one at: https://www.allnodes.com/publicnode\\"},\\"id\\":75}\\n" }))'}
+[hook 04:52:43] STOP in "Basecamp: the mini-app's round trip, then the recovery in a second, empty Basecamp": the round trip in Basecamp failed (basecamp/basecamp-run.log, basecamp/events.jsonl)

@@ -1,0 +1,77 @@
+{
+  "loaded": {
+    "keystore_module": {
+      "was": "Load",
+      "load_ms": 582
+    },
+    "signer_manager_module": {
+      "was": "Load",
+      "load_ms": 569
+    },
+    "eth_rpc_module": {
+      "was": "Load",
+      "load_ms": 702
+    },
+    "fee_module": {
+      "was": "Load",
+      "load_ms": 63
+    },
+    "tx_sender_module": {
+      "was": "Load",
+      "load_ms": 605
+    },
+    "evm_keystore_cli": {
+      "was": "Load",
+      "load_ms": 550
+    },
+    "lez_core": {
+      "was": "Load",
+      "load_ms": 551
+    },
+    "ferrata_relayer_module": {
+      "was": "Load",
+      "load_ms": 581
+    },
+    "ferrata_bridge_module": {
+      "was": "Unload",
+      "load_ms": 72
+    },
+    "evm_signer_ui": {
+      "was": "Load",
+      "load_ms": 542
+    }
+  },
+  "versions": {
+    "keystore_module": "0.2.0",
+    "signer_manager_module": "0.2.0",
+    "eth_rpc_module": "0.2.0",
+    "fee_module": "0.2.0",
+    "tx_sender_module": "0.2.0",
+    "evm_keystore_cli": "0.2.0",
+    "ferrata_relayer_module": {
+      "lez_wallet": false,
+      "methods": [
+        "version",
+        "run",
+        "start",
+        "status",
+        "stop",
+        "custody"
+      ],
+      "module": "ferrata_relayer_module",
+      "relayer": {
+        "commit": "208dde360891d4092428eb1934091a887a2009aa",
+        "crate": "ferrata-cli",
+        "daemon": "ferrata_cli::relayerd (the ferrata-relayer binary's code)",
+        "features": [],
+        "lez": "v0.4.0-rc1 3478211",
+        "source_sha256": "e319427086fe9dde24c4593cbfb4d4e6af9931cf646a8d02001548d13105a140",
+        "version": "0.1.0"
+      },
+      "version": "0.1.0",
+      "zones": [
+        "devnet"
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+[crown-b] crown STAND-IN: vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516, configId 0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90, instance 0x8931fd20864c5d25b3d639eb51ce806b18f2ec79c7f8a1de7585daa511d7150e
+[crown-b] stage 1 finality update (block 12394181) Open (step 1)     applied        gas   1997200 block  261 +  4.4s 5881ec5ea0bb6b9387fe7b6a19d676e0b0887d5eb59c0ba0e51bdb4330f3298b
+[crown-b] stage 1 finality update (block 12394181) Miller (step 2)   applied        gas   3305354 block  263 +  3.8s 625589537991b572a44a056f95b1b8dc2a8f9cdf3fd1df2d14f4de6b2c0eb061
+[crown-b] stage 1 finality update (block 12394181) Finish (step 3)   applied        gas   3721143 block  264 +  4.0s bb4d9c7ae7d3b01cdd05571ea4e1dd25c092683d606d336e68a6719a08f1fb18
+[crown-b] bridge Init (pairing: configId in the vault's slot 2)      applied        gas    224414 block  266 +  6.1s d55d85c28df3eb53625fb85fbb9eaeefdbd71b6d2c3026a89fe9cc4036c938d9
+[crown-b] ETH schedule 0 announced and effective at 1798001833
+[crown-b] bridge Register ETH (registry entry, schedules 0 and 1, leaf count) applied        gas    464974 block  268 +  5.2s a4a245509f3e2b91d90ac6338b0cb26840dfabc5204ca6d9a0dbc2e765f1a67d
+[crown-b] token(cid, ETH): 1 schedule(s), known until leaf 1
+[crown-b] bridge ImportRoot n=1 (stage 1, block 12394181)            applied        gas    306977 block  270 +  4.2s 74381e63f5220a1851bce464e576a19e9fcaec94650b0cbffef58d26e758c3f3
+[crown-b] blocks 24..=271 (T1 0xb80f5af656bc69b469dc2d54b422f28eba5267c10f25804d43d52ea88eeb708f); 0 burn note(s) written to <work>/notes.json

@@ -1,0 +1,100 @@
+  [32m✓[0m Basecamp opens the mini-app
+  [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)
+  [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module
+  [32m✓[0m the session: the module at the chains, the relayer module started
+  [32m✓[0m connect: the account and both sides' balances
+  [32m✓[0m registry before the operator's first import
+  [32m✓[0m deposit: private, approved in evm_signer_ui
+  [32m✓[0m positions before the import (recovery from the seed)
+  [32m✓[0m the operator's import and the fee for the private account (not the user's steps)
+  [32m✓[0m the private claim, once its random delay has passed (proven by lez_core)
+  [32m✓[0m the private burn to a fresh address (proven by lez_core)
+  [32m✓[0m the checkpoint's input and its real proof started (the operator's prover)
+  [32m✓[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui
+  [32m✓[0m admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet
+  [32m✓[0m admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)
+  [32m✓[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+resume 1:   [32m✓[0m Basecamp opens the mini-app
+resume 1:   [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)
+resume 1:   [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module
+resume 1:   [31m✗[0m the session: the module at the chains, the relayer module started
+resume 1:     check failed: wallet lez (the user's LEZ wallet in lez_core): lez_core did not close its wallet (lez_core.close: lez_core.close did not answer: PluginCallFailed { plugin: "lez_core", method: "close", message: "unknown method 'close'" }; `close` is modules/patches/lez_core-cc73ebf-close.patch)
+resume 1:   [31m✗[0m connect: the account and both sides' balances
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m registry before the operator's first import
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m deposit: private, approved in evm_signer_ui
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m positions before the import (recovery from the seed)
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m the operator's import and the fee for the private account (not the user's steps)
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m the private claim, once its random delay has passed (proven by lez_core)
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m the private burn to a fresh address (proven by lez_core)
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m the checkpoint's input and its real proof started (the operator's prover)
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m positions, registry and privacy after the round trip
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 1:   [31m✗[0m records: the view's calls, the module's reports, the relayer's lines, the sender's live sends
+resume 1:     not run: "the session: the module at the chains, the relayer module started" failed
+resume 2:   [32m✓[0m Basecamp opens the mini-app
+resume 2:   [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)
+resume 2:   [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module
+resume 2:   [32m✓[0m the session: the module at the chains, the relayer module started
+resume 2:   [32m✓[0m connect: the account and both sides' balances
+resume 2:   [32m✓[0m registry before the operator's first import
+resume 2:   [32m✓[0m deposit: private, approved in evm_signer_ui
+resume 2:   [32m✓[0m positions before the import (recovery from the seed)
+resume 2:   [32m✓[0m the operator's import and the fee for the private account (not the user's steps)
+resume 2:   [32m✓[0m the private claim, once its random delay has passed (proven by lez_core)
+resume 2:   [32m✓[0m the private burn to a fresh address (proven by lez_core)
+resume 2:   [32m✓[0m the checkpoint's input and its real proof started (the operator's prover)
+resume 2:   [32m✓[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui
+resume 2:   [32m✓[0m admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet
+resume 2:   [32m✓[0m admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)
+resume 2:   [32m✓[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+resume 2:   [31m✗[0m the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui
+resume 2:   [31m✗[0m positions, registry and privacy after the round trip
+resume 2:     not run: "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" failed
+resume 2:   [31m✗[0m admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui
+resume 2:     not run: "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" failed
+resume 2:   [31m✗[0m records: the view's calls, the module's reports, the relayer's lines, the sender's live sends
+resume 2:     not run: "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" failed
+resume 3:   [32m✓[0m Basecamp opens the mini-app
+resume 3:   [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)
+resume 3:   [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module
+resume 3:   [32m✓[0m the session: the module at the chains, the relayer module started
+resume 3:   [32m✓[0m connect: the account and both sides' balances
+resume 3:   [32m✓[0m registry before the operator's first import
+resume 3:   [32m✓[0m deposit: private, approved in evm_signer_ui
+resume 3:   [32m✓[0m positions before the import (recovery from the seed)
+resume 3:   [32m✓[0m the operator's import and the fee for the private account (not the user's steps)
+resume 3:   [32m✓[0m the private claim, once its random delay has passed (proven by lez_core)
+resume 3:   [32m✓[0m the private burn to a fresh address (proven by lez_core)
+resume 3:   [32m✓[0m the checkpoint's input and its real proof started (the operator's prover)
+resume 3:   [32m✓[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui
+resume 3:   [32m✓[0m admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet
+resume 3:   [32m✓[0m admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)
+resume 3:   [32m✓[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+resume 3:   [31m✗[0m the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui
+resume 3:     check failed: the release is held by its random delay
+resume 3:   [31m✗[0m positions, registry and privacy after the round trip
+resume 3:     not run: "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" failed
+resume 3:   [31m✗[0m admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui
+resume 3:     not run: "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" failed
+resume 3:   [31m✗[0m records: the view's calls, the module's reports, the relayer's lines, the sender's live sends
+resume 3:     not run: "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" failed

@@ -1,0 +1,1244 @@
+{
+ "fresh": "0x82fdf424f788ce2c7f47750fa37ceef323f0f30f",
+ "approvals": [
+  {
+   "tag": "s01-deposit",
+   "name": "deposit",
+   "handle": "smh_87b242248647fbf12c82d7734d9486331",
+   "requester": "tx_sender_module",
+   "status": "Approved — 1 item signed"
+  },
+  {
+   "tag": "s02-vault-freeze",
+   "name": "vault-freeze",
+   "handle": "smh_39256901ee959803c3b8a8d072489c642",
+   "requester": "tx_sender_module",
+   "status": "Approved — 1 item signed"
+  },
+  {
+   "tag": "s03-vault-lift",
+   "name": "vault-lift",
+   "handle": "smh_ccc8de1302e399c9f28ca88c1b59ce773",
+   "requester": "tx_sender_module",
+   "status": "Approved — 1 item signed"
+  },
+  {
+   "tag": "s04-relayer-submitCandidate",
+   "name": "relayer-submitCandidate",
+   "handle": "smh_7c9bee3c11d344b5149b65d27a14244b4",
+   "requester": "tx_sender_module",
+   "status": "Approved — 1 item signed"
+  },
+  {
+   "tag": "s05-relayer-finalizeAttested",
+   "name": "relayer-finalizeAttested",
+   "handle": "smh_13da4d2407cc024764b433b4a80ebdaa5",
+   "requester": "tx_sender_module",
+   "status": "Approved — 1 item signed"
+  }
+ ],
+ "relayerSince": 4,
+ "depositApproval": {
+  "handle": "smh_87b242248647fbf12c82d7734d9486331",
+  "bundle_id": "bb823e0394439ae6659f5b3e8284f6b81e05082c73fcc2b0e072682452887faf",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "deposit",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T03:11:26.296Z",
+  "sections": {
+   "sectionRequester": [
+    "Requested by: tx_sender_module"
+   ],
+   "claimLine": [
+    "Purpose (claimed by the requester): Ferrata Bridge deposit: denomination 0 of ETH to a private LEZ account (hidden in the commitment) (vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516 on chain 11155111) [asked by ferrata_bridge_module]"
+   ],
+   "noClaimLine": [
+    ""
+   ],
+   "sectionSigned": [
+    "What you are signing"
+   ],
+   "renderLine": [
+    "Account: 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "Commitment: bb823e0394439ae6659f5b3e8284f6b81e05082c73fcc2b0e072682452887faf",
+    "1 item(s) to sign:",
+    "  [1] Transaction on chain 11155111",
+    "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+    "      Value: 0x38f504e10a000 (1002000000000000)",
+    "      Nonce: 0x7c69 (31849)",
+    "      Gas limit: 0x49f99 (303001)",
+    "      Max fee per gas: 284611022 wei (0.284611022 gwei)",
+    "      Max priority fee per gas: 20000000 wei (0.02 gwei)",
+    "      Fee at most: 86237424277022 wei (0.000086237424277022 of the native coin)",
+    "      Selector: 0xf7edb857",
+    "      Data: 0xf7edb8570000000000000000000000000000000000000000000000000000000000000000a421c67a1128eca72fe990ac38e1cca441643b358e3740d204409386cb10ed320000000000000000000000000000000000000000000000000000000000000000"
+   ],
+   "sectionInterpretation": [
+    "What this signer makes of section 2"
+   ],
+   "interpretationLine": [
+    "Interpreted: unavailable — selector 0xf7edb857 could not be resolved",
+    "  Sends 0.001002 of the native coin with this call (value 1002000000000000 wei).",
+    "  ! Neither this contract nor this selector is known."
+   ],
+   "noInterpretationLine": [
+    ""
+   ],
+   "signerLine": [
+    "Signs with: This device (Keystore) — asks for the account's password"
+   ]
+  },
+  "view_named": "smh_87b242248647fbf12c82d7734d9486331",
+  "same_as_the_view_named": true,
+  "after": {
+   "status": "Approved — 1 item signed",
+   "error": "",
+   "queue": 0
+  }
+ },
+ "deposit": "Deposited 0.001 ETH to a private account (/0): transaction 0x213d46…ab5f9f in block 12393623, position #0, sent through Logos Core's tx_sender_module after your approval (request snd_smh_87b242248647fbf12c82d7734d9486331). Public on Ethereum: the depositor address, the token, the denomination and fees, the time, the commitment C. Hidden: the LEZ destination (C commits to it).",
+ "leaf": 0,
+ "depositTx": "0x213d46f07708fed1c8a58fc633005998be0ab8337dc1187321a1e18deaab5f9f",
+ "import": {
+  "import": "applied",
+  "fixture_block": 12393623,
+  "steps": [
+   {
+    "step": "bridge Init (pairing: configId in the vault's slot 2)",
+    "status": "applied"
+   },
+   {
+    "step": "bridge Register ETH (registry entry, schedules 0 and 1, leaf count)",
+    "status": "applied"
+   },
+   {
+    "step": "bridge ImportRoot n=1 (stage 1, block 12393623)",
+    "status": "applied"
+   }
+  ]
+ },
+ "fund": {
+  "fund": [
+   {
+    "step": "faucet public transfer (stand-in for the gas drop)",
+    "tx": "57cdaf598bf0a023b5d23f167107063a3647d72ee8075c5ad68fc9188540ce45",
+    "amount": "3000000000000",
+    "fee_paid_in_the_proof": null
+   },
+   {
+    "step": "the user's private transfer public /0 -> private /0 (proven by LEZ's wallet)",
+    "tx": "e147b725f28ce35e90867e5f82827c7bd9458cd82b46a7252b3b55a33d018972",
+    "amount": "2000000000000",
+    "fee_paid_in_the_proof": "0"
+   }
+  ]
+ },
+ "claimJob": {
+  "created_ms": 1797996115523,
+  "elapsed_ms": 766602,
+  "error": null,
+  "finished_ms": 1797996882125,
+  "id": 2,
+  "kind": "claim",
+  "params": {
+   "leaf_index": 0,
+   "no_gas_drop": true,
+   "private": true
+  },
+  "phases": [
+   {
+    "at_ms": 1797996115523,
+    "detail": {
+     "doing": "reading the chains, building the transaction"
+    },
+    "state": "queued"
+   },
+   {
+    "at_ms": 1797996116513,
+    "detail": {
+     "by": "lez_core.send_generic_private_transaction_with_accounts: LEZ's wallet executes and proves it inside Logos Core, then sends it",
+     "synced_to": 291
+    },
+    "state": "proving"
+   },
+   {
+    "at_ms": 1797996802558,
+    "detail": {
+     "by": "lez_core",
+     "prove_ms": 686037,
+     "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7",
+     "waiting_for": "the block that applies it"
+    },
+    "state": "sent"
+   },
+   {
+    "at_ms": 1797996882125,
+    "state": "settled"
+   }
+  ],
+  "proving_ms": 686045,
+  "result": {
+   "account": 0,
+   "accounts": [
+    {
+     "account": "0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85",
+     "kind": "private_self",
+     "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a"
+    },
+    {
+     "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+     "kind": "pda",
+     "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+     "seed": "0x338a225f11449ef2a3db9901e5877fd3ddef4e2fb1a878126d14860a4e3231fc"
+    },
+    {
+     "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+     "kind": "pda",
+     "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+     "seed": "0xfc30e91c93b89aa95427bb1be285a37b0a4251eddebace608064da903be06ffc"
+    },
+    {
+     "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+     "kind": "pda",
+     "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+     "seed": "0x654340010fe07c911db8497d588ffcde331e7a8ababb0c6e7f38688121775f9d"
+    },
+    {
+     "account": "0x04cd45d216409fcc6b3be2963e798e0aeebd135defc374c0d448e6e614d14a0d",
+     "kind": "pda",
+     "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+     "seed": "0x187144a8b33d46814fe5e31ab6adb117a268704ad7ecddc8d88935b0728dca66"
+    },
+    {
+     "account": "0x658969a42a46f2576e7fee1a99b9e7055133b7cb71e794323cb52302f54af783",
+     "kind": "pda",
+     "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+     "seed": "0x67c10bcc90c48fff1abbdae71d0e4f805bccabdfaabfbd8c0c8485e99e976231"
+    }
+   ],
+   "balance": "1000000000000000",
+   "block": 521,
+   "fee_payer": "fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a relayer's gas drop avoids that (on by default when the network publishes a relayer; --gas-drop-inbox names one)",
+   "gas_drop": null,
+   "hidden": [
+    "the destination account (an alias appears)",
+    "the leaf index",
+    "the depositor",
+    "the private balance"
+   ],
+   "lez": {
+    "applied_per_the_chain_service": {
+     "block": 521,
+     "hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7",
+     "private": true,
+     "read_by": "seqnet-chain (LEZ's wallet library's sequencer client: getBlockRange until the hash appears)",
+     "receipt_bytes": 223047,
+     "reverted": false,
+     "tx_bytes": 238481,
+     "visible_bridge_calls": [
+      "Read",
+      "Issue"
+     ]
+    },
+    "attempts": [
+     {
+      "accounts": [
+       "{\"account_id\":\"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85\",\"kind\":\"private_owned\"}",
+       "{\"account_id\":\"0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x338a225f11449ef2a3db9901e5877fd3ddef4e2fb1a878126d14860a4e3231fc\"}",
+       "{\"account_id\":\"0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xfc30e91c93b89aa95427bb1be285a37b0a4251eddebace608064da903be06ffc\"}",
+       "{\"account_id\":\"0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x654340010fe07c911db8497d588ffcde331e7a8ababb0c6e7f38688121775f9d\"}",
+       "{\"account_id\":\"0x04cd45d216409fcc6b3be2963e798e0aeebd135defc374c0d448e6e614d14a0d\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x187144a8b33d46814fe5e31ab6adb117a268704ad7ecddc8d88935b0728dca66\"}",
+       "{\"account_id\":\"0x658969a42a46f2576e7fee1a99b9e7055133b7cb71e794323cb52302f54af783\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x67c10bcc90c48fff1abbdae71d0e4f805bccabdfaabfbd8c0c8485e99e976231\"}"
+      ],
+      "attempt": "authorizing as LEZ's wallet API (the patched lez_core)",
+      "kind": "send",
+      "ms": 686037,
+      "reply": {
+       "dry_run": null,
+       "error": "",
+       "fee": {
+        "kind": "private",
+        "payer": "Ezz73Y9kCtDTQTqBWAzFsRQVm4xvRZ4ZntqedNLFwKRW",
+        "refund_to": null,
+        "reserve": "10338094",
+        "tip": "0"
+       },
+       "is_dry_run": false,
+       "secrets": [
+        "3b6b71253e7633fd26a8075fc994f5716d6d6011da59851daf2163d1d5552081"
+       ],
+       "success": true,
+       "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7"
+      },
+      "sync": {
+       "ms": 506,
+       "rc": "0",
+       "to": 291
+      },
+      "what": "ClaimPrivately of leaf 0"
+     }
+    ],
+    "poll_transaction_status": {
+     "found": true,
+     "kind": "poll",
+     "ms": 11,
+     "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7"
+    },
+    "program_bin_sha256": "0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+    "synced_to": 291,
+    "via": "lez_core"
+   },
+   "made_by": "ferrata_bridge_module claim (the tool's claim with LEZ state); executed, proven and sent by LEZ's wallet inside Logos Core (lez_core)",
+   "nullifier": "0xcd6efdc213344cb4703558dba09755f76699b31837e3c6f271bad16311b1adad",
+   "private": true,
+   "proof": {
+    "by": "LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer",
+    "mode": "real",
+    "prove_ms": 686037,
+    "receipt_bytes": 223047,
+    "tx_bytes": 238481
+   },
+   "public_on_lez": [
+    "the nullifier N (its account)",
+    "the token and denomination",
+    "the root read",
+    "the relayer"
+   ],
+   "relayer": null,
+   "root_leaf_count": 1,
+   "settled": true,
+   "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7",
+   "variant": "ClaimPrivately",
+   "what": "ClaimPrivately under root(cid, 1) (block 521, transaction c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7)"
+  },
+  "run_by": "a thread of ferrata_bridge_module (its Qt thread stays free for the view's calls)",
+  "running": false,
+  "state": "settled",
+  "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7"
+ },
+ "claim": {
+  "account": 0,
+  "accounts": [
+   {
+    "account": "0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85",
+    "kind": "private_self",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a"
+   },
+   {
+    "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+    "kind": "pda",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+    "seed": "0x338a225f11449ef2a3db9901e5877fd3ddef4e2fb1a878126d14860a4e3231fc"
+   },
+   {
+    "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+    "kind": "pda",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+    "seed": "0xfc30e91c93b89aa95427bb1be285a37b0a4251eddebace608064da903be06ffc"
+   },
+   {
+    "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+    "kind": "pda",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+    "seed": "0x654340010fe07c911db8497d588ffcde331e7a8ababb0c6e7f38688121775f9d"
+   },
+   {
+    "account": "0x04cd45d216409fcc6b3be2963e798e0aeebd135defc374c0d448e6e614d14a0d",
+    "kind": "pda",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+    "seed": "0x187144a8b33d46814fe5e31ab6adb117a268704ad7ecddc8d88935b0728dca66"
+   },
+   {
+    "account": "0x658969a42a46f2576e7fee1a99b9e7055133b7cb71e794323cb52302f54af783",
+    "kind": "pda",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+    "seed": "0x67c10bcc90c48fff1abbdae71d0e4f805bccabdfaabfbd8c0c8485e99e976231"
+   }
+  ],
+  "balance": "1000000000000000",
+  "block": 521,
+  "fee_payer": "fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a relayer's gas drop avoids that (on by default when the network publishes a relayer; --gas-drop-inbox names one)",
+  "gas_drop": null,
+  "hidden": [
+   "the destination account (an alias appears)",
+   "the leaf index",
+   "the depositor",
+   "the private balance"
+  ],
+  "lez": {
+   "applied_per_the_chain_service": {
+    "block": 521,
+    "hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7",
+    "private": true,
+    "read_by": "seqnet-chain (LEZ's wallet library's sequencer client: getBlockRange until the hash appears)",
+    "receipt_bytes": 223047,
+    "reverted": false,
+    "tx_bytes": 238481,
+    "visible_bridge_calls": [
+     "Read",
+     "Issue"
+    ]
+   },
+   "attempts": [
+    {
+     "accounts": [
+      "{\"account_id\":\"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85\",\"kind\":\"private_owned\"}",
+      "{\"account_id\":\"0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x338a225f11449ef2a3db9901e5877fd3ddef4e2fb1a878126d14860a4e3231fc\"}",
+      "{\"account_id\":\"0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xfc30e91c93b89aa95427bb1be285a37b0a4251eddebace608064da903be06ffc\"}",
+      "{\"account_id\":\"0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x654340010fe07c911db8497d588ffcde331e7a8ababb0c6e7f38688121775f9d\"}",
+      "{\"account_id\":\"0x04cd45d216409fcc6b3be2963e798e0aeebd135defc374c0d448e6e614d14a0d\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x187144a8b33d46814fe5e31ab6adb117a268704ad7ecddc8d88935b0728dca66\"}",
+      "{\"account_id\":\"0x658969a42a46f2576e7fee1a99b9e7055133b7cb71e794323cb52302f54af783\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x67c10bcc90c48fff1abbdae71d0e4f805bccabdfaabfbd8c0c8485e99e976231\"}"
+     ],
+     "attempt": "authorizing as LEZ's wallet API (the patched lez_core)",
+     "kind": "send",
+     "ms": 686037,
+     "reply": {
+      "dry_run": null,
+      "error": "",
+      "fee": {
+       "kind": "private",
+       "payer": "Ezz73Y9kCtDTQTqBWAzFsRQVm4xvRZ4ZntqedNLFwKRW",
+       "refund_to": null,
+       "reserve": "10338094",
+       "tip": "0"
+      },
+      "is_dry_run": false,
+      "secrets": [
+       "3b6b71253e7633fd26a8075fc994f5716d6d6011da59851daf2163d1d5552081"
+      ],
+      "success": true,
+      "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7"
+     },
+     "sync": {
+      "ms": 506,
+      "rc": "0",
+      "to": 291
+     },
+     "what": "ClaimPrivately of leaf 0"
+    }
+   ],
+   "poll_transaction_status": {
+    "found": true,
+    "kind": "poll",
+    "ms": 11,
+    "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7"
+   },
+   "program_bin_sha256": "0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+   "synced_to": 291,
+   "via": "lez_core"
+  },
+  "made_by": "ferrata_bridge_module claim (the tool's claim with LEZ state); executed, proven and sent by LEZ's wallet inside Logos Core (lez_core)",
+  "nullifier": "0xcd6efdc213344cb4703558dba09755f76699b31837e3c6f271bad16311b1adad",
+  "private": true,
+  "proof": {
+   "by": "LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer",
+   "mode": "real",
+   "prove_ms": 686037,
+   "receipt_bytes": 223047,
+   "tx_bytes": 238481
+  },
+  "public_on_lez": [
+   "the nullifier N (its account)",
+   "the token and denomination",
+   "the root read",
+   "the relayer"
+  ],
+  "relayer": null,
+  "root_leaf_count": 1,
+  "settled": true,
+  "tx_hash": "c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7",
+  "variant": "ClaimPrivately",
+  "what": "ClaimPrivately under root(cid, 1) (block 521, transaction c7c6d19974eed9c6443a1b194ef9a2b83df7ec3fb7a568f9643630b29902c0e7)"
+ },
+ "burnJob": {
+  "created_ms": 1797996896649,
+  "elapsed_ms": 554068,
+  "error": null,
+  "finished_ms": 1797997450717,
+  "id": 3,
+  "kind": "burn",
+  "params": {
+   "account": 0,
+   "amount": "1000000000000000",
+   "no_gas_drop": true,
+   "private": true,
+   "recipient": "0x82fdf424f788ce2c7f47750fa37ceef323f0f30f",
+   "release_delay_ms": 25200000
+  },
+  "phases": [
+   {
+    "at_ms": 1797996896649,
+    "detail": {
+     "doing": "reading the chains, building the transaction"
+    },
+    "state": "queued"
+   },
+   {
+    "at_ms": 1797996897209,
+    "detail": {
+     "by": "lez_core.send_generic_private_transaction_with_accounts: LEZ's wallet executes and proves it inside Logos Core, then sends it",
+     "synced_to": 551
+    },
+    "state": "proving"
+   },
+   {
+    "at_ms": 1797997438572,
+    "detail": {
+     "by": "lez_core",
+     "prove_ms": 541362,
+     "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276",
+     "waiting_for": "the block that applies it"
+    },
+    "state": "sent"
+   },
+   {
+    "at_ms": 1797997450717,
+    "state": "settled"
+   }
+  ],
+  "proving_ms": 541363,
+  "result": {
+   "account": 0,
+   "amount": "1000000000000000",
+   "balance": "0",
+   "block": 733,
+   "burn_index": 0,
+   "fee_payer": null,
+   "gas_drop": null,
+   "hidden": [
+    "the holder (a private account: an alias appears)",
+    "the Ethereum recipient (encrypted in the memo)"
+   ],
+   "i": 0,
+   "lez": {
+    "applied_per_the_chain_service": {
+     "block": 733,
+     "hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276",
+     "private": true,
+     "read_by": "seqnet-chain (LEZ's wallet library's sequencer client: getBlockRange until the hash appears)",
+     "receipt_bytes": 223047,
+     "reverted": false,
+     "tx_bytes": 237954,
+     "visible_bridge_calls": [
+      "Burn"
+     ]
+    },
+    "attempts": [
+     {
+      "accounts": [
+       "{\"account_id\":\"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85\",\"kind\":\"private_owned\"}",
+       "{\"account_id\":\"0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xfc30e91c93b89aa95427bb1be285a37b0a4251eddebace608064da903be06ffc\"}",
+       "{\"account_id\":\"0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x654340010fe07c911db8497d588ffcde331e7a8ababb0c6e7f38688121775f9d\"}",
+       "{\"account_id\":\"0x3da45aeffa540b57ed110a8bdb3f566652ccf0df0269e851425686af860fbdbb\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xde37e5c08b3525cfe14d3578438fff7c1109ee5f08e1e568cadfbe7faf8176e8\"}"
+      ],
+      "attempt": "authorizing as LEZ's wallet API (the patched lez_core)",
+      "kind": "send",
+      "ms": 541362,
+      "reply": {
+       "dry_run": null,
+       "error": "",
+       "fee": {
+        "kind": "private",
+        "payer": "Ezz73Y9kCtDTQTqBWAzFsRQVm4xvRZ4ZntqedNLFwKRW",
+        "refund_to": null,
+        "reserve": "9786478",
+        "tip": "0"
+       },
+       "is_dry_run": false,
+       "secrets": [
+        "e72a98404cfc4fcf341d6add4a4a1c2aa60ce7a5516a127b9a69a69199f72e64"
+       ],
+       "success": true,
+       "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276"
+      },
+      "sync": {
+       "ms": 0,
+       "rc": "0",
+       "to": 551
+      },
+      "what": "Burn (private) with tag counter 0"
+     }
+    ],
+    "poll_transaction_status": {
+     "found": true,
+     "kind": "poll",
+     "ms": 6,
+     "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276"
+    },
+    "program_bin_sha256": "0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+    "synced_to": 551,
+    "via": "lez_core"
+   },
+   "made_by": "ferrata_bridge_module burn (the note and the Burn message); executed, proven and sent by LEZ's wallet inside Logos Core (lez_core)",
+   "private": true,
+   "proof": {
+    "by": "LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer",
+    "mode": "real",
+    "prove_ms": 541362,
+    "receipt_bytes": 223047,
+    "tx_bytes": 237954
+   },
+   "public_on_lez": [
+    "the note: r, memo, mac, c_out (the recipient encrypted)",
+    "the token and denomination",
+    "the time"
+   ],
+   "recipient": "0x82fdf424f788ce2c7f47750fa37ceef323f0f30f",
+   "release_delay_ms": 25200000,
+   "settled": true,
+   "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276",
+   "what": "Burn (private) of /0 (block 733, transaction 82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276)"
+  },
+  "run_by": "a thread of ferrata_bridge_module (its Qt thread stays free for the view's calls)",
+  "running": false,
+  "state": "settled",
+  "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276"
+ },
+ "burn": {
+  "account": 0,
+  "amount": "1000000000000000",
+  "balance": "0",
+  "block": 733,
+  "burn_index": 0,
+  "fee_payer": null,
+  "gas_drop": null,
+  "hidden": [
+   "the holder (a private account: an alias appears)",
+   "the Ethereum recipient (encrypted in the memo)"
+  ],
+  "i": 0,
+  "lez": {
+   "applied_per_the_chain_service": {
+    "block": 733,
+    "hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276",
+    "private": true,
+    "read_by": "seqnet-chain (LEZ's wallet library's sequencer client: getBlockRange until the hash appears)",
+    "receipt_bytes": 223047,
+    "reverted": false,
+    "tx_bytes": 237954,
+    "visible_bridge_calls": [
+     "Burn"
+    ]
+   },
+   "attempts": [
+    {
+     "accounts": [
+      "{\"account_id\":\"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85\",\"kind\":\"private_owned\"}",
+      "{\"account_id\":\"0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xfc30e91c93b89aa95427bb1be285a37b0a4251eddebace608064da903be06ffc\"}",
+      "{\"account_id\":\"0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0x654340010fe07c911db8497d588ffcde331e7a8ababb0c6e7f38688121775f9d\"}",
+      "{\"account_id\":\"0x3da45aeffa540b57ed110a8bdb3f566652ccf0df0269e851425686af860fbdbb\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xde37e5c08b3525cfe14d3578438fff7c1109ee5f08e1e568cadfbe7faf8176e8\"}"
+     ],
+     "attempt": "authorizing as LEZ's wallet API (the patched lez_core)",
+     "kind": "send",
+     "ms": 541362,
+     "reply": {
+      "dry_run": null,
+      "error": "",
+      "fee": {
+       "kind": "private",
+       "payer": "Ezz73Y9kCtDTQTqBWAzFsRQVm4xvRZ4ZntqedNLFwKRW",
+       "refund_to": null,
+       "reserve": "9786478",
+       "tip": "0"
+      },
+      "is_dry_run": false,
+      "secrets": [
+       "e72a98404cfc4fcf341d6add4a4a1c2aa60ce7a5516a127b9a69a69199f72e64"
+      ],
+      "success": true,
+      "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276"
+     },
+     "sync": {
+      "ms": 0,
+      "rc": "0",
+      "to": 551
+     },
+     "what": "Burn (private) with tag counter 0"
+    }
+   ],
+   "poll_transaction_status": {
+    "found": true,
+    "kind": "poll",
+    "ms": 6,
+    "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276"
+   },
+   "program_bin_sha256": "0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+   "synced_to": 551,
+   "via": "lez_core"
+  },
+  "made_by": "ferrata_bridge_module burn (the note and the Burn message); executed, proven and sent by LEZ's wallet inside Logos Core (lez_core)",
+  "private": true,
+  "proof": {
+   "by": "LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer",
+   "mode": "real",
+   "prove_ms": 541362,
+   "receipt_bytes": 223047,
+   "tx_bytes": 237954
+  },
+  "public_on_lez": [
+   "the note: r, memo, mac, c_out (the recipient encrypted)",
+   "the token and denomination",
+   "the time"
+  ],
+  "recipient": "0x82fdf424f788ce2c7f47750fa37ceef323f0f30f",
+  "release_delay_ms": 25200000,
+  "settled": true,
+  "tx_hash": "82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276",
+  "what": "Burn (private) of /0 (block 733, transaction 82576bc98370acb7de38288926be7e905bc313b385371434353a1dff63601276)"
+ },
+ "checkpoint": {
+  "burnCount": 1,
+  "burnRoot": "0x01b4667323e8c525aee91ed5fd9a0ac6b9d01488f06064a5191093fdfea61ccb",
+  "parentState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+  "newState": "0xc0e86c7c806e2db0b296652af94a8afe0ead646d81754f678b9da10a5a3284e5",
+  "zone_txs": 36,
+  "zone_blocks": 30,
+  "proving": true
+ },
+ "freezeApproval": {
+  "handle": "smh_39256901ee959803c3b8a8d072489c642",
+  "bundle_id": "4b47b7fc01845dd56adc5bafc8ffa2e7b635b9b13e53cc87661eebd7f5ee5539",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "vault-freeze",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T03:45:33.122Z",
+  "sections": {
+   "sectionRequester": [
+    "Requested by: tx_sender_module"
+   ],
+   "claimLine": [
+    "Purpose (claimed by the requester): Ferrata bridge admin (freeze_authority): freeze deposits of 0x0000000000000000000000000000000000000000 (vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516 on chain 11155111) [asked by ferrata_bridge_module]"
+   ],
+   "noClaimLine": [
+    ""
+   ],
+   "sectionSigned": [
+    "What you are signing"
+   ],
+   "renderLine": [
+    "Account: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+    "Commitment: 4b47b7fc01845dd56adc5bafc8ffa2e7b635b9b13e53cc87661eebd7f5ee5539",
+    "1 item(s) to sign:",
+    "  [1] Transaction on chain 11155111",
+    "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+    "      Value: 0x0 (0)",
+    "      Nonce: 0x77c4 (30660)",
+    "      Gas limit: 0x143cf (82895)",
+    "      Max fee per gas: 251684416 wei (0.251684416 gwei)",
+    "      Max priority fee per gas: 20000000 wei (0.02 gwei)",
+    "      Fee at most: 20863379664320 wei (0.00002086337966432 of the native coin)",
+    "      Selector: 0x51539fab",
+    "      Data: 0x51539fab00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+   ],
+   "sectionInterpretation": [
+    "What this signer makes of section 2"
+   ],
+   "interpretationLine": [
+    "Interpreted: unavailable — selector 0x51539fab could not be resolved",
+    "  ! Neither this contract nor this selector is known."
+   ],
+   "noInterpretationLine": [
+    ""
+   ],
+   "signerLine": [
+    "Signs with: This device (Keystore) — asks for the account's password"
+   ]
+  },
+  "view_named": "smh_39256901ee959803c3b8a8d072489c642",
+  "same_as_the_view_named": true,
+  "after": {
+   "status": "Approved — 1 item signed",
+   "error": "",
+   "queue": 0
+  }
+ },
+ "liftApproval": {
+  "handle": "smh_ccc8de1302e399c9f28ca88c1b59ce773",
+  "bundle_id": "395a15db4c9ab16674b2da06ec83a691a155be901b998439b9c4320856c08af9",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "vault-lift",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T03:45:42.885Z",
+  "sections": {
+   "sectionRequester": [
+    "Requested by: tx_sender_module"
+   ],
+   "claimLine": [
+    "Purpose (claimed by the requester): Ferrata bridge admin (freeze_authority): unfreeze deposits of 0x0000000000000000000000000000000000000000 (vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516 on chain 11155111) [asked by ferrata_bridge_module]"
+   ],
+   "noClaimLine": [
+    ""
+   ],
+   "sectionSigned": [
+    "What you are signing"
+   ],
+   "renderLine": [
+    "Account: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+    "Commitment: 395a15db4c9ab16674b2da06ec83a691a155be901b998439b9c4320856c08af9",
+    "1 item(s) to sign:",
+    "  [1] Transaction on chain 11155111",
+    "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+    "      Value: 0x0 (0)",
+    "      Nonce: 0x77c5 (30661)",
+    "      Gas limit: 0xeff4 (61428)",
+    "      Max fee per gas: 222753008 wei (0.222753008 gwei)",
+    "      Max priority fee per gas: 20000000 wei (0.02 gwei)",
+    "      Fee at most: 13683271775424 wei (0.000013683271775424 of the native coin)",
+    "      Selector: 0x51539fab",
+    "      Data: 0x51539fab00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   ],
+   "sectionInterpretation": [
+    "What this signer makes of section 2"
+   ],
+   "interpretationLine": [
+    "Interpreted: unavailable — selector 0x51539fab could not be resolved",
+    "  ! Neither this contract nor this selector is known."
+   ],
+   "noInterpretationLine": [
+    ""
+   ],
+   "signerLine": [
+    "Signs with: This device (Keystore) — asks for the account's password"
+   ]
+  },
+  "view_named": "smh_ccc8de1302e399c9f28ca88c1b59ce773",
+  "same_as_the_view_named": true,
+  "after": {
+   "status": "Approved — 1 item signed",
+   "error": "",
+   "queue": 0
+  }
+ },
+ "setcapRole": {
+  "decision": "approve",
+  "approval_id": "lra_1",
+  "what": "SetCap: mint cap 12000000000 LEZ units, refill 10000000/s (admin view)",
+  "role": null,
+  "message_sha256": "0x7c44ebd7125a4e2be8fb41e62c1068454ffc98e24e33ce468bde37833d5c9765"
+ },
+ "setcap": {
+  "accounts": [
+   {
+    "account": "0xa86167e0d7a61d4f575f18b8c4175f8dd72d14f033ab3356a5f8724d85278ba3",
+    "kind": "signer",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a"
+   },
+   {
+    "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+    "kind": "public",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a"
+   },
+   {
+    "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+    "kind": "public",
+    "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a"
+   }
+  ],
+  "after": {
+   "burn_cap": {
+    "capacity": "30000000000",
+    "last_ms": 0,
+    "level": "29997000000",
+    "refill_per_second": "347223"
+   },
+   "burns_frozen_until_ms": 0,
+   "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+   "fee_schedules": 1,
+   "known_until_leaf": 1,
+   "mint_cap": {
+    "capacity": "12000000000",
+    "last_ms": 0,
+    "level": "12000000000",
+    "refill_per_second": "10000000"
+   },
+   "mints_frozen_until_ms": 0,
+   "now_ms": 0
+  },
+  "approved": {
+   "approval_id": "lra_1",
+   "by": "a person, at the role wallet's approval step (the role password)",
+   "message_sha256": "0x7c44ebd7125a4e2be8fb41e62c1068454ffc98e24e33ce468bde37833d5c9765"
+  },
+  "block": 771,
+  "fee_paid_by": "0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363",
+  "message": "0x120615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f9001000000000000000000000000000000000000000001007841cb02000000000000000000000080969800000000000000000000000000",
+  "note": "a public transaction rooted at accounts[0], the role's own actor, signed by `signer`: the program forwards it to config(cid), which checks the role",
+  "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+  "role": "admin",
+  "role_holder": "0xa86167e0d7a61d4f575f18b8c4175f8dd72d14f033ab3356a5f8724d85278ba3",
+  "root_index": 0,
+  "sent": {
+   "block": 771,
+   "fee_payer": null,
+   "gas_drop": null,
+   "private": false,
+   "proof": null,
+   "reverted": false,
+   "settled": true,
+   "tx_bytes": 903,
+   "tx_hash": "a15266209b271837ef1d1d336d564bbcba75f8cb6ac050eb16e45f33d83ef123",
+   "what": "SetCap: mint cap 12000000000 LEZ units, refill 10000000/s (admin view)"
+  },
+  "settled": true,
+  "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig",
+  "signer": "0xa86167e0d7a61d4f575f18b8c4175f8dd72d14f033ab3356a5f8724d85278ba3",
+  "signer_holds_role": true,
+  "tx_hash": "a15266209b271837ef1d1d336d564bbcba75f8cb6ac050eb16e45f33d83ef123",
+  "verdict": "built",
+  "what": "SetCap: mint cap 12000000000 LEZ units, refill 10000000/s"
+ },
+ "lezAdmin": {
+  "record_slot": 11853952,
+  "freeze_until_ms": 1797998292000,
+  "outcome": {
+   "freeze": {
+    "name": "freeze",
+    "action": "lez_freeze",
+    "role": "freeze_authority",
+    "record_slot": 11853952,
+    "header_given": true,
+    "started": true,
+    "error": null,
+    "approved": {
+     "decision": "approve",
+     "approval_id": "lra_2",
+     "what": "Freeze until 1797998292000 ms (admin view)",
+     "role": null,
+     "message_sha256": "0x4cbd10d2bafa6612ea808f7fb7c2b5f581eb12b533dcea76210720d94c5606f0"
+    },
+    "job": {
+     "state": "settled",
+     "error": null,
+     "phases": [
+      "queued",
+      "awaiting_approval",
+      "sent",
+      "settled"
+     ],
+     "tx_hash": "cbb3fd6839a4daf0a939bcafcc94058fd1f896101cd08928f6a941a6ea951c5c",
+     "block": 776,
+     "settled": true,
+     "what": "Freeze until 1797998292000 ms",
+     "approved": {
+      "approval_id": "lra_2",
+      "by": "a person, at the role wallet's approval step (the role password)",
+      "message_sha256": "0x4cbd10d2bafa6612ea808f7fb7c2b5f581eb12b533dcea76210720d94c5606f0"
+     },
+     "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+    },
+    "zone": {
+     "block": 776,
+     "kind": "public",
+     "reverted": false,
+     "variant": "Freeze"
+    },
+    "token_gate_after": {
+     "burn_cap": {
+      "capacity": "30000000000",
+      "last_ms": 0,
+      "level": "29997000000",
+      "refill_per_second": "347223"
+     },
+     "burns_frozen_until_ms": 0,
+     "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+     "fee_schedules": 1,
+     "known_until_leaf": 1,
+     "mint_cap": {
+      "capacity": "12000000000",
+      "last_ms": 0,
+      "level": "12000000000",
+      "refill_per_second": "10000000"
+     },
+     "mints_frozen_until_ms": 1797998292000,
+     "now_ms": 1797994692000
+    }
+   },
+   "lift": {
+    "name": "lift",
+    "action": "lez_freeze",
+    "role": "freeze_authority",
+    "record_slot": 11853952,
+    "header_given": true,
+    "started": true,
+    "error": null,
+    "approved": {
+     "decision": "approve",
+     "approval_id": "lra_3",
+     "what": "Freeze lifted (admin view)",
+     "role": null,
+     "message_sha256": "0xd43484cfb31249ea256b6797d3f673a7ea8bd99936e2804f3b54f5abe91003ff"
+    },
+    "job": {
+     "state": "settled",
+     "error": null,
+     "phases": [
+      "queued",
+      "awaiting_approval",
+      "sent",
+      "settled"
+     ],
+     "tx_hash": "53a41b43ab68bbebcf21406405687d90233f2b7ce59b552b0b1d425370ca2065",
+     "block": 782,
+     "settled": true,
+     "what": "Freeze lifted",
+     "approved": {
+      "approval_id": "lra_3",
+      "by": "a person, at the role wallet's approval step (the role password)",
+      "message_sha256": "0xd43484cfb31249ea256b6797d3f673a7ea8bd99936e2804f3b54f5abe91003ff"
+     },
+     "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+    },
+    "zone": {
+     "block": 782,
+     "kind": "public",
+     "reverted": false,
+     "variant": "Freeze"
+    },
+    "token_gate_after": {
+     "burn_cap": {
+      "capacity": "30000000000",
+      "last_ms": 0,
+      "level": "29997000000",
+      "refill_per_second": "347223"
+     },
+     "burns_frozen_until_ms": 0,
+     "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+     "fee_schedules": 1,
+     "known_until_leaf": 1,
+     "mint_cap": {
+      "capacity": "12000000000",
+      "last_ms": 0,
+      "level": "12000000000",
+      "refill_per_second": "10000000"
+     },
+     "mints_frozen_until_ms": 0,
+     "now_ms": 1797994692000
+    }
+   },
+   "pause": {
+    "name": "pause",
+    "action": "lez_pause",
+    "role": "watcher",
+    "record_slot": 11853952,
+    "header_given": true,
+    "started": true,
+    "error": null,
+    "job": {
+     "state": "failed",
+     "error": "the configuration's \"watcher\" is not one key ([]): sign it with the role's own wallet",
+     "phases": [
+      "queued",
+      "failed"
+     ],
+     "tx_hash": null,
+     "block": null,
+     "settled": null,
+     "what": null,
+     "approved": null,
+     "signed_by": null
+    }
+   },
+   "tick": {
+    "name": "tick",
+    "action": "lez_tick",
+    "role": "anyone",
+    "record_slot": 11853952,
+    "header_given": true,
+    "started": true,
+    "error": null,
+    "job": {
+     "state": "settled",
+     "error": null,
+     "phases": [
+      "queued",
+      "sent",
+      "settled"
+     ],
+     "tx_hash": "7bbe5d8f7e425d736a020222e5e7b68f9be8e0859132ca0ad0458718bd440778",
+     "block": 787,
+     "settled": true,
+     "what": "Tick",
+     "approved": "not held: not signed by a role key the wallet holds (the user's own account)",
+     "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+    },
+    "zone": {
+     "block": 787,
+     "kind": "public",
+     "reverted": false,
+     "variant": "Tick"
+    },
+    "token_gate_after": {
+     "burn_cap": {
+      "capacity": "30000000000",
+      "last_ms": 0,
+      "level": "29997000000",
+      "refill_per_second": "347223"
+     },
+     "burns_frozen_until_ms": 0,
+     "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+     "fee_schedules": 1,
+     "known_until_leaf": 1,
+     "mint_cap": {
+      "capacity": "12000000000",
+      "last_ms": 0,
+      "level": "12000000000",
+      "refill_per_second": "10000000"
+     },
+     "mints_frozen_until_ms": 0,
+     "now_ms": 1797994692000
+    }
+   }
+  }
+ },
+ "checkpointProof": {
+  "done": true,
+  "rc": 0,
+  "steps": [
+   "prove START 2026-12-23T03:45:25Z cp-ci-b 5 threads of 20, load 36.44 52.78 75.06",
+   "id exit 0 0.0 s 03:45:25 load 36.44 52.78 75.06",
+   "exec exit 0 0.4 s 03:45:25 load 36.44 52.78 75.06",
+   "prove exit 0 53.6 s 03:46:19 load 31.34 48.58 72.35",
+   "made on the GPU (risc0-r0vm 3.1.0, 2^19-cycle segments)",
+   "p254 exit 0 0.8 s 03:46:20 load 31.34 48.58 72.35",
+   "wrap exit 0 25.4 s 03:46:45 load 39.56 49.12 71.89",
+   "groth16 exit 0 0.0 s 03:46:45 load 39.56 49.12 71.89",
+   "verify exit 0 0.0 s 03:46:45 load 39.56 49.12 71.89",
+   "prove DONE 2026-12-23T03:46:45Z"
+  ]
+ },
+ "checkpointJob": {
+  "job": "checkpoint.json",
+  "seal_selector": "0xe71e6620",
+  "seal_bytes": 260
+ },
+ "submitApproval": {
+  "handle": "smh_7c9bee3c11d344b5149b65d27a14244b4",
+  "bundle_id": "8bd76af88d3ea68d845cc0c71f9f5e1aec28127fee12178afd396477cc42616f",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "relayer-submitCandidate",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T03:47:00.490Z",
+  "sections": {
+   "sectionRequester": [
+    "Requested by: tx_sender_module"
+   ],
+   "claimLine": [
+    "Purpose (claimed by the requester): Ferrata relayer: submitCandidate, call 0x508c5cc6 [asked by ferrata_relayer_module]"
+   ],
+   "noClaimLine": [
+    ""
+   ],
+   "sectionSigned": [
+    "What you are signing"
+   ],
+   "renderLine": [
+    "Account: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "Commitment: 8bd76af88d3ea68d845cc0c71f9f5e1aec28127fee12178afd396477cc42616f",
+    "1 item(s) to sign:",
+    "  [1] Transaction on chain 11155111",
+    "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+    "      Value: 0x0 (0)",
+    "      Nonce: 0x8f40 (36672)",
+    "      Gas limit: 0x7ed58 (519512)",
+    "      Max fee per gas: 222753008 wei (0.222753008 gwei)",
+    "      Max priority fee per gas: 20000000 wei (0.02 gwei)",
+    "      Fee at most: 115722860692096 wei (0.000115722860692096 of the native coin)",
+    "      Selector: 0x27d6b1be",
+    "      Data: 0x27d6b1be00000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000002b4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836fc0e86c7c806e2db0b296652af94a8afe0ead646d81754f678b9da10a5a3284e501b4667323e8c525aee91ed5fd9a0ac6b9d01488f06064a5191093fdfea61ccb000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002f86750ff51a6647fa909531005b01d8cde16dc63f55fe8ef5a113d93ffe444f6380000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000300000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c800000000000000000000000000000000000000000000000000000000000001e00000000000000000000000000000000000000000000000000000000000000104e71e66200af7b716978b09cdd37e8350c5820901d6e88fda8626aba60098c6addf879e940060012026f7af372c5d43cb5746183a22594cddd07efc9361954bc6a00abb89067f9c96d3147691b982a60bf5a07c2ebbede0e7e3d6763549cd356d5d5bb0130294bc16a1ab7fb5a2d7be02e60b59ebbe810eeef7d61bfb0ec02ba7802cb10113e65f1943b3edd18cfa443195451710b25e6566c943b6725236d55087845a7030622e789ce8cfb58841545d54be0e1453b3860bdb37486ea2d60ea2796486d3087f3502517e896b719b635c3a06e2578ceaa3ce1b09fd47d99e5336eb7e6a4c0e1642c832369d23892432814b9099403aeb6ca6d769723ba7e433ac0b934eaf00000000000000000000000000000000000000000000000000000000"
+   ],
+   "sectionInterpretation": [
+    "What this signer makes of section 2"
+   ],
+   "interpretationLine": [
+    "Interpreted: unavailable — selector 0x27d6b1be could not be resolved",
+    "  ! Neither this contract nor this selector is known."
+   ],
+   "noInterpretationLine": [
+    ""
+   ],
+   "signerLine": [
+    "Signs with: This device (Keystore) — asks for the account's password"
+   ]
+  },
+  "after": {
+   "status": "Approved — 1 item signed",
+   "error": "",
+   "queue": 0
+  }
+ },
+ "finalizeApproval": {
+  "handle": "smh_13da4d2407cc024764b433b4a80ebdaa5",
+  "bundle_id": "3901f9fa073837a4c0abdff95108e5b98f217c87311cbd490617930717b7640a",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "relayer-finalizeAttested",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T03:47:08.695Z",
+  "sections": {
+   "sectionRequester": [
+    "Requested by: tx_sender_module"
+   ],
+   "claimLine": [
+    "Purpose (claimed by the requester): Ferrata relayer: finalizeAttested, call 0xaf7b4d5a [asked by ferrata_relayer_module]"
+   ],
+   "noClaimLine": [
+    ""
+   ],
+   "sectionSigned": [
+    "What you are signing"
+   ],
+   "renderLine": [
+    "Account: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "Commitment: 3901f9fa073837a4c0abdff95108e5b98f217c87311cbd490617930717b7640a",
+    "1 item(s) to sign:",
+    "  [1] Transaction on chain 11155111",
+    "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+    "      Value: 0x0 (0)",
+    "      Nonce: 0x8f41 (36673)",
+    "      Gas limit: 0x528da (338138)",
+    "      Max fee per gas: 175415768 wei (0.175415768 gwei)",
+    "      Max priority fee per gas: 20000000 wei (0.02 gwei)",
+    "      Fee at most: 59314736959984 wei (0.000059314736959984 of the native coin)",
+    "      Selector: 0x399a20ba",
+    "      Data: 0x399a20ba00000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000002b4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836fc0e86c7c806e2db0b296652af94a8afe0ead646d81754f678b9da10a5a3284e501b4667323e8c525aee91ed5fd9a0ac6b9d01488f06064a5191093fdfea61ccb000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002f86750ff51a6647fa909531005b01d8cde16dc63f55fe8ef5a113d93ffe444f63800000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000003"
+   ],
+   "sectionInterpretation": [
+    "What this signer makes of section 2"
+   ],
+   "interpretationLine": [
+    "Interpreted: unavailable — selector 0x399a20ba could not be resolved",
+    "  ! Neither this contract nor this selector is known."
+   ],
+   "noInterpretationLine": [
+    ""
+   ],
+   "signerLine": [
+    "Signs with: This device (Keystore) — asks for the account's password"
+   ]
+  },
+  "after": {
+   "status": "Approved — 1 item signed",
+   "error": "",
+   "queue": 0
+  }
+ }
+}
