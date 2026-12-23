@@ -1,46 +1,7 @@
 {
   "eth": {
-    "calls": 45,
+    "calls": 6,
     "routes": [
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
-      "https",
       "https",
       "https",
       "https",
@@ -86,6 +47,7 @@
     "sunset": false,
     "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112"
   },
+  "read_s_ago": 3,
   "tokens": [
     {
       "decimals": 18,
@@ -141,7 +103,7 @@
         "now_ms": 1797803988000
       },
       "lez_read_via": {
-        "via": "the chain service (seqnet-chain)"
+        "via": "ferrata_bridge_module's own LEZ JSON-RPC reads of the network (no chain service)"
       },
       "lez_unit": "1000000000000",
       "registered": true,
@@ -215,7 +177,7 @@
         "now_ms": 0
       },
       "lez_read_via": {
-        "via": "the chain service (seqnet-chain)"
+        "via": "ferrata_bridge_module's own LEZ JSON-RPC reads of the network (no chain service)"
       },
       "lez_unit": "1",
       "registered": true,

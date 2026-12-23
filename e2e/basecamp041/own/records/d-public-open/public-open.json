@@ -1,7 +1,7 @@
 {
   "load": {
     "was": "Unload",
-    "load_ms": 28
+    "load_ms": 13
   },
   "calls_before": {
     "ok": true,
@@ -13,61 +13,61 @@
     }
   },
   "session": {
-    "account0": "BMbHWdBGBXDjSYYPUK8zZMFdyoysnE6E15CtfC8mNYHH",
+    "account0": "6ac4GAkQkHBobjrs2wxsK7zuZTKAZX7cnLKZhwLvyWec",
     "address": "https://testnet.lez.logos.co",
     "chain_id": 11155111,
     "checks": [
       "LEZ: https://testnet.lez.logos.co is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone",
       "LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for",
       "LEZ: the network's zone is 0x52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb: LEZ's public testnet v0.4.1 (Ferrata's bridge of 18 December 2026, vault on Sepolia) (compiled into this module); every signature of this session is bound to this zone (LEZ #1168)",
-      "Ethereum: https://rpc.sepolia.ethpandaops.io answers chain 11155111; the vault holds this configuration (block 12394903)",
-      "LEZ (head 27360): the bridge program carries its image id 0xb6cafbf73b35…; its configuration is paired with this vault (as this host reports it)"
+      "Ethereum: https://rpc.sepolia.ethpandaops.io answers chain 11155111; the vault holds this configuration (block 12396401)",
+      "LEZ (head 27607): the bridge program carries its image id 0xb6cafbf73b35…; its configuration is paired with this vault (as this host reports it)"
     ],
     "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
     "deployment_source": "compiled into this module",
     "depositor": null,
-    "eth_block": 12394903,
+    "eth_block": 12396401,
     "eth_rpc": "https://rpc.sepolia.ethpandaops.io",
     "eth_sends": false,
     "eth_via": "https://rpc.sepolia.ethpandaops.io",
     "faucet": false,
     "idle_minutes": 15,
-    "lez_head": 27360,
+    "lez_head": 27607,
     "lez_rpc": "https://testnet.lez.logos.co",
     "network": "LEZ's public testnet v0.4.1 (Ferrata's bridge of 18 December 2026, vault on Sepolia)",
     "network_kind": "lez_rpc",
     "phrase": "your phrase reached ferrata_bridge_module sealed to its one-time key (never in clear on Logos Core's IPC), was opened there only to derive the keys of public accounts /0-/7 and the bridge keys, and was wiped; those keys stay in the module's memory (its process not dumpable or readable by other processes) until you close the session or quit Basecamp (a session left 15 minutes without a call ends at its next call). What you typed or pasted passed through Basecamp's window (its keyboard events, a paste through the clipboard), whose memory the module cannot wipe",
     "private_accounts": [
       {
-        "id": "0x3b3caa36331c43a4c18274f9086ce79918d35345d5f0a1723fdf74e0a7b66799",
+        "id": "0x3b1bfb1fe5ad4fd063eeaa7da828b6a53d2acd3c131ff9711a29ee4cc9c4a2d8",
         "index": 0
       },
       {
-        "id": "0x5c770051a3d2a1a81a817379ba4ac21b9cdce4be24a40731bdb7c08c49c7903a",
+        "id": "0x8d8c080d19ab0a7c4bc8e549eda8dbb11016fe01627f48e1a0f5c2c768a0d17e",
         "index": 1
       },
       {
-        "id": "0x79b3b025b3c74fda9b9576806632e12da75d8f4b487576fe69a842bbb7f4df9f",
+        "id": "0xf9cfdfc23c2059fb409b684b97d25441c4aff17197febea36b42616265abb920",
         "index": 2
       },
       {
-        "id": "0x2e67a0d557eda7c3c936c8058caf2dfbecf1f66eed0b03f6396e4ad43b0480eb",
+        "id": "0x606ece664d0ae8ec4bce0922a628f40391200ae0892fcd58fc06eff9178a7971",
         "index": 3
       },
       {
-        "id": "0xd213533726316a9adefc8039d3e9d9dc93d3454467254d22916003b3f916a5a6",
+        "id": "0x90c535fd3ebccb8af5d6685aca5c3ce6a5c0f32324d911be1018899e71e95769",
         "index": 4
       },
       {
-        "id": "0xbef24c77de56bd584b3f5b42490a122dbb07ed299506638bbce7900b389f807e",
+        "id": "0x3249ecb8fcd76cc7a96d3f38d1143787c3e1c49ee5bcadd960f414cdbd8a4e0a",
         "index": 5
       },
       {
-        "id": "0xe36ce981b0725768a6ab4da455495720b2d9fcf7303fa3e47a5d1ef291d5fca9",
+        "id": "0x89d46eacd8bfa7758db804c7c66c55d5c872074720de47ab16b02c95b43232f1",
         "index": 6
       },
       {
-        "id": "0x5ca47c0801f68518eb33d719752bf9e03b74eaac90e42579f263b2f13e33a5b2",
+        "id": "0x6cd3d1948946ab40126bffaefe6f42fc796656f538bb9e6179c69c30f99f9400",
         "index": 7
       }
     ],
@@ -75,35 +75,35 @@
     "program": "4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg",
     "public_accounts": [
       {
-        "id": "BMbHWdBGBXDjSYYPUK8zZMFdyoysnE6E15CtfC8mNYHH",
+        "id": "6ac4GAkQkHBobjrs2wxsK7zuZTKAZX7cnLKZhwLvyWec",
         "index": 0
       },
       {
-        "id": "3uNyH9VjZjqEhxeYD2tuZpQ1UW47LRUb7n1gvp8pTPGm",
+        "id": "5UUexMtxvxC2mFFfECJyaP2CSw1k1dMZyvp219ZhuVcp",
         "index": 1
       },
       {
-        "id": "5MRvAEMsWDz16qrrdw43Uuovte1B327ERnYeBBdiSc2n",
+        "id": "y9ikr4ABstwJsEvTD8Xu7vuGcSVZZXymr4Vo9cG4Ji9",
         "index": 2
       },
       {
-        "id": "3ojGkaMduP8fB2NvRmJzejSbEsvJzSid3YScvZdKsA9U",
+        "id": "DTTJpf37pLaGZizBNgKkSuuSoqQHngWeUdaemLPoNHRd",
         "index": 3
       },
       {
-        "id": "9vHo8z1Zmc9FoCSRHL8eTjhk4BQNDeKwq6FuuK3TSMew",
+        "id": "8sx5YVJUMxQehWFuxerAaJiMqAhQE3JgWfuiR4SngqjQ",
         "index": 4
       },
       {
-        "id": "3sxKRrAtQLEHp3XgxhT5qeNGHeRBVdyrFN9ZEBitXtzh",
+        "id": "8GSBvQNfcbXAz2GUb4Rku6q8gc438afmjr7dJTBoFi64",
         "index": 5
       },
       {
-        "id": "EdAYGdyeRhVHsnjonvy5mrXg8gYEkdfZF7GKRZeXYqCo",
+        "id": "BrpxiPnGxptd9HHsaJ4e9Gf7a228RBUkZ9U581kK7pko",
         "index": 6
       },
       {
-        "id": "2hiCGgTFbHc78s7YpezL9tsw4MPph2DP6wUW33yjnVZm",
+        "id": "EHxRSGdUZpjFJqULiMhGfdzNPvAVbAUH6Yi7wSUyhrLn",
         "index": 7
       }
     ],
@@ -111,47 +111,8 @@
   },
   "registry": {
     "eth": {
-      "calls": 45,
+      "calls": 6,
       "routes": [
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
-        "https",
         "https",
         "https",
         "https",
@@ -197,6 +158,7 @@
       "sunset": false,
       "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112"
     },
+    "read_s_ago": 3,
     "tokens": [
       {
         "decimals": 18,
@@ -252,7 +214,7 @@
           "now_ms": 1797803988000
         },
         "lez_read_via": {
-          "via": "the chain service (seqnet-chain)"
+          "via": "ferrata_bridge_module's own LEZ JSON-RPC reads of the network (no chain service)"
         },
         "lez_unit": "1000000000000",
         "registered": true,
@@ -326,7 +288,7 @@
           "now_ms": 0
         },
         "lez_read_via": {
-          "via": "the chain service (seqnet-chain)"
+          "via": "ferrata_bridge_module's own LEZ JSON-RPC reads of the network (no chain service)"
         },
         "lez_unit": "1",
         "registered": true,
@@ -380,59 +342,93 @@
       "text": "Vault: 20 deposits, 1 checkpoints, retired false, deposits frozen until 0, releases frozen until 0"
     }
   },
+  "zone_first": {
+    "burn_root": "0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183",
+    "burns": 2,
+    "from": 22354,
+    "head": 27607,
+    "read_to": 26321,
+    "refused_burns": 1,
+    "trouble": null,
+    "whole": false
+  },
+  "positions": {
+    "burns": [],
+    "deposits": [],
+    "holdings": [],
+    "how": "ferrata_bridge_module recover over the vault's whole deposit list (checked against depositRoot) and the zone's blocks, read through the network's RPC and parsed as the checkpoint program parses them: no per-item query",
+    "imported_roots": [
+      20
+    ],
+    "next_burn_counter": 0,
+    "vault_deposits": 20,
+    "zone_read": {
+      "burn_root": "0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219",
+      "burns": 20,
+      "from": 22354,
+      "head": 27607,
+      "read_to": 27607,
+      "refused_burns": 1,
+      "trouble": null,
+      "whole": true
+    }
+  },
+  "zone_read_s": 11,
   "view_error": "",
   "calls_seen_by_the_view": {
-    "since_ms": 1798011057480,
+    "since_ms": 1798031132237,
     "targets": {
       "Ethereum JSON-RPC (direct)": {
-        "calls": 103,
+        "calls": 41,
         "methods": {
           "eth_blockNumber": 6,
-          "eth_call": 83,
+          "eth_call": 14,
           "eth_chainId": 1,
-          "eth_getBlockByNumber": 3,
+          "eth_getBlockByNumber": 12,
           "eth_getCode": 1,
-          "eth_getLogs": 9
+          "eth_getLogs": 7
         }
       },
       "LEZ JSON-RPC": {
-        "calls": 23,
+        "calls": 48,
         "methods": {
-          "getAccount": 17,
-          "getLastBlockId": 3,
+          "getAccount": 29,
+          "getBlockRange": 11,
+          "getLastBlockId": 5,
           "getSequencerStatus": 1,
           "getZoneId": 2
         }
       }
     },
-    "total": 126,
+    "total": 89,
     "what": "every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method"
   },
   "calls": {
-    "since_ms": 1798011057480,
+    "since_ms": 1798031132237,
     "targets": {
       "Ethereum JSON-RPC (direct)": {
-        "calls": 103,
+        "calls": 41,
         "methods": {
           "eth_blockNumber": 6,
-          "eth_call": 83,
+          "eth_call": 14,
           "eth_chainId": 1,
-          "eth_getBlockByNumber": 3,
+          "eth_getBlockByNumber": 12,
           "eth_getCode": 1,
-          "eth_getLogs": 9
+          "eth_getLogs": 7
         }
       },
       "LEZ JSON-RPC": {
-        "calls": 23,
+        "calls": 48,
         "methods": {
-          "getAccount": 17,
-          "getLastBlockId": 3,
+          "getAccount": 29,
+          "getBlockRange": 11,
+          "getLastBlockId": 5,
           "getSequencerStatus": 1,
           "getZoneId": 2
         }
       }
     },
-    "total": 126,
+    "total": 89,
     "what": "every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method"
   }
 }

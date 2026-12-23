@@ -3,7 +3,7 @@ Launching: /nix/store/vdwrrx2pq7j3wznydr06zz0vw3dnam23-logos-basecamp-dev-launch
 Waiting for inspector to become available...
 [app:err] Standalone mode — apps: ferrata_bridge_ui
 [app:out] LogosBasecamp version pre-release-b642a9a (dev build)
-[app:out] Build commits:
+Build commits:
   - logos-basecamp b642a9aba732b80343a3a7b622dad8c65e534bdb
   - logos-nix 7c1eb8bc390546f32aaf134866a1c7db8e9311cc
   - logos-cpp-sdk 05e14426d73e798d4e000e1e8e47372b0fb40f37
@@ -24,61 +24,61 @@ Waiting for inspector to become available...
   - nix-bundle-dir 66d7f61792c4be0b7e3e6b9890dc1d58f52a4beb
   - nix-bundle-appimage 677e6fce32369016a405d4129d2d0598d35d03ba
   - nix-bundle-macos-app 3cf5c5941a791c1935acecfb4761f42941115b90
-Base data directory: /var/tmp/own-d/tmp.Hjbb5tXRFu/user-dir-1
-[app:out] [2026-12-23 08:30:50.230] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
-[app:out] [2026-12-23 08:30:50.248] [out] [capability_module] [2026-12-23 08:30:50.248] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
-[app:out] [2026-12-23 08:30:50.249] [info] [logos] Module loaded: capability_module
-[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_6711e59034d5" at "08:30:50.253"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_6711e59034d5"
-RemoteTransportConnection: Requesting object: "capability_module" at "08:30:50.254"
+Base data directory: <sockets>user-dir-1
+[app:out] [2026-12-23 14:05:15.928] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[app:out] [2026-12-23 14:05:15.957] [out] [capability_module] [2026-12-23 14:05:15.956] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-12-23 14:05:15.957] [info] [logos] Module loaded: capability_module
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_c283c04f577d" at "14:05:15.961"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_c283c04f577d"
+RemoteTransportConnection: Requesting object: "capability_module" at "14:05:15.961"
 [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60535680
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797532960
 [LogosObject] Destroying RemoteLogosObject 0
-[app:out] [2026-12-23 08:30:50.283] [info] [logos] Module loaded: modules_state
-RemoteTransportConnection: Connecting to registry: "local:logos_modules_state_6711e59034d5" at "08:30:50.284"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_modules_state_6711e59034d5"
-RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_6711e59034d5" at "08:30:50.284"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_6711e59034d5"
+[app:out] [2026-12-23 14:05:15.981] [info] [logos] Module loaded: modules_state
+RemoteTransportConnection: Connecting to registry: "local:logos_modules_state_c283c04f577d" at "14:05:15.982"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_modules_state_c283c04f577d"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_c283c04f577d" at "14:05:15.982"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_c283c04f577d"
 Logos Core started successfully!
-RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_6711e59034d5" at "08:30:50.284"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_6711e59034d5"
-RemoteTransportConnection: Requesting object: "capability_module" at "08:30:50.284"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_c283c04f577d" at "14:05:15.982"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_c283c04f577d"
+RemoteTransportConnection: Requesting object: "capability_module" at "14:05:15.982"
 [app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60675504
-[app:out] Restricted package_manager to core, package_manager_ui_backend
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797676000
+Restricted package_manager to core, package_manager_ui_backend
 Restricted package_downloader to core, package_manager_ui_backend
-[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:30:50.292"
-[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60658784
-RemoteTransportConnection: Requesting object: "modules_state" at "08:30:50.292"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "14:05:15.987"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797644032
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797658592
+RemoteTransportConnection: Requesting object: "modules_state" at "14:05:15.992"
 [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "modules_state"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60820560
-[2026-12-23 08:30:50.292] [info] [logos] Pushed module snapshot to modules_state
-[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60644848
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797875344
+[2026-12-23 14:05:15.992] [info] [logos] Pushed module snapshot to modules_state
 [LogosObject] Destroying RemoteLogosObject 0
-[app:out] [2026-12-23 08:30:50.329] [info] [logos] Module loaded: package_manager
-RemoteTransportConnection: Connecting to registry: "local:logos_package_manager_6711e59034d5" at "08:30:50.330"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_6711e59034d5"
-RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_6711e59034d5" at "08:30:50.330"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_6711e59034d5"
+[app:out] [2026-12-23 14:05:16.004] [info] [logos] Module loaded: package_manager
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_package_manager_c283c04f577d" at "14:05:16.005"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_c283c04f577d"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_c283c04f577d" at "14:05:16.005"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_c283c04f577d"
 package_manager module loaded by default.
 Currently loaded modules:
   - "package_manager"
   - "modules_state"
   - "capability_module"
 Total modules: 3
-RemoteTransportConnection: Connecting to registry: "local:logos_package_manager_6711e59034d5" at "08:30:50.331"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_6711e59034d5"
-RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_6711e59034d5" at "08:30:50.331"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_6711e59034d5"
-RemoteTransportConnection: Requesting object: "package_manager" at "08:30:50.331"
-[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "package_manager"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60942096
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60856848
-[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 60656480
-[app:out] M[app:out] ainUIBackend: reachability from "networkmanager"
-[app:out] M[app:out] ainUIBackend created
-[app:out] Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'
+RemoteTransportConnection: Connecting to registry: "local:logos_package_manager_c283c04f577d" at "14:05:16.006"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_c283c04f577d"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_c283c04f577d" at "14:05:16.006"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_c283c04f577d"
+RemoteTransportConnection: Requesting object: "package_manager" at "14:05:16.006"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797507408
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "package_manager"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797950976
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 798113856
+MainUIBackend: reachability from "networkmanager"
+MainUIBackend created
+[app:out] F[app:out] ontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 20: invalid constant used : 
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 23: invalid constant used : monospace
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 42: invalid attribute 'xsi:nil'
@@ -91,7 +91,7 @@ Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 88: invalid at
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 89: invalid constant used : 
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 92: invalid constant used : emoji
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 108: invalid attribute 'xsi:nil'
-Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 109: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 109: i[app:out] nvalid constant used : 
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 112: invalid constant used : math
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 120: invalid attribute 'xsi:nil'
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 121: invalid constant used : 
@@ -105,10 +105,10 @@ Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 148: invalid c
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 156: invalid attribute 'xsi:nil'
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 157: invalid constant used : 
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 160: invalid constant used : ui-sans-serif
-Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 168: invalid attribute 'xsi:nil'
+[app:out] Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 168: invalid attribute 'xsi:nil'
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 169: invalid constant used : 
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 172: invalid constant used : ui-serif
-Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 180: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 180: invalid attribute 'xsi:nil'[app:out] 
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 181: invalid constant used : 
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 184: invalid constant used : ui-monospace
 Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 192: invalid attribute 'xsi:nil'
@@ -123,73 +123,74 @@ Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 18: invalid cons
 Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 26: invalid constant used : monospace
 Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 34: invalid constant used : emoji
 Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 42: invalid constant used : math
-[app:out] q[app:out] rc:/qt/qml/Basecamp/AppManager/Basecamp/AppManager/AppManagerPanelHeader.qml:47:13: QML LogosTabBar: Binding loop detected for property "implicitWidth":
+[app:out] qrc:/qt/qml/Basecamp/AppManager/Basecamp/AppManager/AppManagerPanelHeader.qml:47:13: QML LogosTabBar: Binding loop detected for property "implicitWidth":
 qrc:/qt-project.org/imports/QtQuick/Controls/Basic/TabBar.qml:10:5
-[app:out] M[app:out] ainContainer created
+[app:out] MainContainer created
 System tray is not available on this system
-T[app:out] his plugin does not support propagateSizeHints()
-[app:out] [[app:out] QmlInspector] Inspector server listening on port 37712
-[app:out] ShortcutBridge: bound 1 QML shortcut(s) on pane QQuickWidget
-Inspector connected.
-[app:out] [QmlInspector] Client connected from "::1"
-[QmlInspector] Client disconnected
+[app:out] This plugin does not support propagateSizeHints()
+[app:out] [QmlInspector] Inspector server listening on port 37732
+[app:out] S[app:out] hortcutBridge: bound 1 QML shortcut(s) on pane QQuickWidget
 [app:out] Loading UI module: "ferrata_bridge_ui"
 [app:out] Loading core dependencies for "ferrata_bridge_ui" : QList()
-[app:out] Loading optional dependency for "ferrata_bridge_ui" : "ferrata_bridge_module"
-[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:30:51.288"
+Loading optional dependency for "ferrata_bridge_ui" : "ferrata_bridge_module"
+[QmlInspector] Client connected from "::1"
+Inspector connected.
+[app:out] [QmlInspector] Client disconnected
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "14:05:24.592"
 [app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 79495568
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 826176000
 [app:out] [LogosObject] Destroying RemoteLogosObject 0
-[app:out] [2026-12-23 08:30:51.332] [info] [logos] Module loaded: ferrata_bridge_module
-RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_6711e59034d5" at "08:30:51.333"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_6711e59034d5"
-RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_6711e59034d5" at "08:30:51.333"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_6711e59034d5"
-RemoteTransportConnection: Requesting object: "capability_module" at "08:30:51.333"
+[app:out] [2026-12-23 14:05:25.287] [info] [logos] Module loaded: ferrata_bridge_module
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_c283c04f577d" at "14:05:25.287"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_c283c04f577d"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_c283c04f577d" at "14:05:25.288"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_c283c04f577d"
+RemoteTransportConnection: Requesting object: "capability_module" at "14:05:25.288"
 [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 89043264
-[LogosObject] Destroying RemoteLogosObject 0
-logos.basecamp.sandbox: Sandbox configured for plugin=ferrata_bridge_ui: install="/nix/store/ak7y15h66d6wwis478sxwj26criz9x74-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui" entry="/nix/store/ak7y15h66d6wwis478sxwj26criz9x74-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui/qml" appLibDir=/nix/store/49ad2a80zwbvywz9qxibwnmsbivnsds1-logos-basecamp-0.0.0-dev/lib untrustedRoots=2
-[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 88826080
-[app:out] logos.qmlbridge: DEPRECATED: ferrata_bridge_ui calls logos core from QML (logos.callModuleAsync). Move the call into a backend module ("backend": "module" in metadata.json); QML access to logos core is removed in the next breaking release.
-RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_6711e59034d5" at "08:30:51.509"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_6711e59034d5"
-RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_6711e59034d5" at "08:30:51.509"
-RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_6711e59034d5"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 826165792
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+logos.basecamp.sandbox: Sandbox configured for plugin=ferrata_bridge_ui: install="/nix/store/ficrp59nq9fwv3mr7kmaj10km0rmhqs6-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui" entry="/nix/store/ficrp59nq9fwv3mr7kmaj10km0rmhqs6-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui/qml" appLibDir=/nix/store/49ad2a80zwbvywz9qxibwnmsbivnsds1-logos-basecamp-0.0.0-dev/lib untrustedRoots=2
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 826088432
+[app:out] l[app:out] ogos.qmlbridge: DEPRECATED: ferrata_bridge_ui calls logos core from QML (logos.callModuleAsync). Move the call into a backend m[app:out] odule ("backend": "module" in metadata.json); QML access to logos core is removed in the next breaking release.
+RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_c283c04f577d" at "14:05:25.456"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_c283c04f577d"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_c283c04f577d" at "14:05:25.457"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_c283c04f577d"
 [app:out] MainContainer: Added plugin dock to WorkspaceArea: "Ferrata Bridge" (module: "ferrata_bridge_ui" )
 Successfully loaded UI module: "ferrata_bridge_ui"
-[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 95656544
-RemoteTransportConnection: Requesting object: "capability_module" at "08:30:51.558"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 832688304
+RemoteTransportConnection: Requesting object: "capability_module" at "14:05:25.534"
 [app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 97034544
-[2026-12-23 08:30:51.559] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
-[app:out] RemoteTransportConnection: Requesting object: "ferrata_bridge_module" at "08:30:51.560"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 825942128
+[2026-12-23 14:05:25.537] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+RemoteTransportConnection: Requesting object: "ferrata_bridge_module" at "14:05:25.538"
 [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "ferrata_bridge_module"
-[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 95690288
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 832721984
+
+Running 6 test(s)...
+
 [app:out] [QmlInspector] Client connected from "::1"
-
-Running 5 test(s)...
-
   [32m✓[0m Basecamp opens the mini-app
-[app:out] MainContainer: Active section index changed to 3
+[app:out] M[app:out] ainContainer: Active section index changed to 3
 [app:out] ShortcutBridge: bound 2 QML shortcut(s) on pane QQuickWidget
-[app:out] A[app:out] pp launcher clicked: "ferrata_bridge_ui"
-[app:out] MainContainer: Active section index changed to 0
+[app:out] App launcher clicked: "ferrata_bridge_ui"
+MainContainer: Active section index changed to 0
   [32m✓[0m ferrata_bridge_module loaded by Basecamp's Module Inspector
   [32m✓[0m open at the testnet's bare LEZ RPC address with a new phrase
   [32m✓[0m the registry read through the module
+  [32m✓[0m the positions: the zone's whole history read by the module, with no query about any single position
   [32m✓[0m the module's calls counted, then the session closed
 
-5 passed, 0 failed
+6 passed, 0 failed
 
 [app:out] [QmlInspector] Client disconnected
 Unloading UI module: "ferrata_bridge_ui"
 [app:out] Successfully unloaded UI module: "ferrata_bridge_ui"
-[app:out] MainContainer destroyed
+MainContainer destroyed
 [app:out] [[app:out] LogosObject] Destroying RemoteLogosObject 0
-[LogosObject] Destroying RemoteLogosObject 0
 [app:out] [LogosObject] Destroying RemoteLogosObject 0
-[app:err] [LogosObject] Destroying RemoteLogosObject 0
-[app:err] [LogosObject] Destroying RemoteLogosObject 0
 [LogosObject] Destroying RemoteLogosObject 0
+[app:err] [[app:err] LogosObject] Destroying RemoteLogosObject 0
+[app:err] [[app:err] LogosObject] Destroying RemoteLogosObject 0
+[app:err] [[app:err] LogosObject] Destroying RemoteLogosObject 0
 All 1 test file(s) passed

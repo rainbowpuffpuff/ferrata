@@ -6,6 +6,8 @@
 #
 # BASECAMP_DEV: logos-basecamp-dev (its #dev package); UI_INSTALL: modules/ferrata_bridge_ui's `nix build .#install`;
 # MODULE_LGX_DIR: the module's package (e2e/lezcore041/build-module.sh). OUT: records (events.jsonl, shots/, JSON).
+# At the end the view's registry is compared with the tokens' LEZ accounts, read and decoded by other code
+# (registry-check.py; OUT/registry-check.json).
 #   BC041_LEZ_RPC (https://testnet.lez.logos.co), BC041_INSPECTOR_PORT (37712), BC041_SOCKETS (a short directory)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -29,4 +31,5 @@ grep -q '^Inspector not available' "$OUT/basecamp-run.log" || break
 echo "[public-open $(date -u +%T)] Basecamp was not up within the test framework's 15 s (start $try)"; sleep 5
 done
 echo "[public-open $(date -u +%T)] exit $rc: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$OUT/basecamp-run.log" | tr '\n' ' ')"
-exit $rc
+[ "$rc" -eq 0 ] || exit "$rc"
+python3 -I "$HERE/registry-check.py" "$OUT/registry.json" "$OUT/registry-check.json" --lez "${BC041_LEZ_RPC:-https://testnet.lez.logos.co}"
