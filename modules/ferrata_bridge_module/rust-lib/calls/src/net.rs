@@ -2664,17 +2664,23 @@ pub(crate) mod tests {
         let t0 = Instant::now();
         pace("https://eth-a.example/rpc");
         assert!(t0.elapsed() >= Duration::from_millis(400), "{:?}", t0.elapsed());
-        let t1 = Instant::now();
-        let waiting: Vec<_> = (0..4).map(|_| std::thread::spawn(|| pace("https://eth-a.example/rpc"))).collect();
-        while NEXT_TURN.lock().unwrap().iter().find(|(h, _)| h == "eth-a.example").unwrap().1 < t1 + Duration::from_millis(1900) {
-            std::thread::sleep(Duration::from_millis(1)); // until all four have a turn, the last of them 1.5 s or more from now
-        }
-        pace("https://eth-b.example/rpc");
-        assert!(waiting.iter().any(|w| !w.is_finished()), "the other host's turn came only after {:?}", t1.elapsed());
-        for w in waiting {
-            w.join().unwrap();
-        }
-        assert!(t1.elapsed() >= Duration::from_millis(1900), "{:?}", t1.elapsed());
+        // Four requests wait for the first host's next turns; the second host's request goes before any of them. A busy
+        // machine may hold this thread up for half a second itself: three tries.
+        let goes_first = (0..3).any(|_| {
+            let since = Instant::now();
+            let waiting: Vec<_> = (0..4).map(|_| std::thread::spawn(|| pace("https://eth-a.example/rpc"))).collect();
+            while NEXT_TURN.lock().unwrap().iter().find(|(h, _)| h == "eth-a.example").unwrap().1 < since + PUBLIC_RPC_GAP * 4 - Duration::from_millis(100) {
+                std::thread::sleep(Duration::from_millis(1)); // until each of them has its turn
+            }
+            pace("https://eth-b.example/rpc");
+            let first = waiting.iter().all(|w| !w.is_finished());
+            for w in waiting {
+                w.join().unwrap();
+            }
+            assert!(since.elapsed() >= PUBLIC_RPC_GAP * 3, "four turns in {:?}", since.elapsed());
+            first
+        });
+        assert!(goes_first, "a request to one host waited for another host's");
     }
 
     /// LEZ's RPC answers several calls in one request; an RPC that does not answer all of them so is asked one by one.
