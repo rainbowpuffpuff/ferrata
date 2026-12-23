@@ -205,6 +205,12 @@ class Lez040VerifyTamperTests(unittest.TestCase):
         self._altered("lez040-selector", lambda root: (root / "lez/guests/msg/src/main_lez040.rs").unlink(),
                       "twin src/main_lez040.rs is missing")
 
+    def test_17_a_kept_lock_file_misses_a_dependency(self):
+        """What stopped the round trips of GitHub run 51281861865 (23 December 2026): the tool had two new dependencies,
+        its lock files for LEZ v0.4.0 and v0.4.1 did not."""
+        self._replace_and_fail("lez040-selector", "cli/lockfiles/Cargo.lock.v0.4.1",
+                               ' "alloy",\n "alloy-json-rpc",\n "anyhow",', ' "alloy",\n "anyhow",', "ferrata-cli is not as in cli/Cargo.lock")
+
     # Online: remote data, not transport, is altered. A transport error is a SKIP, never a FAIL.
     def test_20_online_moved_tag_fails(self):
         moved = self.listing.replace(V040_COMMIT, "1" * 40, 1)

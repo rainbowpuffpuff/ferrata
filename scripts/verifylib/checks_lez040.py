@@ -32,6 +32,15 @@ SPEL_RUNS = (
     ("v0.4.0", "lez-a255b42c"),
     ("v0.4.0-rc3", "lez-bafd07be"),
 )
+# Lock files kept for another LEZ tag beside the committed one: a build for that tag installs them and runs
+# `cargo … --locked` (cli/v040/build.sh, deploy/testnet/cli-rc3/build.sh, modules/scripts/live-testnet.sh). A dependency
+# added to one of our crates must reach each of them, or that build stops at once.
+TAG_LOCKS = {
+    "cli/Cargo.lock": ("cli/lockfiles/Cargo.lock.v0.4.0-rc3", "cli/lockfiles/Cargo.lock.v0.4.0", "cli/lockfiles/Cargo.lock.v0.4.1",
+                       "deploy/testnet/cli-rc3/Cargo.lock.v0.4.0-rc3"),
+    "monitor/attest/Cargo.lock": ("monitor/attest/lockfiles/Cargo.lock.v0.4.0", "monitor/attest/lockfiles/Cargo.lock.v0.4.1"),
+    "modules/ferrata_updater_module/rust-lib/Cargo.lock": ("modules/ferrata_updater_module/rust-lib/lockfiles/Cargo.lock.v0.4.0-rc3",),
+}
 
 
 def _array(text: str, name: str) -> list[str]:
@@ -65,7 +74,7 @@ def _selector_inputs() -> tuple[str, ...]:
     is imported: a missing or unparsable file leaves the inputs at the selector and the record, and the check itself
     then fails on it (the registry of every other check must still load)."""
     root = Path(__file__).resolve().parents[2]
-    out = [SELECTOR, TAG_RECORD]
+    out = [SELECTOR, TAG_RECORD, *TAG_LOCKS, *(lock for locks in TAG_LOCKS.values() for lock in locks)]
     try:
         text = (root / SELECTOR).read_text(encoding="utf-8")
         for name in ("manifests", "rc3_pinned", "featured", "sourced_040"):
@@ -89,9 +98,17 @@ def _remote_map(text: str) -> dict[str, str]:
         r"^([0-9a-f]{40})\trefs/tags/(v0\.4\.0(?:-rc\d+)?)(?:\^\{\})?$", text, re.M)}
 
 
+def _our_dependencies(path: Path) -> dict[str, list[str]]:
+    """What each of our own crates in a Cargo.lock depends on, by name (LEZ's crates differ between its tags)."""
+    lock = tomllib.loads(path.read_text(encoding="utf-8"))
+    return {p["name"]: sorted({d.split()[0] for d in p.get("dependencies", ())}) for p in lock["package"]
+            if "source" not in p and (p["name"].startswith("ferrata") or p["name"] in ("harness", "checkpoint-core", "attestor-core"))}
+
+
 @check(id="lez040-selector", family="hash", mode="offline", rows=(), evidence=(),
        title="The LEZ tag selector against LEZ's published tags and RISC Zero pins",
-       what="lez-select.sh's four tag commits, RISC Zero triples, feature selection, manifests and lockfile patches",
+       what="lez-select.sh's four tag commits, RISC Zero triples, feature selection, manifests, lockfile patches and the "
+            "lock files kept for other tags",
        against="docs/port-v0.4.0/lez-tags.json's GitHub record, the committed manifests and patched Cargo.lock files",
        inputs=_selector_inputs())
 def lez040_selector(ctx):
@@ -166,6 +183,19 @@ def lez040_selector(ctx):
                 problems.append(f"{rel}: patches {name}, not a Cargo.lock")
             if not (ctx.root / "lez" / name).is_file():
                 problems.append(f"{rel}: patched file lez/{name} does not exist")
+
+    kept = 0
+    for base, locks in TAG_LOCKS.items():
+        ours = _our_dependencies(ctx.root / base)
+        for rel in locks:
+            kept += 1
+            theirs = _our_dependencies(ctx.root / rel)
+            for name in sorted(set(ours) | set(theirs)):
+                missing = sorted(set(ours.get(name, ())) - set(theirs.get(name, ())))
+                extra = sorted(set(theirs.get(name, ())) - set(ours.get(name, ())))
+                if missing or extra or (name in ours) != (name in theirs):
+                    problems.append(f"{rel}: {name} is not as in {base} (missing {missing}, more {extra}): a --locked build "
+                                    "for that tag would stop")
     fail_if(problems, "the LEZ v0.4.0 selector")
     return [
         f"4 of 4 tags: the selector's commit is LEZ's tag as GitHub listed it at {record['read_at']}",
@@ -174,6 +204,7 @@ def lez040_selector(ctx):
         f"{len(_array(text, 'featured'))} featured manifests: lez-040 includes lez-rc3 and the committed default is rc1; "
         f"{len(_array(text, 'manifests'))} moving manifests on rc1, {len(_array(text, 'rc3_pinned'))} pinned on rc3",
         f"3 lockfile patches: every ---/+++ path is an existing Cargo.lock ({len(patched)} distinct paths)",
+        f"{kept} lock files kept for another tag: each of our crates depends in them on what the committed lock file says",
         f"{len(sourced)} crates with a v0.4.0 twin of their source: each commits the release candidates' file, the twin "
         "beside it",
     ]
