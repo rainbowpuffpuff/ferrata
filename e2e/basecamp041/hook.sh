@@ -160,7 +160,10 @@ CORE1="keystore_module signer_manager_module eth_rpc_module fee_module tx_sender
 # basecamp N HOME OUT TEST [VAR=VALUE...]: one headless Basecamp (its own user directory: the launcher's mktemp in TMPDIR).
 basecamp() {
   local n="$1" home="$2" out="$3" t="$4"; shift 4
-  ( cd "$HERE" && env -u RISC0_DEV_MODE RISC0_SERVER_PATH="$R0VM_MOD" PATH="$(dirname "$R0VM"):$PATH" RAYON_NUM_THREADS=5 FERRATA_RPC_PACE_MS=0 \
+  # The gas drop's section exports the network relayer's settings (FERRATA_SEQUENCER and the others): not Basecamp's. Inherited,
+  # ferrata_relayer_module, which has no LEZ wallet in this build, refuses to start (bc041-gd-1).
+  ( cd "$HERE" && env -u RISC0_DEV_MODE -u FERRATA_SEQUENCER -u FERRATA_ETH_RPC -u FERRATA_VAULT -u FERRATA_FROM_BLOCK \
+      -u FERRATA_BRIDGE_ACCOUNT RISC0_SERVER_PATH="$R0VM_MOD" PATH="$(dirname "$R0VM"):$PATH" RAYON_NUM_THREADS=5 FERRATA_RPC_PACE_MS=0 \
       TMPDIR="$LT" HOME="$home" QML_INSPECTOR_PORT="$INSPECTOR_PORT" LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-36000}" \
       FERRATA_DEPLOYMENTS="$CHAIN:$VAULT" BASECAMP_OUT="$out" BC041_ENV="$W/bc041.env" BC041_OPS="bash $HERE/ops.sh" \
       BC041_RELAYER_CFG="$RELAYER_CFG" "$@" \
