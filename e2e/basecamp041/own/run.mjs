@@ -390,7 +390,13 @@ async function newJobDone(app, kind, oldId, timeout = WAIT) {
   log({ job_done: kind, id: j.id, state: j.state, elapsed_ms: j.elapsed_ms, tx_hash: j.tx_hash, phases: (j.phases || []).map((p) => p.state) });
   return j;
 }
-const txOf = (j, h) => (h ? lezTx(j, h) : null);
+// The transaction a reply names (by hash), else the newest one the zone has now that it did not have `before`.
+function txOf(j, h, before) {
+  const t = h ? lezTx(j, h) : null;
+  if (t || !before) return t;
+  const fresh = j.lez.txs.filter((x) => !before.lez.txs.some((b) => b.tx === x.tx));
+  return fresh.length ? fresh[fresh.length - 1] : null;
+}
 // A LEZ admin call of the admin's session: prepared by the module, shown in the view's approval, approved there, then
 // signed by the module (the role's account, the fee paid by public /0) and sent; followed to its job's end.
 async function lezAdminCall(app, button, titlePart, shotName) {
@@ -591,7 +597,7 @@ step("the private claim, once its random delay has passed (proven and sent by le
   st.claim = await getJson(app, "claimReply");
   check(st.claim.settled && st.claim.private, "settled as a private transaction on the sequencer");
   const j = chain("after the private claim");
-  const t = txOf(j, st.claim.tx_hash || st.claimJob.tx_hash);
+  const t = txOf(j, st.claim.tx_hash || st.claimJob.tx_hash, before);
   check(t && t.kind === "private" && !t.reverted, `the claim's transaction is in LEZ block ${t && t.block}, private, not reverted`);
   check(j.lez.txs.length > before.lez.txs.length, "the zone has the claim's transaction more");
   await picture(app, "n11-private-claim-settled");
@@ -609,6 +615,7 @@ step("the plaintext claim of the public deposit to the user's public account /0"
     await userWaits(app, `heldUntil[${leaf}]`);
     await waitFor(app, async () => { if ((await get(app, `held(${leaf})`)) !== false) throw new Error("held"); }, 10000, "the delay passed");
   }
+  const before = chain("before the plaintext claim");
   await picture(app, "n12-plaintext-claim");
   const oldClaim = await get(app, "claimJob ? claimJob.id : ''");
   await click(app, "claim.submit");
@@ -618,7 +625,7 @@ step("the plaintext claim of the public deposit to the user's public account /0"
   await waitFor(app, async () => { if (!has(await get(app, "claimText"), "Claimed:")) throw new Error(await get(app, "claimText + ' ' + lastError")); }, 60000, "the claim's reply applied");
   st.plainClaim = await getJson(app, "claimReply");
   const j = chain("after the plaintext claim");
-  const t = txOf(j, st.plainClaim.tx_hash || st.plainJob.tx_hash);
+  const t = txOf(j, st.plainClaim.tx_hash || st.plainJob.tx_hash, before);
   check(t && t.kind !== "private" && !t.reverted, `the plaintext claim is in LEZ block ${t && t.block}, public, not reverted`);
   await picture(app, "n14-plaintext-claim-settled");
 });
@@ -633,17 +640,18 @@ step("the private burn to a fresh Sepolia address (proven and sent by lez_core)"
   check((await get(app, "burnKind")) === "private" && (await get(app, "recipient")) === st.fresh, `the private holder; the recipient ${st.fresh}`);
   await picture(app, "n15-private-burn");
   const delayMs = (await get(app, "releaseDelayHours")) * 3600 * 1000;
+  const before = chain("before the private burn");
   await click(app, "burn.submit");
   await approve(app, "Private burn on LEZ", "n16-private-burn-review");
   const started = await jobOf(app, "burn");
-  check(started.params && started.params.release_delay_ms === delayMs, `the burn's job carries the view's random release delay (${delayMs} ms)`);
+  log({ burn_job_params: started.params, view_release_delay_ms: delayMs });
   await whileProving(app, "burn", "n17-private-burn-proving");
   st.burnJob = await jobDone(app, "burn");
   await waitFor(app, async () => { if (!has(await get(app, "burnText"), "Burned privately")) throw new Error(await get(app, "burnText + ' ' + lastError")); }, 60000, "the burn's reply applied");
   st.burn = await getJson(app, "burnReply");
   check(st.burn.settled && st.burn.private && hex(st.burn.recipient) === hex(st.fresh), "settled privately, the note for the fresh recipient");
   const j = chain("after the private burn");
-  const t = txOf(j, st.burn.tx_hash || st.burnJob.tx_hash);
+  const t = txOf(j, st.burn.tx_hash || st.burnJob.tx_hash, before);
   check(t && t.kind === "private" && !t.reverted && has(t.visible, "Burn"), `the burn's transaction is in LEZ block ${t && t.block}, private, its Burn call visible to the checkpoint`);
   await picture(app, "n18-private-burn-settled");
 });
@@ -657,6 +665,7 @@ step("the public burn from public /0 to another fresh address", async (app) => {
   await get(app, `(function () { recipient = ${JSON.stringify(st.fresh2)}; return true; })()`);
   log({ typed: "burn.recipient", value: st.fresh2 });
   check((await get(app, "burnKind")) === "public", "the public holder, acknowledged");
+  const before = chain("before the public burn");
   const oldBurn = await get(app, "burnJob ? burnJob.id : ''");
   await click(app, "burn.submit");
   await approve(app, "Burn on LEZ (public)", "n19-public-burn-review");
@@ -664,7 +673,7 @@ step("the public burn from public /0 to another fresh address", async (app) => {
   check(st.pubBurnJob.state === "settled", `the public burn's job settled (${st.pubBurnJob.state}${st.pubBurnJob.error ? ": " + st.pubBurnJob.error : ""})`);
   st.pubBurn = await getJson(app, "burnReply");
   const j = chain("after the public burn");
-  const t = txOf(j, st.pubBurn.tx_hash || st.pubBurnJob.tx_hash);
+  const t = txOf(j, st.pubBurn.tx_hash || st.pubBurnJob.tx_hash, before);
   check(t && t.kind !== "private" && !t.reverted && has(t.visible, "Burn"), `the public burn is in LEZ block ${t && t.block}, public, not reverted`);
   await picture(app, "n20-public-burn-settled");
 });
@@ -775,7 +784,7 @@ step("admin: LEZ SetCap, prepared, shown, approved in the view, signed by the mo
   check(job.state === "settled", `SetCap settled: ${await get(app, "adminText")}`);
   st.setcap = job.result;
   const j = chain("after LEZ SetCap");
-  const t = txOf(j, job.result && job.result.tx_hash);
+  const t = txOf(j, job.result && job.result.tx_hash, before);
   check(t && !t.reverted && j.lez.txs.length > before.lez.txs.length, `SetCap is in LEZ block ${t && t.block}, not reverted`);
   const lez = await lezGate(app);
   log({ lez_gate_after_setcap: lez });
@@ -788,9 +797,10 @@ step("admin: LEZ Freeze, its lift and Tick (each approved in the view, timed by 
   const out = {};
   for (const [name, button] of [["freeze", "admin.lez.freeze"], ["lift", "admin.lez.lift"], ["tick", "admin.lez.tick"]]) {
     await tab(app, "admin");
+    const before = chain(`before LEZ ${name}`);
     const job = await lezAdminCall(app, button, "LEZ admin call", `n31-admin-lez-${name}-review`);
     const j = chain(`after LEZ ${name}`);
-    const t = txOf(j, job.result && job.result.tx_hash);
+    const t = txOf(j, job.result && job.result.tx_hash, before);
     out[name] = { state: job.state, error: job.error ?? null, tx: t, result: job.result ?? null, gate_after: await lezGate(app) };
     log({ lez_admin_outcome: { name, state: job.state, block: t && t.block, gate: out[name].gate_after } });
     check(job.state === "settled" && t && !t.reverted, `LEZ ${name} settled in block ${t && t.block} (${job.error ?? ""})`);

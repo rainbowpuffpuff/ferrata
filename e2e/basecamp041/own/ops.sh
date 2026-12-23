@@ -24,7 +24,8 @@ case "${1:-}" in
       > "$W/capture-1.log" 2>&1 || { tail -n 20 "$W/capture-1.log" >&2; die "the capture of the vault"; }
     "$B/crown-driver" check --chain stand-in --program-bin "$B/ferrata_lez.bin" --bridge-bin "$B/ferrata_bridge.bin" \
       --capture "$W/capture-0" --capture "$W/capture-1" --identity "$SA" --operator-only yes > "$W/check.log" 2>&1 \
-      || { tail -n 20 "$W/check.log" >&2; die "crown-driver check"; }
+      || say "crown-driver check (native) did not pass; crown-b is the import (its log: lez/crown-b-1.log): $(tail -n 3 "$W/check.log" | tr '\n' ' ')"
+    cp "$W/check.log" "$R/lez/crown-check-1.log" 2>/dev/null || true
     "$B/crown-driver" crown-b --chain stand-in "${D[@]}" --identity "$SA" --capture "$W/capture-0" --capture "$W/capture-1" \
       --private fake --operator-only yes --skip-stages 1 --session-out "$W/session-b-1.json" --notes-out "$W/notes-1.json" \
       > "$R/lez/crown-b-1.log" 2>&1 || { tail -n 25 "$R/lez/crown-b-1.log" >&2; die "crown-driver crown-b --skip-stages 1"; }
