@@ -1162,7 +1162,7 @@ impl<S: RangeSource> Collector<S> {
         if open.exists() {
             fs::remove_dir_all(&open)?;
         }
-        let first_open = ((lib + 1) / WINDOW * WINDOW).max(from);
+        let first_open = ((lib.min(tip) + 1) / WINDOW * WINDOW).max(from);
         let mut events = Vec::new();
         if first_open > from {
             events.extend(node_blocks(&self.node, from, first_open - 1, WINDOW, &kept)?);
