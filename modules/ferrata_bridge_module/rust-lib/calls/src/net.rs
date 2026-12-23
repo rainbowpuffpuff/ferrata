@@ -2130,9 +2130,144 @@ pub(crate) fn lgo_balances() -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
+/// The header fields of an `eth_getBlockByHash` answer in the header's order (`true`: an integer); a block carries a
+/// prefix of them (each fork appends). The relayer's list (`cli/src/relayer.rs` `HEADER_FIELDS`).
+const HEADER_FIELDS: [(&str, bool); 23] = [
+    ("parentHash", false),
+    ("sha3Uncles", false),
+    ("miner", false),
+    ("stateRoot", false),
+    ("transactionsRoot", false),
+    ("receiptsRoot", false),
+    ("logsBloom", false),
+    ("difficulty", true),
+    ("number", true),
+    ("gasLimit", true),
+    ("gasUsed", true),
+    ("timestamp", true),
+    ("extraData", false),
+    ("mixHash", false),
+    ("nonce", false),
+    ("baseFeePerGas", true),
+    ("withdrawalsRoot", false),
+    ("blobGasUsed", true),
+    ("excessBlobGas", true),
+    ("parentBeaconBlockRoot", false),
+    ("requestsHash", false),
+    ("blockAccessListHash", false),
+    ("slotNumber", true),
+];
+
+/// A block's RLP header rebuilt from an `eth_getBlockByHash` answer, as the relayer's `header_rlp`; the caller checks
+/// its keccak against the hash it expects.
+fn header_rlp(block: &Value) -> Result<Vec<u8>, String> {
+    fn prefix(len: usize, offset: u8) -> Vec<u8> {
+        if len < 56 {
+            return vec![offset + len as u8];
+        }
+        let be: Vec<u8> = (len as u64).to_be_bytes().into_iter().skip_while(|b| *b == 0).collect();
+        let mut out = vec![offset + 55 + be.len() as u8];
+        out.extend(be);
+        out
+    }
+    fn item(b: &[u8]) -> Vec<u8> {
+        if b.len() == 1 && b[0] < 0x80 {
+            return b.to_vec();
+        }
+        let mut out = prefix(b.len(), 0x80);
+        out.extend_from_slice(b);
+        out
+    }
+    let present = HEADER_FIELDS.iter().take_while(|(name, _)| !block[*name].is_null()).count();
+    if let Some((late, _)) = HEADER_FIELDS[present..].iter().find(|(name, _)| !block[*name].is_null()) {
+        return Err(format!("the block's header fields are not a prefix of the known order ({late} without the fields before it)"));
+    }
+    if present < 15 {
+        return Err(format!("the block has {present} of a header's 15 fields at least"));
+    }
+    let mut payload = Vec::new();
+    for (name, int) in &HEADER_FIELDS[..present] {
+        let text = block[*name].as_str().ok_or_else(|| format!("the block's {name} is not hex"))?;
+        let digits = text.strip_prefix("0x").ok_or_else(|| format!("the block's {name} is not 0x-hex"))?;
+        let bytes = if *int {
+            // A quantity: big-endian without leading zero bytes (zero is the empty string).
+            let even = if digits.len() % 2 == 1 { format!("0{digits}") } else { digits.to_string() };
+            crate::unhex(&even)?.into_iter().skip_while(|b| *b == 0).collect::<Vec<u8>>()
+        } else {
+            crate::unhex(digits)?
+        };
+        payload.extend(item(&bytes));
+    }
+    let mut out = prefix(payload.len(), 0xc0);
+    out.extend(payload);
+    Ok(out)
+}
+
+/// The newest record of the configuration's attestation instance on LEZ, as a `Freeze`, `Pause` or `Tick` names it
+/// (`{record_slot, header}`), and the attested time it gives in ms (`bw::record_time`, the bridge program's own rule):
+/// the instance's finalized slot, its `header(id, slot)` record, and, for a record in the Gloas layout (it binds the
+/// execution block's hash only), that block's RLP header, read through the session's Ethereum path and checked
+/// against the recorded hash. Read only: nothing is signed or sent.
+pub(crate) fn newest_record(config: &bw::BridgeConfig) -> Result<(Value, u64), String> {
+    use ferrata_core::witness::{CompactStore, ExecutionSummary};
+    let refused = |why: String| format!("refused before anything was signed or sent: {why}");
+    let lez = lez()?;
+    let eth = with(|n| Ok(n.eth.clone()))?;
+    let instance = lez
+        .state(&ferrata_lez_wire::instance_actor(config.attestation, &config.instance_id))?
+        .filter(|b| !b.is_empty())
+        .ok_or_else(|| refused("the zone holds no instance of the configuration's attestation program".into()))?;
+    let instance = ferrata_lez_wire::InstanceState::try_from_slice(&instance).map_err(|e| format!("instance(id) holds no instance state: {e}"))?;
+    if !instance.active {
+        return Err(refused("the configuration's attestation instance is not active yet".into()));
+    }
+    let slot = CompactStore::decode(&instance.store).map_err(|e| format!("instance(id)'s store does not decode: {e:?}"))?.finalized.slot;
+    let state = lez.state(&ferrata_lez_wire::header_actor(config.attestation, &config.instance_id, slot))?.unwrap_or_default();
+    if state.is_empty() {
+        return Err(refused(format!("no record at header(id, {slot}), the instance's finalized slot")));
+    }
+    let record = ferrata_lez_wire::RecordState::try_from_slice(&state).map_err(|e| format!("header(id, {slot}) holds no record: {e}"))?;
+    let recorded = record.header().map_err(|c| format!("header(id, {slot})'s record does not decode (code {c})"))?;
+    let header = match recorded.execution {
+        ExecutionSummary::BlockHash(h) => {
+            let mut rpc = crate::rpc::Rpc::from_request(&json!({ "eth": eth }), 15_000)?;
+            let block = rpc.call("eth_getBlockByHash", json!([hex(&h), false]))?;
+            if block.is_null() {
+                return Err(refused(format!("this session's Ethereum endpoint does not serve block {}, which the record of slot {slot} binds", hex(&h))));
+            }
+            let rlp = header_rlp(&block)?;
+            if crate::evm::keccak(&rlp) != h {
+                return Err(refused(format!("the header this session's Ethereum endpoint gave for block {} does not hash to it", hex(&h))));
+            }
+            Some(rlp)
+        }
+        _ => None,
+    };
+    let now_ms = bw::record_time(&config.instance_id, config.evm_chain_id, &state, header.as_deref())
+        .map_err(|c| refused(format!("the record at slot {slot} gives no attested time (the bridge program's code {c})")))?;
+    Ok((json!({ "record_slot": slot, "header": header.map(|h| hex(&h)) }), now_ms))
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// A Freeze, Pause or Tick timed by a Gloas-layout record carries its execution block's RLP header, rebuilt here
+    /// from an `eth_getBlockByHash` answer and checked against the recorded hash: a mainnet block of 9 Nov 2026 (the
+    /// header fields of crates/ferrata-spectests/fixtures/mainnet-e2e-2026-11-09/block_26371634.json).
+    #[test]
+    fn a_block_header_is_rebuilt_to_the_hash_a_record_binds() {
+        let block: Value = serde_json::from_str(BLOCK_26371634).unwrap();
+        let rlp = header_rlp(&block).unwrap();
+        assert_eq!(hex(&crate::evm::keccak(&rlp)), block["hash"].as_str().unwrap());
+        let mut gap = block.clone();
+        gap.as_object_mut().unwrap().remove("withdrawalsRoot");
+        assert!(header_rlp(&gap).unwrap_err().contains("not a prefix"));
+        let mut other = block.clone();
+        other["gasUsed"] = json!("0x1");
+        assert_ne!(crate::evm::keccak(&header_rlp(&other).unwrap()), crate::evm::keccak(&rlp));
+    }
+    const BLOCK_26371634: &str = r#"{"parentHash":"0xe7cadd2b9f5026a08e5e5a1a81d6e435e6f4616c695c78431cd73cec053e2e0c","sha3Uncles":"0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347","miner":"0x396343362be2a4da1ce0c1c210945346fb82aa49","stateRoot":"0x71679847dc5838e6e300f70c4a4e6e3d8790bb1ee91b06fcc902a2ecf1c54d95","transactionsRoot":"0x0ea6ad2864871e3c54a5b697109ef169efb5b6dde13c36a5eb398a26186f18b9","receiptsRoot":"0x524ef4d36445254b992159cb1d71c560dce2fb0c9b8547b09b7fda98c38a01a6","logsBloom":"0xfffefffff7fffffffbfdffffffbffffffffffffdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffffffffffff7fffffffffffffffffffffffffeffffffefff7ffffffffffffffffffffffffffffffffffffffffffffefffffffffffeffffffffffbfffeffffffffffffffffffffffffffffffffffffffffffffffffdf7ffffffffffffbffffffffffdffffffff7ffffffffffffffffffffffffffffffffffffffffeffffffffffffffffffffdfffffffffffffffffffffffffbfffffffffffffffffff7fffffffffffffff7ffffffffffffffffff7ffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffffff","difficulty":"0x0","number":"0x1926632","gasLimit":"0x392a1e7","gasUsed":"0x1488569","timestamp":"0x6af0b05f","extraData":"0xe29ca82051756173617220287175617361722e77696e2920e29ca8","mixHash":"0x202540ddd3286d988d5537972574d6f7a37214f0f2a89d2b4063f58ffe3998b9","nonce":"0x0000000000000000","baseFeePerGas":"0x3e493f3","withdrawalsRoot":"0x03ebb51a0241d6818bfb4c0ed9ddaf54a8ab3f8eb85063de4c07fd8dfd1fb96a","blobGasUsed":"0x160000","excessBlobGas":"0xa82d1c1","parentBeaconBlockRoot":"0xb9d63c55779ccbfe6fad37d421747dcc03234e11614b24e6ec7afd6f581b9ea9","requestsHash":"0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","hash":"0x91eb9e93780736ae07d61531b1be110908d8f45ecf807dedefa221339e2633f2"}"#;
     use std::io::{Read as _, Write as _};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;

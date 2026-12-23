@@ -1102,6 +1102,7 @@ dependencies = [
  "borsh",
  "bs58",
  "ferrata-bridge-core",
+ "ferrata-core",
  "ferrata-lez-bridge-wire",
  "ferrata-lez-wire",
  "ferrata-wallet",

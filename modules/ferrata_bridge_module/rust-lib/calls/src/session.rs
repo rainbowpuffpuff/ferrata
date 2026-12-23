@@ -934,6 +934,7 @@ fn open_network(params: &Value) -> Result<Value, String> {
     }
     // Private calls: through LEZ's wallet in lez_core, when this machine names the bridge program's binary; checked now
     // and again before each private call (nothing is signed or sent when a check fails).
+    summary["eth_sends"] = json!(sends);
     summary["private_calls"] = if host["program_bin"].is_null() {
         json!("none: this machine names no bridge program binary (host.program_bin) for LEZ's wallet in lez_core to prove with")
     } else {
@@ -2467,7 +2468,7 @@ impl Chain {
 /// hash); `confirm` signs exactly that and sends it. A `Tick` is anyone's: public /0 (or `payer`) signs and pays it.
 impl Chain {
     fn admin_lez_net(&self, method: &str, params: &Value) -> Result<Value, String> {
-        let (action, p) = if method == "admin.set_cap" {
+        let (action, mut p) = if method == "admin.set_cap" {
             ("lez_set_cap".to_string(), json!({ "token": ETH, "mints": params["mints"].as_bool().unwrap_or(true),
                                                 "capacity": params["capacity"], "refill_per_second": params["refill_per_second"] }))
         } else {
@@ -2476,6 +2477,22 @@ impl Chain {
         let token: Option<[u8; 20]> = if p["token"].is_null() { None } else { Some(fixed(&p["token"], "params.token")?) };
         let inputs = self.lez_inputs(&token.unwrap_or([0u8; 20]))?;
         let config_state = inputs["config_state"].as_str().filter(|h| h.len() > 2).ok_or("the bridge has no configuration on LEZ yet")?.to_string();
+        // A Freeze, Pause or Tick is timed by a record of the configuration's attestation instance: the newest one when
+        // the call names none, and a freeze given in seconds runs that long from the record's attested time.
+        let mut timed_from = Value::Null;
+        if matches!(action.as_str(), "lez_freeze" | "lez_pause" | "lez_tick") && p["record"].is_null() {
+            let config = match BridgeState::try_from_slice(&unhex(&config_state)?) {
+                Ok(BridgeState::Config(c)) => c.config().clone(),
+                _ => return Err("the configuration's state on LEZ does not decode".into()),
+            };
+            let (record, now_ms) = crate::net::newest_record(&config)?;
+            if action == "lez_freeze" && p["until_ms"].is_null() {
+                let seconds = p["seconds"].as_u64().ok_or("a Freeze needs until_ms (0 lifts it) or seconds")?;
+                p["until_ms"] = json!(now_ms + seconds.saturating_mul(1000));
+            }
+            timed_from = json!({ "record_slot": record["record_slot"], "attested_time_ms": now_ms, "header_given": !record["header"].is_null() });
+            p["record"] = record;
+        }
         let mut req = json!({ "action": action, "program": self.s["program"], "config_id": self.s["config_id"], "params": p,
                               "config_state": config_state });
         let probe = { let mut r = req.clone(); r["signer"] = json!(format!("0x{}", "00".repeat(32))); crate::admin::admin_of(&r)? };
@@ -2516,6 +2533,7 @@ impl Chain {
         rec["role"] = json!(role);
         rec["role_holder"] = built["role_holder"].clone();
         rec["role_account"] = json!(format!("public /{payer}"));
+        rec["timed_by"] = timed_from;
         Ok(json!({ "to_approve": rec }))
     }
 }
