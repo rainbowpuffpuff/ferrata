@@ -293,6 +293,8 @@ pub struct History {
     pub refused_burns: Vec<PublishedBurn>,
     /// Nullifiers of plaintext claims against this vault.
     pub claimed: HashSet<Hash>,
+    /// The nonces of applied public `Echo` calls of the program (rule (A)'s beacons, whoever sent them).
+    pub echoes: HashSet<Hash>,
     /// The deposit leaves (`inbound::deposit_leaf`) that plaintext claims have published, under any configuration of
     /// the program, applied or refused (a witness names its leaf index and `s`, and a refused transaction stays in its
     /// block): they leave every private claim's anonymity set (F.8, `ferrata_wallet::claim::anonymity_set`). Another
@@ -327,6 +329,9 @@ pub fn history(ctx: &Context, applied: &[Applied]) -> History {
             BridgeMessage::Burn { config_id, r, memo, mac, token, amount, c_out } if config_id == ctx.cid => {
                 let burn_index = h.burns.len() as u64;
                 h.burns.push(PublishedBurn { burn_index, note: BurnNote { r, memo, mac, token, amount, c_out } });
+            }
+            BridgeMessage::Echo { nonce } => {
+                h.echoes.insert(nonce);
             }
             _ => {}
         }

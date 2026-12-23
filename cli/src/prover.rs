@@ -274,7 +274,7 @@ fn given(receipt: Receipt, journal: &[u8], secs: Option<f64>) -> Result<Step> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::relayer::temporary;
     use risc0_zkvm::sha::Digestible as _;
@@ -300,14 +300,14 @@ mod tests {
 
     /// A stand-in for r0vm in a folder of its own: it notes each start and what it was given, waits while `hold` exists,
     /// fails while `fail` exists, and writes the file `receipt` where it was told to.
-    struct Stub {
+    pub(crate) struct Stub {
         dir: PathBuf,
         program: Program,
         journal: Vec<u8>,
     }
 
     impl Stub {
-        fn new(name: &str) -> Self {
+        pub(crate) fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!("ferrata-prover-{}-{name}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             for d in ["state", "inbox"] {
@@ -345,7 +345,7 @@ mod tests {
             Self { dir, program, journal }
         }
 
-        fn prover(&self) -> Prover {
+        pub(crate) fn prover(&self) -> Prover {
             Prover::new(self.program.clone(), &self.dir.join("state")).unwrap()
         }
 
