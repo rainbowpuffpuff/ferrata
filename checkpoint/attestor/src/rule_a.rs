@@ -137,6 +137,8 @@ pub enum RangeAnswer {
 /// Where the blocks come from: the zone's RPC, or a stand-in in tests.
 pub trait RangeSource {
     fn range(&mut self, from: u64, to: u64) -> Result<RangeAnswer>;
+    /// The zone's newest block.
+    fn head(&mut self) -> Result<u64>;
 }
 
 /// The zone's JSON-RPC, every answer saved as `<dir>/getBlockRange-<from>-<to>.json`.
@@ -173,6 +175,14 @@ impl RangeSource for LezRpcRange {
             });
         }
         Ok(RangeAnswer::Blocks(blocks))
+    }
+
+    fn head(&mut self) -> Result<u64> {
+        self.pace.wait();
+        let out = self.dir.join("getLastBlockId.json");
+        post_json(&self.url, r#"{"jsonrpc":"2.0","id":1,"method":"getLastBlockId","params":[]}"#, &out, 60)?;
+        let v = read_json(&out)?;
+        v["result"].as_u64().with_context(|| format!("getLastBlockId: {v}"))
     }
 }
 
@@ -570,6 +580,18 @@ pub fn carries_echo(block: &[u8], bridge: &Hash, nonce: &Hash) -> Result<bool> {
     Ok(v.calls.iter().any(|m| matches!(BridgeMessage::decode(m), Ok(Some(BridgeMessage::Echo { nonce: n })) if &n == nonce)))
 }
 
+/// What was asked for cannot be built yet, and nothing is wrong: the zone has to go on first.
+#[derive(Debug)]
+pub struct NotYet(pub String);
+
+impl std::fmt::Display for NotYet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NotYet {}
+
 /// What to build.
 pub struct Ask {
     pub t0: u64,
@@ -680,7 +702,9 @@ pub fn build(
             }
         }
     }
-    let y = y.with_context(|| format!("no block after T up to {last_block} carries Echo{{{}}}", h(&ask.echo_nonce)))?;
+    let y = y.ok_or_else(|| {
+        anyhow!(NotYet(format!("no block after T up to {last_block} carries Echo{{{}}}", h(&ask.echo_nonce))))
+    })?;
 
     // Support: the first inscription after Y by each other accredited key, in LEZ block order.
     let mut support: Vec<(u64, &Ins)> = Vec::new();
@@ -697,12 +721,12 @@ pub fn build(
     }
     let have = support.len() as u32;
     if have < need && !ask.allow_short {
-        bail!(
+        return Err(anyhow!(NotYet(format!(
             "only {have} of the {need} support keys rule (A) needs after Y = {y} up to block {last_block} \
              (n = {n}; producer {}); inscriptions seen: {}",
             &h(&producer)[..8],
             seen_signers.join(" ")
-        );
+        ))));
     }
     let end = support.last().map(|(id, _)| *id).unwrap_or(y).max(y);
 
@@ -885,6 +909,399 @@ pub fn finality_view(id: u64, served: Option<&[u8]>, ins: &BTreeMap<u64, Vec<Ins
         "nodeTipSlot": tip_slot,
         "nodeState": view.info["cryptarchia_info"]["state"],
     })
+}
+
+// ---- the collector: a vault's zone, read round by round ----------------------------------------------------------
+
+/// Slots of one `blocks_range` call of the collector's: a window whose end is final on the node is read once.
+const WINDOW: u64 = 5_000;
+/// Slots before a block's own time at which the collector starts to look for its inscription.
+const SLOT_MARGIN: u64 = 300;
+
+/// The LEZ state the vault was deployed on: block `t0` and the channel's keys, posting timeframe and configuration tip
+/// then. They must give `state`, the vault's `genesisState`.
+#[derive(Clone, Debug)]
+pub struct Genesis {
+    pub t0: u64,
+    pub keys: Vec<Hash>,
+    pub posting_timeframe: u32,
+    pub config_tip: Hash,
+    pub state: Hash,
+}
+
+/// What the vault needs next.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Want {
+    /// A candidate that counts at least `burns` burns. Its tip `T` is the newest block that has its support already.
+    Candidate { burns: u64 },
+    /// The second proof of the candidate `new_state` (tip `tip`), which echoes the beacon nonce `nonce`.
+    Finalization { tip: u64, new_state: Hash, nonce: Hash },
+}
+
+/// Rule (A)'s collector for one vault: it keeps the zone's blocks after the vault's final state, and that state, in a
+/// folder of its own, reads what is new each round, and builds the input of what the vault needs ([`Want`]). The
+/// vault's final state is found on the zone by its digest, so no one has to say at which block it is.
+pub struct Collector<S: RangeSource> {
+    config: Config,
+    node: String,
+    reader: RangeReader<S>,
+    prover: [u8; 20],
+    config_seen: Vec<String>,
+    dir: PathBuf,
+    genesis: Hash,
+    parent: State,
+    /// From the parent's tip on.
+    blocks: BTreeMap<u64, Vec<u8>>,
+}
+
+impl<S: RangeSource> Collector<S> {
+    /// Opens the collector's folder `dir`, or starts one from `genesis`. `node`: the operator's Logos Blockchain node;
+    /// `prover`: the checkpoint fees' recipient; `config_seen`: as [`Ask::config_seen`].
+    pub fn open(
+        dir: &Path,
+        config: Config,
+        node: &str,
+        mut reader: RangeReader<S>,
+        genesis: &Genesis,
+        prover: [u8; 20],
+        config_seen: Vec<String>,
+    ) -> Result<Self> {
+        fs::create_dir_all(dir)?;
+        let (saved, file) = (dir.join("parent.json"), dir.join("blocks.txt"));
+        let (parent, blocks) = if saved.exists() {
+            let v = read_json(&saved)?;
+            ensure!(
+                v["genesis"] == json!(hx(&genesis.state)) && v["lezConfigId"] == json!(hx(&config.config_id())),
+                "{}: another vault's collector used this folder",
+                dir.display()
+            );
+            let parent = state_from_json(&v["state"]).with_context(|| saved.display().to_string())?;
+            let mut blocks = linked(load_blocks_until_bad(&file).unwrap_or_default(), &parent);
+            if blocks.is_empty() {
+                blocks = linked(reader.read(parent.tip_id, parent.tip_id)?, &parent);
+            }
+            ensure!(!blocks.is_empty(), "LEZ block {} is not the vault's final state's tip any more", parent.tip_id);
+            (parent, blocks)
+        } else {
+            let blocks = reader.read(genesis.t0, genesis.t0)?;
+            let parent = parent_state(
+                genesis.t0,
+                &blocks[&genesis.t0],
+                genesis.keys.clone(),
+                genesis.posting_timeframe,
+                genesis.config_tip,
+            )?;
+            ensure!(
+                parent.digest() == genesis.state,
+                "block {} with these keys, posting timeframe and configuration tip is the state {}, not the vault's \
+                 genesisState {}",
+                genesis.t0,
+                hx(&parent.digest()),
+                hx(&genesis.state)
+            );
+            (parent, blocks)
+        };
+        let c = Self {
+            config,
+            node: node.trim_end_matches('/').to_string(),
+            reader,
+            prover,
+            config_seen,
+            dir: dir.to_path_buf(),
+            genesis: genesis.state,
+            parent,
+            blocks,
+        };
+        c.save()?;
+        Ok(c)
+    }
+
+    /// The vault's final state as last seen: its tip and digest.
+    pub fn parent(&self) -> (u64, Hash) {
+        (self.parent.tip_id, self.parent.digest())
+    }
+
+    /// The newest LEZ block read.
+    pub fn read_to(&self) -> u64 {
+        self.blocks.keys().last().copied().unwrap_or_default()
+    }
+
+    /// One round over the vault's final state `final_state`: reads what is new on the zone and on its channel, then
+    /// builds the input of `want` and its metadata ([`build`]; the journal is among it). [`NotYet`] when the zone has to
+    /// go on first; any other error is the operator's (a node that does not answer, a channel that changed its keys, a
+    /// candidate that is not the zone's).
+    pub fn round(&mut self, final_state: &Hash, want: &Want) -> Result<(Vec<u8>, Value)> {
+        let view = node_view(&self.node, &self.config.channel_id, &self.dir.join("view"))?;
+        ensure!(
+            view.fork_digest == self.config.bedrock_genesis_id,
+            "the node is on the network {}, the vault's zone on {}",
+            hx(&view.fork_digest),
+            hx(&self.config.bedrock_genesis_id)
+        );
+        self.read_blocks()?;
+        self.advance(final_state)?;
+        let events = self.read_l1(&view)?;
+        let (ins, configs) = channel_inscriptions(&events, &self.config.channel_id, &self.config.bedrock_genesis_id)?;
+        let (tip, echo_nonce) = match want {
+            Want::Candidate { .. } => {
+                let tip = newest_tip(&self.parent.keys, &self.blocks, &ins)?.filter(|t| *t > self.parent.tip_id);
+                let tip = tip.ok_or_else(|| {
+                    anyhow!(NotYet(format!(
+                        "no LEZ block after {} has blocks of enough other keys after it yet (read up to {})",
+                        self.parent.tip_id,
+                        self.read_to()
+                    )))
+                })?;
+                (tip, [0u8; 32])
+            }
+            Want::Finalization { tip, nonce, .. } => {
+                let i = inscribed(&ins, &self.blocks, *tip)?
+                    .with_context(|| format!("the candidate's tip {tip}: the node has no inscription of the zone's block"))?;
+                let lib = view.lib_slot().context("the node's last irreversible slot")?;
+                if i.slot > lib {
+                    let why = format!("the candidate's tip {tip} is not final on Logos Blockchain yet (slot {}, final to {lib})", i.slot);
+                    return Err(anyhow!(NotYet(why)));
+                }
+                (*tip, *nonce)
+            }
+        };
+        let ask = Ask {
+            t0: self.parent.tip_id,
+            tip,
+            echo_nonce,
+            prover: self.prover,
+            allow_short: false,
+            max_support: None,
+            config_seen: self.config_seen.clone(),
+        };
+        let (bytes, mut meta) = build(&self.config, self.parent.clone(), &self.blocks, &ins, &configs, &ask)?;
+        match want {
+            Want::Candidate { burns } => {
+                let have = meta["burnCount"].as_u64().unwrap_or_default();
+                if have < *burns {
+                    let why = format!("the newest block that has its support, {tip}, counts {have} of the {burns} burns");
+                    return Err(anyhow!(NotYet(why)));
+                }
+            }
+            Want::Finalization { new_state, .. } => ensure!(
+                meta["newState"] == json!(hx(new_state)),
+                "the candidate {} is not the zone's state at its tip {tip} ({}): nothing is built for it",
+                hx(new_state),
+                meta["newState"].as_str().unwrap_or_default()
+            ),
+        }
+        let finality = finality_view(tip, self.blocks.get(&tip).map(Vec::as_slice), &ins, &view);
+        meta.as_object_mut().expect("an object").insert("finality".into(), finality);
+        Ok((bytes, meta))
+    }
+
+    /// The zone's blocks after the last one kept. A zone that replaced blocks it had served before they were final is
+    /// read again from its last final one.
+    fn read_blocks(&mut self) -> Result<()> {
+        let head = self.reader.source.head()?;
+        loop {
+            let (&last, bytes) = self.blocks.last_key_value().context("no blocks")?;
+            if head <= last {
+                return Ok(());
+            }
+            let new = self.reader.read(last + 1, head)?;
+            let next = parse_block(&new[&(last + 1)], &mut NoVisitor).map_err(|e| anyhow!("{e:?}"))?;
+            if next.header.prev_block_hash == bytes[40..72] {
+                append_blocks(&self.dir.join("blocks.txt"), &new)?;
+                self.blocks.extend(new);
+                return Ok(());
+            }
+            let fixed = self.blocks.iter().rev().find(|(id, b)| **id == self.parent.tip_id || b.last() == Some(&2));
+            let fixed = *fixed.context("no blocks")?.0;
+            ensure!(fixed < last, "LEZ block {last}, final when it was read, is not the zone's any more");
+            self.blocks.split_off(&(fixed + 1));
+            self.save()?;
+        }
+    }
+
+    /// Carries the parent over the blocks read to the vault's final state, and forgets the blocks before it.
+    fn advance(&mut self, final_state: &Hash) -> Result<()> {
+        if self.parent.digest() == *final_state {
+            return Ok(());
+        }
+        let (mut state, mut found) = (self.parent.clone(), false);
+        for (id, b) in self.blocks.range(self.parent.tip_id + 1..) {
+            let one = SegmentInput { config: self.config.clone(), parent: state, blocks: vec![b.as_slice()] };
+            state = rule::run_segment(&one).map_err(|e| anyhow!("LEZ block {id}: {e:?}"))?.1;
+            if state.digest() == *final_state {
+                found = true;
+                break;
+            }
+        }
+        ensure!(
+            found,
+            "the vault's final state {} is the zone's at none of the LEZ blocks {}..={}",
+            hx(final_state),
+            self.parent.tip_id,
+            self.read_to()
+        );
+        self.blocks = self.blocks.split_off(&state.tip_id);
+        self.parent = state;
+        self.save()
+    }
+
+    /// The node's blocks from the parent's tip on: windows that are final on the node are kept, the rest is read anew.
+    fn read_l1(&self, view: &NodeView) -> Result<Vec<Value>> {
+        let tip = view.info["cryptarchia_info"]["slot"].as_u64().context("the node's tip slot")?;
+        let lib = view.lib_slot().context("the node's last irreversible slot")?;
+        let time = parse_block(&self.blocks[&self.parent.tip_id], &mut NoVisitor).map_err(|e| anyhow!("{e:?}"))?;
+        let from = slot_at(&view.time, time.header.timestamp)?.saturating_sub(SLOT_MARGIN) / WINDOW * WINDOW;
+        let (kept, open) = (self.dir.join("l1"), self.dir.join("l1-open"));
+        // Windows of before the parent's tip, and what was not final in the round before.
+        for f in fs::read_dir(&kept).into_iter().flatten().flatten() {
+            let start = f.file_name().to_str().and_then(|n| n.strip_prefix("blocks-")?.split('-').next()?.parse::<u64>().ok());
+            if start.is_some_and(|s| s < from) {
+                fs::remove_file(f.path())?;
+            }
+        }
+        if open.exists() {
+            fs::remove_dir_all(&open)?;
+        }
+        let first_open = ((lib + 1) / WINDOW * WINDOW).max(from);
+        let mut events = Vec::new();
+        if first_open > from {
+            events.extend(node_blocks(&self.node, from, first_open - 1, WINDOW, &kept)?);
+        }
+        if first_open <= tip {
+            events.extend(node_blocks(&self.node, first_open, tip, WINDOW, &open)?);
+        }
+        Ok(events)
+    }
+
+    /// The parent and the blocks from its tip on, written anew.
+    fn save(&self) -> Result<()> {
+        let part = |name: &str| self.dir.join(format!("{name}.part"));
+        save_blocks(&part("blocks.txt"), &self.blocks)?;
+        let v = json!({ "genesis": hx(&self.genesis), "lezConfigId": hx(&self.config.config_id()), "state": state_json(&self.parent) });
+        fs::write(part("parent.json"), serde_json::to_string_pretty(&v)? + "\n")?;
+        // The parent first: a folder left between the two has blocks from before it too, which [`linked`] leaves out.
+        for name in ["parent.json", "blocks.txt"] {
+            fs::rename(part(name), self.dir.join(name))?;
+        }
+        Ok(())
+    }
+}
+
+/// The newest block that can be a candidate's `T` now: inscribed by an accredited key, with inscriptions of `t(n)`
+/// other accredited keys after it.
+pub fn newest_tip(keys: &[Hash], blocks: &BTreeMap<u64, Vec<u8>>, ins: &BTreeMap<u64, Vec<Ins>>) -> Result<Option<u64>> {
+    let need = threshold(u32::try_from(keys.len())?) as usize;
+    let mut after: Vec<Hash> = Vec::new();
+    for id in blocks.keys().rev() {
+        let Some(i) = inscribed(ins, blocks, *id)? else { continue };
+        if !keys.contains(&i.signer) {
+            continue;
+        }
+        if after.iter().filter(|k| **k != i.signer).count() >= need {
+            return Ok(Some(*id));
+        }
+        if !after.contains(&i.signer) {
+            after.push(i.signer);
+        }
+    }
+    Ok(None)
+}
+
+/// The slot of the time `ms` (Unix milliseconds), from a node's `/time/info`.
+fn slot_at(time: &Value, ms: u64) -> Result<u64> {
+    let genesis = time["genesis_time"].as_str().and_then(unix_seconds).context("the node's genesis_time")?;
+    let eras = time["era_timings"].as_object().context("the node's era_timings")?;
+    let lengths: Vec<u64> = eras.values().filter_map(|e| e["slot_duration_ms"].as_u64()).collect();
+    let one = *lengths.first().context("the node's slot_duration_ms")?;
+    ensure!(one > 0 && lengths.iter().all(|l| *l == one), "the node's slots changed their length: {lengths:?} ms");
+    Ok(ms.saturating_sub(genesis * 1000) / one)
+}
+
+/// `YYYY-MM-DDThh:mm:ssZ` as Unix seconds.
+fn unix_seconds(t: &str) -> Option<u64> {
+    let n = |a: usize, b: usize| t.get(a..b)?.parse::<i64>().ok();
+    let marks: String = t.chars().filter(|c| !c.is_ascii_digit()).collect();
+    if t.len() != 20 || marks != "--T::Z" {
+        return None;
+    }
+    let (y, m, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
+    // Days since 1 January 1970 in the Gregorian calendar, years counted from March.
+    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
+    let days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + d - 1 - 719_468;
+    u64::try_from(days * 86_400 + n(11, 13)? * 3_600 + n(14, 16)? * 60 + n(17, 19)?).ok()
+}
+
+fn state_json(s: &State) -> Value {
+    json!({
+        "digest": hx(&s.digest()), "tipId": s.tip_id, "tipHash": hx(&s.tip_hash),
+        "keys": s.keys.iter().map(|k| hx(k)).collect::<Vec<_>>(), "postingTimeframe": s.posting_timeframe,
+        "configTipHash": hx(&s.config_tip_hash), "burnCount": s.burns.count,
+        "burnFrontier": s.burns.nodes.iter().map(|n| hx(n)).collect::<Vec<_>>(),
+        "importedLeafCount": s.imported_leaf_count, "sunset": s.sunset,
+    })
+}
+
+/// A state as [`state_json`] writes it; one whose digest is not its contents' is refused.
+fn state_from_json(v: &Value) -> Result<State> {
+    let num = |k: &str| v[k].as_u64().with_context(|| k.to_string());
+    let list = |k: &str| -> Result<Vec<Hash>> {
+        v[k].as_array().with_context(|| k.to_string())?.iter().map(|x| hexa::<32>(x, k)).collect()
+    };
+    let mut burns = Frontier { count: num("burnCount")?, ..Frontier::default() };
+    let nodes = list("burnFrontier")?;
+    ensure!(nodes.len() == burns.nodes.len(), "burnFrontier: {} nodes", nodes.len());
+    burns.nodes.copy_from_slice(&nodes);
+    let s = State {
+        tip_id: num("tipId")?,
+        tip_hash: hexa::<32>(&v["tipHash"], "tipHash")?,
+        keys: list("keys")?,
+        posting_timeframe: u32::try_from(num("postingTimeframe")?)?,
+        config_tip_hash: hexa::<32>(&v["configTipHash"], "configTipHash")?,
+        burns,
+        imported_leaf_count: num("importedLeafCount")?,
+        sunset: v["sunset"].as_bool().context("sunset")?,
+    };
+    ensure!(v["digest"] == json!(hx(&s.digest())), "the state's digest is not its contents'");
+    Ok(s)
+}
+
+fn append_blocks(path: &Path, blocks: &BTreeMap<u64, Vec<u8>>) -> Result<()> {
+    let mut f = fs::File::options().create(true).append(true).open(path)?;
+    let text: String = blocks.iter().map(|(id, b)| format!("{id} {}\n", h(b))).collect();
+    f.write_all(text.as_bytes())?;
+    Ok(())
+}
+
+/// [`load_blocks`] up to the first line that does not read: the rest was cut off while it was written, and is read from
+/// the zone again.
+fn load_blocks_until_bad(path: &Path) -> Result<BTreeMap<u64, Vec<u8>>> {
+    let text = fs::read(path).with_context(|| path.display().to_string())?;
+    let line = |l: &[u8]| -> Option<(u64, Vec<u8>)> {
+        let (id, b) = std::str::from_utf8(l).ok()?.split_once(' ')?;
+        Some((id.parse().ok()?, hex::decode(b).ok()?))
+    };
+    Ok(text.split(|c| *c == b'\n').map_while(line).collect())
+}
+
+/// The blocks from the state's tip on, each re-hashed and linked to the one before; the first that is not and what
+/// follows it are left out.
+fn linked(blocks: BTreeMap<u64, Vec<u8>>, state: &State) -> BTreeMap<u64, Vec<u8>> {
+    let mut out = BTreeMap::new();
+    let mut prev: Option<(u64, Hash)> = None;
+    for (id, b) in blocks.into_iter().skip_while(|(id, _)| *id < state.tip_id) {
+        let Ok(s) = parse_block(&b, &mut NoVisitor) else { break };
+        let Ok(hash) = hash_parsed_block(&b) else { break };
+        let links = match prev {
+            None => id == state.tip_id && hash == state.tip_hash,
+            Some((p, h)) => id == p + 1 && s.header.prev_block_hash == h,
+        };
+        if s.header.block_id != id || s.header.hash != hash || !links {
+            break;
+        }
+        prev = Some((id, hash));
+        out.insert(id, b);
+    }
+    out
 }
 
 // ---- a stand-in zone: rule (A)'s Echo and finalisation rehearsed locally ----------------------------------------
