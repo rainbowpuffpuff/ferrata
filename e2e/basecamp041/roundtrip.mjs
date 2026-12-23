@@ -37,6 +37,10 @@ const st = { fresh: "", chain: {}, approvals: [], relayerSince: 0 };
 // (Basecamp, the modules, the host's setup, the session, connect) run every time; the steps in between are logged as
 // skipped, with the Basecamp that passed them named in the record (hook.sh).
 const RESUME_FROM = process.env.BC041_RESUME_FROM || "";
+// BC041_GASDROP=1 (RFP-022 U.5, Priv.7): the view as it opens, its gas-drop box checked; the network's relayer (behind
+// the test network's gateway) pays the private claim's and burn's LEZ fees; the user holds no native LEZ and nobody funds
+// it. The run ends after the burn: the steps of the whole round trip (checkpoint, admin, release, revocation) are skipped.
+const GASDROP = process.env.BC041_GASDROP === "1";
 const SETUP_STEPS = 5;
 if (RESUME_FROM) Object.assign(st, JSON.parse(readFileSync(process.env.BC041_RESUME_STATE, "utf8")), { chain: {} });
 let resumed = false, stepCount = 0;
@@ -49,10 +53,11 @@ const SECRETS = [PASSWORD, ...KEYFILES.map((f) => readFileSync(f, "utf8").trim()
 const scrub = (s) => SECRETS.reduce((t, x) => t.split(x).join("<secret>"), String(s));
 
 let failed = "";
-function step(name, fn, { last = false } = {}) {
+function step(name, fn, { last = false, roundTrip = false } = {}) {
   const index = stepCount++;
   test(name, async (app) => {
     if (failed) throw new Error(`not run: "${failed}" failed`);
+    if (GASDROP && roundTrip) { log({ step: name, skipped: "not in the gas drop's run (it ends after the burn)" }); return; }
     if (RESUME_FROM && index >= SETUP_STEPS && !resumed) {
       if (name.startsWith(RESUME_FROM)) { resumed = true; log({ resumed_at: name }); }
       else if (last) { failed = name; throw new Error(`BC041_RESUME_FROM "${RESUME_FROM}" names no step`); }
@@ -403,11 +408,39 @@ step("registry before the operator's first import", async (app) => {
 step("deposit: private, approved in evm_signer_ui", async (app) => {
   await tab(app, "deposit");
   check((await get(app, "destKind")) === "private", "private destination pre-selected");
-  // The gas drop (the network relayer's sealed credit for the LEZ fee) is not in this run: the user's own private
-  // account pays the LEZ fee (funded by ops.sh fund), which the user acknowledges.
-  if ((await get(app, "relayerOn")) === true) await click(app, "deposit.relayer");
-  if ((await evalIn(app, "deposit.relayer.ack", "checked")) !== true) await click(app, "deposit.relayer.ack");
-  check((await get(app, "relayerOn")) === false && (await evalIn(app, "deposit.relayer.ack", "checked")) === true, "gas drop off; the fee payer acknowledged");
+  if (GASDROP) {
+    // The gas drop as the view opens: its box checked, the module's fee payer line naming the network's relayer (read
+    // from the gateway by the chain service), the indicator (the privacy list's gas-drop item). Unchecked once, the
+    // view asks for the acknowledgement that the user's own account would pay; checked again, it no longer does.
+    const R = ENV.gasdrop.relayer;
+    check((await get(app, "relayerOn")) === true && (await evalIn(app, "deposit.relayer", "checked")) === true, "the gas drop's box is checked as the view opens");
+    await waitFor(app, async () => { if ((await get(app, "gasDrop !== null && !!gasDrop.fee_payer && !!gasDrop.published")) !== true) throw new Error(await get(app, "JSON.stringify(gasDrop)")); }, 120000, "the module's fee payer for this session");
+    st.gasDropInfo = await getJson(app, "gasDrop");
+    check(hex(st.gasDropInfo.published.relayer) === hex(R), `the module reads the network's relayer ${R} (its terms at ${st.gasDropInfo.terms_url})`);
+    check(st.gasDropInfo.fee_payer.startsWith("fee payer: a fresh one-time private account, credited (sealed) by the network's gas-drop relayer ") && has(st.gasDropInfo.fee_payer.toLowerCase(), hex(R)), `the fee payer line names it: ${st.gasDropInfo.fee_payer}`);
+    check((await get(app, "gasDropPays")) === true, "the view's indicator: a gas drop pays the LEZ fee");
+    st.depositLeaksOn = await evalIn(app, "deposit.leaks.summary", "text");
+    log({ deposit_fee_payer: st.gasDropInfo.fee_payer, deposit_leaks: st.depositLeaksOn });
+    await picture(app, "b08-deposit-defaults-gas-drop-on");
+    await click(app, "deposit.relayer");
+    await waitFor(app, async () => { if ((await get(app, "gasDrop !== null && gasDrop.opted_out === true")) !== true) throw new Error(await get(app, "JSON.stringify(gasDrop)")); }, 60000, "the module's opt-out line");
+    check((await get(app, "relayerOn")) === false && (await evalIn(app, "deposit.relayer.ack", "visible")) === true && (await evalIn(app, "deposit.relayer.ack", "checked")) === false, "unchecked: the view asks for the acknowledgement, not given");
+    check((await get(app, "gasDropPays")) === false, "the indicator: no gas drop pays");
+    st.gasDropOptOut = await getJson(app, "gasDrop");
+    st.depositLeaksOff = await evalIn(app, "deposit.leaks.summary", "text");
+    log({ opt_out_fee_payer: st.gasDropOptOut.fee_payer, deposit_leaks: st.depositLeaksOff, review_enabled: await evalIn(app, "deposit.review", "enabled") });
+    await picture(app, "b08a-deposit-gas-drop-unchecked-asks-acknowledgement");
+    await click(app, "deposit.relayer");
+    await waitFor(app, async () => { if ((await get(app, "gasDrop !== null && !!gasDrop.published")) !== true) throw new Error(await get(app, "JSON.stringify(gasDrop)")); }, 60000, "the module's fee payer again");
+    check((await get(app, "relayerOn")) === true && (await evalIn(app, "deposit.relayer.ack", "visible")) === false && (await get(app, "gasDropPays")) === true, "checked again: no acknowledgement asked; a gas drop pays");
+    await picture(app, "b08b-deposit-gas-drop-checked-again");
+  } else {
+    // The gas drop (the network relayer's sealed credit for the LEZ fee) is not in this run: the user's own private
+    // account pays the LEZ fee (funded by ops.sh fund), which the user acknowledges.
+    if ((await get(app, "relayerOn")) === true) await click(app, "deposit.relayer");
+    if ((await evalIn(app, "deposit.relayer.ack", "checked")) !== true) await click(app, "deposit.relayer.ack");
+    check((await get(app, "relayerOn")) === false && (await evalIn(app, "deposit.relayer.ack", "checked")) === true, "gas drop off; the fee payer acknowledged");
+  }
   const before = chain("before deposit");
   await picture(app, "b08-deposit-defaults");
   await click(app, "deposit.review");
@@ -440,10 +473,13 @@ step("positions before the import (recovery from the seed)", async (app) => {
   await picture(app, "b12-positions-before-the-import");
 });
 
-step("the operator's import and the fee for the private account (not the user's steps)", async (app) => {
+step(GASDROP ? "the operator's import; the user's own native LEZ read (not the user's steps)" : "the operator's import and the fee for the private account (not the user's steps)", async (app) => {
   const before = chain("before import");
   st.import = ops("import");
-  st.fund = ops("fund");
+  if (GASDROP) {
+    st.nativeBefore = ops("balances");
+    check(st.nativeBefore.public_0 === "0" && st.nativeBefore.private_0 === "0", `the user's own native LEZ before the claim: public /0 ${st.nativeBefore.public_0}, private /0 ${st.nativeBefore.private_0} (nobody funds it)`);
+  } else st.fund = ops("fund");
   const j = chain("after import");
   const fresh = j.lez.txs.filter((t) => !before.lez.txs.some((b) => b.tx === t.tx));
   check(fresh.length > 0 && fresh.every((t) => !t.reverted), `the import's and the fee's LEZ transactions applied, none reverted (${fresh.length})`);
@@ -478,7 +514,7 @@ async function whileProving(app, kind, shotName) {
   } else log({ job_in_progress: kind, id: j.id, state: j.state });
 }
 
-step("the private claim, once its random delay has passed (proven by lez_core)", async (app) => {
+step(GASDROP ? "the private claim through the network's gas drop, once its random delay has passed" : "the private claim, once its random delay has passed (proven by lez_core)", async (app) => {
   await tab(app, "positions");
   await click(app, "positions.recover");
   await idle(app);
@@ -491,6 +527,13 @@ step("the private claim, once its random delay has passed (proven by lez_core)",
   await userWaits(app, "heldUntil[0]");
   await waitFor(app, async () => { if ((await get(app, "held(0)")) !== false) throw new Error("held"); }, 10000, "the delay passed");
   check((await get(app, "skipDelay")) === false, "the delay was waited out, not overridden");
+  if (GASDROP) {
+    const fp = await evalIn(app, "claim.feePayer", "text");
+    st.claimFeePayerShown = fp;
+    check(has(fp.toLowerCase(), hex(ENV.gasdrop.relayer)) && has(fp, "gas-drop relayer"), `the claim screen names the fee payer: ${fp}`);
+    log({ claim_leaks: await evalIn(app, "claim.leaks.summary", "text") });
+    await picture(app, "b14a-claim-fee-payer-the-network-relayer");
+  }
   const before = chain("before claim");
   await click(app, "claim.submit");
   await approve(app, "Private claim", "b15-claim-review");
@@ -501,6 +544,14 @@ step("the private claim, once its random delay has passed (proven by lez_core)",
   await waitFor(app, async () => { if (!has(await get(app, "claimText"), "Claimed privately")) throw new Error(await get(app, "claimText + ' ' + lastError")); }, 60000, "the claim's reply applied");
   st.claim = await getJson(app, "claimReply");
   check(st.claim.settled && st.claim.private, "settled as a private transaction on the sequencer");
+  if (GASDROP) {
+    log({ claim_fee_payer: st.claim.fee_payer, claim_gas_drop: st.claim.gas_drop, claim_lez: st.claim.lez, claim_phases: st.claimJob.phases.map((ph) => ph.state) });
+    const g = st.claim.gas_drop || {};
+    check(String(st.claim.fee_payer || "").startsWith("fee payer: a fresh one-time private account, credited (sealed) by the network's gas-drop relayer ") && has(String(st.claim.fee_payer).toLowerCase(), hex(ENV.gasdrop.relayer)), `the claim's fee payer line names the network's relayer: ${st.claim.fee_payer}`);
+    check(hex(g.relayer) === hex(ENV.gasdrop.relayer) && g.sealed === true && /^0x[0-9a-f]{64}$/.test(String(g.one_time)), `the relayer credited the one-time account ${g.one_time} with ${g.credit} native LEZ, sealed (the receipt proven in ${g.receipt_prove_s} s, the drop awaited ${g.secs} s)`);
+    check(st.claimJob.phases.some((ph) => ph.state === "gas drop"), "the claim's job went through the gas drop");
+    log({ claim_sent_by: st.claim.lez || "lez_core not loaded", note: "a gas-dropped claim is proven and sent by the chain service (seqnet-chain), not lez_core" });
+  }
   await click(app, "claim.refresh");
   await idle(app);
   const j = chain("after claim");
@@ -512,7 +563,7 @@ step("the private claim, once its random delay has passed (proven by lez_core)",
   await picture(app, "b17-claim-settled-privately");
 });
 
-step("the private burn to a fresh address (proven by lez_core)", async (app) => {
+step(GASDROP ? "the private burn to a fresh address, paid by what the gas drop left" : "the private burn to a fresh address (proven by lez_core)", async (app) => {
   await tab(app, "redeem");
   await click(app, "burn.kind.private");
   await click(app, "burn.denom.0");
@@ -532,6 +583,16 @@ step("the private burn to a fresh address (proven by lez_core)", async (app) => 
   st.burn = await getJson(app, "burnReply");
   check(st.burn.settled && st.burn.private && st.burn.balance === "0", "settled privately; the private holding is spent");
   check(hex(st.burn.recipient) === hex(st.fresh), "the note is for the fresh recipient");
+  if (GASDROP) {
+    log({ burn_fee_payer: st.burn.fee_payer, burn_gas_drop: st.burn.gas_drop, burn_lez: st.burn.lez, burn_phases: st.burnJob.phases.map((ph) => ph.state) });
+    const g = st.burn.gas_drop || {};
+    check(String(st.burn.fee_payer || "").startsWith("fee payer: the one-time account ") && hex(g.one_time) === hex((st.claim.gas_drop || {}).one_time) && st.burnJob.phases.some((ph) => ph.state === "gas drop"), `paid by what the drop left: ${g.left} native LEZ in the claim's one-time account ${g.one_time}`);
+    st.nativeAfter = ops("balances");
+    check(st.nativeAfter.public_0 === "0" && st.nativeAfter.private_0 === "0", `the user's own native LEZ after the burn: public /0 ${st.nativeAfter.public_0}, private /0 ${st.nativeAfter.private_0}`);
+    st.gasDropLines = ops("gasdrop-lines");
+    log({ gasdrop_relayer_lines: st.gasDropLines });
+    check(st.gasDropLines.done >= 1, `the relayer's lines: ${st.gasDropLines.done} drop(s) done, ${st.gasDropLines.refused} refused`);
+  }
   const j = chain("after burn");
   const t = lezTx(j, st.burn.tx_hash);
   check(t && t.kind === "private" && !t.reverted && has(t.visible, "Burn"), `the burn's transaction is in LEZ block ${t && t.block}, private, not reverted, its Burn call visible to the checkpoint`);
@@ -541,7 +602,7 @@ step("the private burn to a fresh address (proven by lez_core)", async (app) => 
 step("the checkpoint's input and its real proof started (the operator's prover)", async (app) => {
   st.checkpoint = ops("checkpoint-prove");
   check(st.checkpoint.burnCount === 1, `the checkpoint covers the zone's ${st.checkpoint.zone_txs} transactions in ${st.checkpoint.zone_blocks} blocks, one burn, root ${st.checkpoint.burnRoot}`);
-});
+}, { roundTrip: true });
 
 step("admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui", async (app) => {
   await tab(app, "admin");
@@ -571,7 +632,7 @@ step("admin: the vault's freeze authority freezes ETH deposits and lifts it, eac
   j = chain("after vault lift");
   check(j.eth.eth_deposits_frozen_until === "0" && j.eth.logs.TokenDepositsFrozenSet.length === 2, "anvil: ETH deposits no longer frozen");
   await picture(app, "b27-admin-freeze-lifted");
-});
+}, { roundTrip: true });
 
 step("admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet", async (app) => {
   await tab(app, "admin");
@@ -594,7 +655,7 @@ step("admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wa
   await idle(app);
   await waitFor(app, async () => { const c = await get(app, "registry && registry.tokens[0].lez ? registry.tokens[0].lez.mint_cap.capacity : ''"); if (c !== "12000000000") throw new Error(c); }, 60000, "the mint cap read back from token(cid, ETH)");
   await picture(app, "b30-registry-lez-cap-set");
-});
+}, { roundTrip: true });
 
 // One LEZ admin message through the module (`admin.lez`), followed to its end: a role's message is held at the role's
 // wallet until the person approves it there (ops approve-lez); anyone's (Tick) is sent at once.
@@ -669,7 +730,7 @@ step("admin: LEZ Freeze and its lift, Pause and Tick through the module, each as
   await click(app, "admin.refresh");
   await idle(app);
   await picture(app, "b31-admin-after-the-lez-messages");
-});
+}, { roundTrip: true });
 
 step("the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui", async (app) => {
   let last = 0;
@@ -694,7 +755,7 @@ step("the checkpoint: its real proof, then the relayer's submitCandidate and fin
   j = chain("after finalizeAttested");
   check(j.eth.final_state.toLowerCase() === String(st.checkpoint.newState).toLowerCase(), `the vault's final state is the checkpoint's (${j.eth.final_state})`);
   await relayerLines(app);
-});
+}, { roundTrip: true });
 
 step("the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui", async (app) => {
   await tab(app, "redeem");
@@ -741,7 +802,7 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
   await idle(app);
   await toTop(app);
   await picture(app, "b36-released-to-the-fresh-address");
-});
+}, { roundTrip: true });
 
 step("positions, registry and privacy after the round trip", async (app) => {
   await tab(app, "positions");
@@ -758,7 +819,7 @@ step("positions, registry and privacy after the round trip", async (app) => {
   await picture(app, "b38-registry-caps-and-utilisation-after-the-round-trip");
   await tab(app, "privacy");
   await picture(app, "b39-privacy");
-});
+}, { roundTrip: true });
 
 step("admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui", async (app) => {
   // Reject-only (the vault's revokeFrom): the checkpoint stops counting and finalState returns to the state it was built
@@ -794,7 +855,7 @@ step("admin: the freeze authority revokes the finalized checkpoint from the admi
   await click(app, "admin.refresh");
   await idle(app);
   await picture(app, "b43-admin-checkpoint-revoked");
-});
+}, { roundTrip: true });
 
 step("records: the view's calls, the module's reports, the relayer's lines, the sender's live sends", async (app) => {
   const calls = await getJson(app, "callLog");
@@ -812,7 +873,9 @@ step("records: the view's calls, the module's reports, the relayer's lines, the 
   ops("records");
   writeJson("summary.json", { deposit: st.deposit, leaf: st.leaf, deposit_tx: st.depositTx, claim: st.claim, burn: st.burn, fresh: st.fresh,
     claim_job: st.claimJob, burn_job: st.burnJob, checkpoint: st.checkpoint, checkpoint_job: st.checkpointJob, release_job: st.releaseJob,
-    replay: st.replay, setcap: st.setcap, revocation: st.revocation, approvals: st.approvals, resumed_from: RESUME_FROM || null });
+    replay: st.replay, setcap: st.setcap, revocation: st.revocation, approvals: st.approvals, resumed_from: RESUME_FROM || null,
+    gas_drop: GASDROP ? { info: st.gasDropInfo, opt_out: st.gasDropOptOut, deposit_leaks_on: st.depositLeaksOn, deposit_leaks_off: st.depositLeaksOff,
+      claim_fee_payer_shown: st.claimFeePayerShown, native_before: st.nativeBefore, native_after: st.nativeAfter, relayer_lines: st.gasDropLines } : null });
   await callModule(app, "ferrata_relayer_module", "stop", [JSON.stringify({ reason: "the run's end" })]);
 }, { last: true });
 

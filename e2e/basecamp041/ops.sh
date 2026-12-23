@@ -23,6 +23,8 @@
 #   ops.sh records             the zone's transactions (seqnet-txs) into the record
 #   ops.sh env                 the run's public values as JSON (for the test)
 #   ops.sh time-record         the slots and execution header a LEZ Freeze, Pause or Tick may read its time from
+#   ops.sh balances            the user's own native LEZ, public /0 and private /0 (BC041_GASDROP=1: nobody funds it)
+#   ops.sh gasdrop-lines       the network's gas-drop relayer's own lines: its drops done and the jobs it refused
 set -uo pipefail
 . "${BC041_ENV:?BC041_ENV, the values of the run (hook.sh writes them)}"
 say() { echo "[ops $(date -u +%T)] $*" >&2; }
@@ -198,8 +200,18 @@ case "${1:-}" in
     # The run's public values for the test (no secret: key and password files are named by the hook, never read here).
     jq -c -n --arg rpc "$RPC" --arg chain "$CHAIN" --arg vault "$VAULT" --arg from "$FROM" --arg dep "$DEPOSITOR" --arg rel "$RELAYER" \
       --arg fz "$FREEZER" --arg adm "$DEPLOYER" --arg url "$CHAIN_URL" --arg cid "$CID" --arg gs "$GS" --arg g16 "$G16" --arg seq "$SEQ" \
+      --arg rl "${RL:-}" --arg gseq "${GSEQ:-}" --arg gwp "${GWP:-}" \
       '{rpc: $rpc, chain_id: ($chain | tonumber), vault: $vault, from_block: ($from | tonumber), depositor: $dep, relayer: $rel,
-        freeze_authority: $fz, admin: $adm, chain_url: $url, config_id: $cid, genesis_state: $gs, groth16_verifier: $g16, sequencer: $seq}'
+        freeze_authority: $fz, admin: $adm, chain_url: $url, config_id: $cid, genesis_state: $gs, groth16_verifier: $g16, sequencer: $seq,
+        gasdrop: (if $rl == "" then null else {relayer: $rl, gateway_rpc: $gseq, terms: ("http://127.0.0.1:" + $gwp + "/relayer/gas-drop")} end)}'
+    ;;
+  balances)
+    # The user's own native LEZ (public /0 and private /0), read by its own wallet from the zone, as the gas drop's hooks
+    # read it (seqnet-fund --balances, a wallet of its own): {"public_0", "private_0"}.
+    b="$("$B/seqnet-fund" --balances --sequencer "$SEQ" --seed "$U/seed.txt" --lez-wallet "$W/balances-wallet" \
+      --lez-password-file "$U/lez.pass" 2> "$W/balances.err" | grep '^{' | tail -n 1)"
+    [ -n "$b" ] || { tail -n 5 "$W/balances.err" >&2; die "seqnet-fund --balances"; }
+    echo "$b"
     ;;
   time-record)
     # What a LEZ Freeze, Pause or Tick reads its time from, besides the record's slot (the import's, which the module's
@@ -210,5 +222,14 @@ case "${1:-}" in
     [ -n "$hdr" ] || die "no header.rlp in the capture"
     jq -c --arg h "0x$hdr" '{header: $h, block: .block, timestamp: .timestamp}' "$W/capture-1/fixture.json"
     ;;
-  *) sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  gasdrop-lines)
+    # The network's gas-drop relayer, in its own words (gasdrop.sh run's stdout, the lines the gas drop's hooks read).
+    [ -n "${GD:-}" ] && [ -r "$GD/relayer.out" ] || die "no gas-drop relayer in this run"
+    grep '^{' "$GD/relayer.out" | jq -s -c '{done: ([.[] | select(.event == "job-done" and .result.kind == "gas-drop")] | length),
+      refused: ([.[] | select(.event == "job-refused")] | length),
+      deferred: ([.[] | select(.event == "job-deferred")] | length),
+      drops: [.[] | select(.event == "job-done" and .result.kind == "gas-drop") | .result
+        | {amount, applied, sealed, nullifier, oneTimeAddress, tx, sends}]}'
+    ;;
+  *) sed -n '2,27p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

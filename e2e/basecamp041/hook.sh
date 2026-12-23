@@ -59,9 +59,18 @@ ok "vault $VAULT (rule B, FerrataVaultV040), configId $CID, genesisState $GS; RI
 
 M="$R/basecamp"; mkdir -p "$M"
 CHAIN_URL="http://127.0.0.1:$CHAIN_PORT/"; CHAIN_PID=""
+PIDS=()   # the gas drop's relayer and gateway (BC041_GASDROP=1)
 bc041_finish() {
   curl -fsS -m 5 -d '{"method":"module.stop","params":{}}' "$CHAIN_URL" > /dev/null 2>&1 || true
   if [ -n "$CHAIN_PID" ]; then sleep 1; kill "$CHAIN_PID" 2>/dev/null; wait "$CHAIN_PID" 2>/dev/null; fi
+  local p
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
+  for p in "${PIDS[@]}"; do wait "$p" 2>/dev/null; done
+  if [ -n "${GD:-}" ]; then
+    grep '^{' "$GD/relayer.out" > "$R/lez/gasdrop-relayer.jsonl" 2>/dev/null || true
+    tail -n 40 "$GD/relayer.err" > "$R/lez/gasdrop-relayer-stderr-tail.txt" 2>/dev/null || true
+    cp "$W/gateway.out" "$R/lez/gateway.log" 2>/dev/null || true
+  fi
   return 0
 }
 trap 'bc041_finish; cleanup' EXIT
@@ -81,16 +90,37 @@ for i in 1 2 4; do
   case $i in 1) [ "$a" = "$RELAYER" ] ;; 2) [ "$a" = "$DEPOSITOR" ] ;; 4) [ "$(echo "$a" | lower)" = "$(echo "$FREEZER" | lower)" ] ;; esac \
     || die "key $i is not the run's account ($a)"
 done
+# ---- BC041_GASDROP=1: the network's gas-drop relayer and the test network's gateway (RFP-022 U.5, Priv.7) -------------
+# deploy/testnet041/miniapp-gasdrop-hook.sh's section "the network: its gas-drop relayer and its gateway", run unchanged
+# by eval: gasdrop.sh's relayer (fresh keys under KEYROOT, its public /0 paid by the zone's faucet, its private /0 by
+# gasdrop.sh fund), the gateway in front of the sequencer (/rpc, /relayer/gas-drop). The chain service and lez_core then
+# read the zone through the gateway's /rpc (GSEQ), where the module finds the relayer; the user is funded by nobody.
+GSEQ=""; GD=""; RL=""; GWP=""
+if [ "${BC041_GASDROP:-0}" = 1 ]; then
+  MINI="$REPO/deploy/testnet041/miniapp-gasdrop-hook.sh"
+  for m in '^# ---- the network: its gas-drop relayer and its gateway' '^# ---- the mini-app'; do grep -q -- "$m" "$MINI" || die "$MINI has no line '$m'"; done
+  GUEST="${BC041_GASDROP_GUEST:?BC041_GASDROP_GUEST: the ELF of gasdrop_31}"
+  MB="${BC041_GASDROP_BIN:?BC041_GASDROP_BIN: a directory holding ferrata-gasdrop, the receipt checker of the gateway}"
+  KEYROOT="$KD/gasdrop"; [ ! -e "$KEYROOT" ] || die "$KEYROOT exists"
+  DROP="${BC041_DROP_AMOUNT:-50000000}"
+  for f in ferrata ferrata-relayer seqnet-fund; do [ -x "$B/$f" ] || die "the tools lack $f (gasdrop.sh needs it)"; done
+  "$MB/ferrata-gasdrop" check-job --help > /dev/null 2>&1 || die "$MB/ferrata-gasdrop has no check-job"
+  free_port() { python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+  eval "$(sed -n '/^# ---- the network: its gas-drop relayer and its gateway/,/^# ---- the mini-app/p' "$MINI")"
+  [ -n "${GSEQ:-}" ] && [ -n "${RL:-}" ] || die "the gas drop's section set no gateway or relayer"
+fi
+SEQ_USER="${GSEQ:-$SEQ}"
+
 # The chain service: the zone's history (imported roots, published burns), the session's seed (the bridge seed the module
 # opens with), the LEZ role wallet behind its approval step; with --user it holds no Ethereum key. Its log names the
 # user's keys: it stays in the work directory. FERRATA_RPC_PACE_MS=0 (here and in Basecamp): the zone's reads go to this
 # run's own sequencer, not to a shared endpoint, so they are not paced (cli/src/lez.rs rpc_pace).
 mkdir -p "$W/chain-inbox"
 FERRATA_RPC_PACE_MS=0 "$SEQNET_CHAIN" --listen "127.0.0.1:$CHAIN_PORT" --eth-rpc "$RPC" --chain-id "$CHAIN" --vault "$VAULT" --from-block "$FROM" \
-  --user "$DEPOSITOR" --sequencer "$SEQ" --seed "$U/seed.txt" --lez-wallet "$U/lez-wallet" --lez-password-file "$U/lez.pass" \
+  --user "$DEPOSITOR" --sequencer "$SEQ_USER" --seed "$U/seed.txt" --lez-wallet "$U/lez-wallet" --lez-password-file "$U/lez.pass" \
   --bridge-account "$BRIDGE" --bridge-program "$B/ferrata_bridge.bin" --relayer-bin "$B/ferrata-relayer" --relayer "$RELAYER" \
   --relayer-state "$W/chain-relayer" --relayer-inbox "$W/chain-inbox" --mock "$MOCK" --prover "$DEPLOYER" \
-  --release-image-id "$REL_ID" --log "$W/chain-calls.raw.jsonl" --proofs real \
+  --release-image-id "$REL_ID" --log "$W/chain-calls.raw.jsonl" --proofs real ${GSEQ:+--gas-drop-wait 3600} \
   --lez-role-key crown/admin --lez-role-key crown/freeze-authority --lez-role-password-file "$KD/lez-role.pass" > "$W/seqnet-chain.log" 2>&1 &
 CHAIN_PID=$!
 for _ in $(seq 180); do
@@ -115,7 +145,7 @@ LEZ_PARAMS="$(lez_params "$W/lezcore-wallet")"
 # What ops.sh and the tests read (no secret: the key and password files are named, never read into it).
 {
   for v in REPO R W B M U RPC CHAIN SEQ VAULT FROM CID GS G16 CPB_ID REL_ID BRIDGE ATTEST SA DEPLOYER RELAYER DEPOSITOR FREEZER \
-           FRESH CHAIN_URL KD PROVE WRAP R0VM LT; do printf '%s=%q\n' "$v" "${!v}"; done
+           FRESH CHAIN_URL KD PROVE WRAP R0VM LT GSEQ GD RL GWP; do printf '%s=%q\n' "$v" "${!v}"; done
   printf 'D=(%s)\n' "$(printf '%q ' "${D[@]}")"
   printf 'CI_RT_LEZ_HOME=%q\nCI_RT_R0VM31=%q\nPROVER_IN_JOURNAL=%q\n' "${CI_RT_LEZ_HOME:-}" "${CI_RT_R0VM31:-}" "${PROVER_IN_JOURNAL:-}"
 } > "$W/bc041.env"
@@ -179,7 +209,8 @@ while [ "$brc" != 0 ] && [ "${BC041_KEEP:-0}" = 1 ]; do
   last_out="$out"
 done
 rrc=skipped
-if [ "$brc" = 0 ]; then
+# BC041_GASDROP=1 (rows U.5, Priv.7): the run ends after the burn; no recovery in a second Basecamp.
+if [ "$brc" = 0 ] && [ "${BC041_GASDROP:-0}" != 1 ]; then
   t1=$(date +%s)
   basecamp 2 "$W/basecamp-home-2" "$M/recover" recover.mjs BASECAMP_CORE="eth_rpc_module lez_core ferrata_bridge_module" \
     BC041_LEZ_PARAMS="$(lez_params "$W/lezcore-wallet-2")"
@@ -200,14 +231,20 @@ find "$R" -type f \( -name '*.log' -o -name '*.json' -o -name '*.jsonl' -o -name
   -e "s#$LT/#<short-tmp>/#g" -e "s#$KD/#<key-dir>/#g" -e "s#$W/#<work>/#g" -e "s#$B/#<tools>/#g" -e "s#$REPO/#<repo>/#g" \
   -e "s#$BC_ROOT/#<modules-root>/#g" -e "s#$(getent passwd "$(id -u)" | cut -d: -f6)/#<home>/#g" {} + 2>/dev/null || true
 # No key and no password in the records: each secret file's content searched for (only file names are printed).
-leaks=""
-for f in "$KD"/eth-1.key "$KD"/eth-2.key "$KD"/eth-4.key "$KD"/keystore.pass "$KD"/lez-role.pass; do
+leaks=""; searched=0
+for f in "$KD"/eth-1.key "$KD"/eth-2.key "$KD"/eth-4.key "$KD"/keystore.pass "$KD"/lez-role.pass "$U"/seed.txt "$U"/lez.pass \
+         "$KD"/gasdrop/seed.txt "$KD"/gasdrop/lez.pass; do
   [ -s "$f" ] || continue
-  l="$(grep -rlF -f "$f" "$R" 2>/dev/null)"; [ -z "$l" ] || leaks="$leaks $l"
+  searched=$(( searched + 1 ))
+  l="$(grep -rlF -f <(grep -v '^[[:space:]]*$' "$f") "$R" 2>/dev/null)"; [ -z "$l" ] || leaks="$leaks $l"   # no empty pattern
 done
 [ -z "$leaks" ] || die "a secret is in the records:$leaks"
-echo "no key or password of the run found in the records (5 secret files searched, $(find "$R" -type f | wc -l) files)" > "$R/secrets-check.txt"
+echo "no key, seed or password of the run found in the records ($searched secret files searched, $(find "$R" -type f | wc -l) files)" > "$R/secrets-check.txt"
 [ "$brc" = 0 ] || die "the round trip in Basecamp failed (basecamp/basecamp-run.log, basecamp/events.jsonl)"
-[ "$rrc" = 0 ] || die "the recovery in the second Basecamp failed (basecamp/recover/basecamp-run.log)"
-ok "$(grep -c '✓' "$M/basecamp-run.log") steps passed in the round trip's Basecamp, $(grep -c '✓' "$M/recover/basecamp-run.log") in the recovery's"
+if [ "${BC041_GASDROP:-0}" = 1 ]; then
+  ok "$(grep -c '✓' "$M/basecamp-run.log") steps passed in the Basecamp of the gas drop's run (it ends after the burn: no checkpoint, no release, no recovery)"
+else
+  [ "$rrc" = 0 ] || die "the recovery in the second Basecamp failed (basecamp/recover/basecamp-run.log)"
+  ok "$(grep -c '✓' "$M/basecamp-run.log") steps passed in the round trip's Basecamp, $(grep -c '✓' "$M/recover/basecamp-run.log") in the recovery's"
+fi
 say "hook done"
