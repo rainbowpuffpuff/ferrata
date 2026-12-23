@@ -824,9 +824,18 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
     "the private burn (release)", 900000, "redeem.refresh");
   check((await get(app, "positions.burns.length")) === 1, "the private burn found from the seed");
   await click(app, "release.pick.0");
-  check((await evalIn(app, "release.submit", "enabled")) === false, "the release is held by its random delay");
-  await picture(app, "b32-release-held-by-its-delay");
-  await userWaits(app, "releaseHeldUntil[0]");
+  if ((await get(app, "releaseHeldUntil[0]")) !== undefined) {
+    check((await evalIn(app, "release.submit", "enabled")) === false, "the release is held by its random delay");
+    await picture(app, "b32-release-held-by-its-delay");
+    await userWaits(app, "releaseHeldUntil[0]");
+  } else {
+    // The view keeps the release's random delay only in its memory (Main.qml: releaseHeldUntil, drawn at the burn): a
+    // Basecamp opened after the burn holds nothing for it (bc041-10, resume 3). Only a resumed Basecamp may be in that case.
+    check(!!RESUME_FROM, "the view holds no delay for the burn only when this Basecamp opened after it (resumed)");
+    st.releaseDelayNotHeld = "this Basecamp opened after the burn (resumed): the view keeps a burn's random delay only in memory, so it held nothing here, and the delay was not waited out";
+    log({ release_delay: st.releaseDelayNotHeld });
+    await picture(app, "b32-release-not-held-in-a-resumed-view");
+  }
   ops("pass-time 121 the vault release delay after finalizeAttested");
   await waitFor(app, async () => { if ((await get(app, "releaseHeld(0)")) !== false) throw new Error("held"); }, 10000, "the delay passed");
   check((await get(app, "releaseSkipDelay")) === false, "the delay was waited out, not overridden");
@@ -941,7 +950,7 @@ step("records: the view's calls, the module's reports, the relayer's lines, the 
   writeJson("summary.json", { deposit: st.deposit, leaf: st.leaf, deposit_tx: st.depositTx, claim: st.claim, burn: st.burn, fresh: st.fresh,
     claim_job: st.claimJob, burn_job: st.burnJob, checkpoint: st.checkpoint, checkpoint_job: st.checkpointJob, release_job: st.releaseJob,
     replay: st.replay, setcap: st.setcap, revocation: st.revocation, approvals: st.approvals, resumed_from: RESUME_FROM || null,
-    claim_delay_not_held: st.claimDelayNotHeld || null, lez_admin: st.lezAdmin || null, view_calls_cut: st.cutCalls || [], choices_again: st.choicesAgain || 0,
+    claim_delay_not_held: st.claimDelayNotHeld || null, release_delay_not_held: st.releaseDelayNotHeld || null, lez_admin: st.lezAdmin || null, view_calls_cut: st.cutCalls || [], choices_again: st.choicesAgain || 0,
     gas_drop: GASDROP ? { info: st.gasDropInfo, opt_out: st.gasDropOptOut, deposit_leaks_on: st.depositLeaksOn, deposit_leaks_off: st.depositLeaksOff,
       claim_fee_payer_shown: st.claimFeePayerShown, native_before: st.nativeBefore, native_after: st.nativeAfter, relayer_lines: st.gasDropLines } : null });
   await callModule(app, "ferrata_relayer_module", "stop", [JSON.stringify({ reason: "the run's end" })]);
