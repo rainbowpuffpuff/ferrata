@@ -325,6 +325,7 @@ tests = [
   { path = "lez/updater/tests/recorded.rs", kind = "test", ci = "lez-harness" },
   { path = "lez/updater/tests/join_wait.rs", kind = "test", ci = "lez-harness" },
   { path = "lez/updater/tests/copies.rs", kind = "test", ci = "lez-harness" },
+  { path = "lez/updater/tests/turns.rs", kind = "test", ci = "lez-harness" },
   { path = "scripts/test_perf_records.py", kind = "test", ci = "links" },
   { path = "bench/perf/test_gate_scripts.py", kind = "test", ci = "links" },
   { path = "lez/updater/results/gate.txt", kind = "record" },
@@ -333,8 +334,9 @@ tests = [
   { path = "lez/results/perf-gate-sequencer-100.md", kind = "record" },
   { path = "lez/results/perf-gate-sequencer-join.md", kind = "record" },
   { path = "lez/results/perf-gate-sequencer-r910.md", kind = "record" },
+  { path = "lez/results/perf-gate-sequencer-v041.md", kind = "record" },
 ]
-note = "A3's gate: two honest daemons and one adversary over 58 recorded updates in process, honest gas on refused steps 5.7-8.7% of applied (gate <= 10%), each update applied once (EVIDENCE row 80); on a running sequencer at A3's size, 106 updates, two honest daemons (rows 275, 276): without join or wait 23 and 15 jobs abandoned, with it (join_wait.rs; gate_overlapping_updates_join_or_wait in recorded.rs) one in four runs, all gas 1.022-1.088 times the completed jobs'; test_perf_records.py recomputes both records from the runs' journals. Since ADR 0049 the jobs of copies an updater was never served are learned from their Opens on chain (copies.rs; G23 on a sequencer, EVIDENCE row 295: each daemon learned the other's copies and joined their jobs, all gas 1.042). In process (copies.rs, EVIDENCE row 327) no step is sent while an Open read from the chain is unjudged (a read takes at most 256, the rest later, none dropped), and the job of an Open deferred for its next committee is waited for as any other and joined once the committee comes. In part: the re-read sees final blocks only; Opens arriving faster than 64 a round delay sends until they are judged; a deferred Open's job that does not move is passed after join_wait_rounds (a valid one stalled so can still get a job opened beside it), and past 256 deferred Opens the oldest is dropped; and A3's adversary at A3's size (106 updates) on a sequencer gives the honest daemons 0.9529"
+note = "A3's gate in process over 246 recorded updates, two honest daemons and one adversary: honest gas on refused steps 0.0663 of applied (this project's limit 0.10), each update applied once (lez/updater/results/gate.txt); two daemons alone, an update every 6 blocks: 0.06% of the completed jobs' gas besides (gate-overlap.txt), 0.06% with different copies of every update (gate-copies.txt). On LEZ v0.4.1's own sequencer with the turns of ADR 0078 (EVIDENCE row 361, recomputed by test_perf_records.py's TestGateV041), six runs of 106 updates with two daemons: 0.0000–0.0005, no jobs abandoned, all gas 1.000–1.001 times the completed jobs'; three daemons 0.0255. The updater's re-read before a send, join or wait, the jobs of copies learned from the chain, the Opens not final yet: join_wait.rs, copies.rs, every_party.rs, turns.rs. Earlier builds: rows 275, 276, 295. A3's adversary, no instance of the component, on a sequencer: 0.5342, past our own limit"
 [[row]]
 id = "RFP-021 R.10"
 tests = [
@@ -347,9 +349,10 @@ tests = [
   { path = "lez/results/perf-gate-sequencer-100.md", kind = "record" },
   { path = "lez/results/perf-gate-sequencer-join.md", kind = "record" },
   { path = "lez/results/perf-gate-sequencer-r910.md", kind = "record" },
+  { path = "lez/results/perf-gate-sequencer-v041.md", kind = "record" },
   { path = "docs/guides/operator-guide.md", kind = "document" },
 ]
-note = "the in-process gate runs: honest-1's share of the honest fees 0.39-0.47 (gate 0.35-0.65) over 58 updates, deferral window 8 rounds; on a running sequencer at A3's size, 106 updates, six runs at windows 8 and 30 (EVIDENCE rows 275, 276): honest-1's share 0.521-0.617, all 96 finality updates covered, latency medians 105-341 s, in the operator guide's table (section 3.4, held to the records by test_perf_records.py). Since ADR 0049 the turns count the chain's height (turns.rs; gate_poll_speeds_share_the_cost in recorded.rs: 0.533 / 0.467 for readers three times and once a block, 0.847 / 0.153 in rounds); five more sequencer runs on one build, polls 2 s against 6 s 0.575 (EVIDENCE row 295). In part: a reader every third block pays less (0.329; one every 1.5 blocks paid 0.549)"
+note = "turns.rs holds the rule of ADR 0078 (who finished the last job opens the next one last; no two updaters that finished a job lately have their turn in one block); in process (gate-polls.txt) honest-1's share 0.485 for readers three times and once a block, 0.500 against a reader every third block (0.329 before). On LEZ v0.4.1's own sequencer (EVIDENCE row 361, TestGateV041), six runs of 106 updates with two daemons: honest-1's share 0.467–0.500, polls 2 s against 6 s 0.483 and swapped 0.493 (before 0.672 and 0.440), three daemons 0.319 / 0.378 / 0.303, all 96 finality updates covered, latency median 102–150 s at window 8 less the chain's pauses. The operator guide's section 3.4 has the strategy, its table of windows and the runs' table (both held to the runs by test_perf_records.py)"
 [[row]]
 id = "RFP-021 R.11"
 tests = [

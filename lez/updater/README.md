@@ -217,8 +217,21 @@ needs nothing saved: a transaction is either on chain or not, and the next start
    leads its own. Metrics `_waits_for_other_jobs_total`, `_waits_for_unreadable_jobs_total`,
    `_waits_for_opens_ahead_total`, `_jobs_joined_total`,
    `_stalled_jobs_passed_total`, `_join_waits_capped_total`; `join_wait_rounds = 0` turns it off.
-8. **Deferral.** Each (job, step) is sent by the updater whose wait, `H(key, job, step) mod defer_window` turns after
-   it first found the step due, runs out first; the others find the step done and skip it. A turn is a block of the
+8. **Deferral.** Each (job, step) is sent by the updater whose wait, counted in turns from where it first found the step
+   due, runs out first; the others find the step done and skip it. Where in the window (`defer_window`, `W`) a wait
+   falls depends on who paid last (`place`; ADR 0078, RFP-021 R.9 and R.10). An `Open` waits in the first part of the
+   window (`first_part`: `F = W/2 + 1` turns), but after it (`F + 1` to `W - 1`) for the updater that finished the
+   instance's last job, so the others open the next one and pay for it. In the first part the wait is
+   `(H(state) - n) mod F` turns, `n` the jobs others have finished since this updater's own last one: the instance counts
+   its jobs (`InstanceState.applied`) and one party finishes each, so no two updaters have the same `n`, and two of them
+   do not open a job in one block; an updater with no job of its own among the last `F` draws its wait from
+   `H(key, job, step)`. A job's later steps go out at once from the updater that sent its last step, and after the first
+   part from anyone else, who takes the job over if that one stops. The second part begins with the reading at which the
+   first is over and adds a turn at least, so an `Open` of the first part is in a published block before one of the second
+   is considered, even where one reading brings several blocks. What it finished last an updater keeps in
+   `state_dir/<chain>/last-job.txt` (the instance, its count of jobs just after, and how many of this updater's in a row
+   that was); after `ALONE_AFTER` (8) in a row it takes itself for alone and opens in the first part, until another
+   party's job moves the instance. `Init` and the steps of its job wait anywhere in the window. A turn is a block of the
    chain the instance lives on: the height the backend's reads reflect (`Ledger::height`; the sequencer backend: its
    follower's last block, final on Bedrock), read once a round just after the instance's state (`read_clock`; ADR 0049,
    RFP-021 R.10). Every party reading the chain reads the same heights and none can bring a block sooner, so an updater
@@ -229,10 +242,11 @@ needs nothing saved: a transaction is either on chain or not, and the next start
    reading, the first at which what it now finds due can have become due, but at most one block before the reading
    (`due_clock`): one reading every two blocks does not also lose the block between its readings to the start of the
    count, and one back after a long gap waits its draw like any other (`tests/turns.rs`; in process, honest updaters
-   reading three times and once a block pay 0.533 / 0.467 of the honest fees, counted in rounds 0.847 / 0.153; one
-   reading every 1.5 blocks pays 0.549 against one reading twice a block; one reading every third block, which notices
-   its turns up to three blocks late, pays 0.329: `results/gate-polls.txt`; an operator should read the chain at least
-   once a block). The clock never goes back (a lower height leaves it where it was) and keeps the kind of its
+   reading three times and once a block pay 0.485 / 0.515 of the honest fees, counted in rounds 0.715 / 0.285; one
+   reading every 1.5 blocks pays 0.493 against one reading twice a block; one reading every third block, which notices
+   its turns up to three blocks late, 0.500, and 0.329 before ADR 0078: `results/gate-polls.txt`,
+   `results/before-adr-0078/gate-polls.txt`; an operator should still read the chain at least once a block, to apply an
+   update without delay). The clock never goes back (a lower height leaves it where it was) and keeps the kind of its
    first reading; a backend that gives no height counts the updater's rounds, as before. The failure handling counts
    rounds still (holds after a refusal, the breaker, demoted sources): it decides nothing between updaters whose steps
    land. Two honest updaters collide on a job's step only when their turns for it end in the same block (or before one
@@ -256,7 +270,8 @@ needs nothing saved: a transaction is either on chain or not, and the next start
    30 with the started slots). Join or wait (item 7) adds waits of its own, at most `JOIN_WAIT_CAP × join_wait_rounds +
    defer_window - 1` turns on a state (85 at the defaults; the code implies no tighter bound for the two together than
    the sum, 68 + 85 = 153); with it the tests measured 36 rounds with the strongest attacker, 23 to 26 with the openers
-   and 30 with the started slots, the updater joining the copies the attacker took furthest. The turns start again whenever the state changes, and anyone may change it by applying a
+   and 30 with the started slots (since ADR 0078: 36, 10 to 11 and 12), the updater joining the copies the attacker took
+   furthest. The turns start again whenever the state changes, and anyone may change it by applying a
    real update: a party that applies older real updates itself starts a new state with each, and new turns ("Not built,
    not tested"). The key is the updater's name and its payer's account, both public: a source can pick copies whose
    steps wait longest, but not past these turns. After a step is sent, a fresh turn whose wait is drawn from each
@@ -447,7 +462,8 @@ over whole: that bound limits parsing, not memory); a provider's message reaches
 past its weak-subjectivity period), `_sources_head_slot`, `_rounds_without_progress` (polling rounds; the stall alarm
 counts blocks of the turn clock, item 7), `_turn_clock` (the clock's last reading) and `_turn_clock_is_height` (1: the
 chain's height, item 8; 0: the updater's rounds), `_gas_total{result}`, `_fee_total{result}`, `_budget_remaining`, `_transport_errors_total`,
-`_retries_total`, `_deferrals_total`, `_steps_done_by_others_total`, `_jobs_finished_total`, join or wait's
+`_retries_total`, `_deferrals_total`, `_opens_yielded_total` (states of the instance on which it let another party's
+`Open` go first, item 8), `_steps_done_by_others_total`, `_jobs_finished_total`, join or wait's
 `_waits_for_other_jobs_total` (rounds a step whose turn had come waited for another job), of them
 `_waits_for_unreadable_jobs_total` and `_waits_for_opens_ahead_total`, `_jobs_joined_total`, `_stalled_jobs_passed_total`
 and `_join_waits_capped_total`,
@@ -494,8 +510,8 @@ Lighthouse over HTTP, in both match modes (`clients_reported_over_http`); the co
 has grown since 13 November (mainnet 108, Sepolia 138 updates): `restart_mid_job_and_mid_period` now picks its stop
 point from the data (it had assumed the third entry from the end was a finality update), and the A3 gate's default run
 replays all **246** updates, each applied once, refused gas / applied 0.0752, honest-1's share 0.4841, 1,101 rounds
-(`results/gate.txt`, which CI's `lez/updater/tests/recorded.rs` writes; the table below keeps the 58-update runs).
-Running the suite rewrites the tracked `results/gate.txt` with the record's figures.
+(`results/before-adr-0078/gate.txt`; the table below keeps the 58-update runs). Running the suite rewrites the tracked
+`results/gate.txt`, which holds the current updater's figures.
 
 **Review fixes** (22 November 2026: the findings of the code reviews of 21 November, then those of the review of
 these fixes): **64 tests pass** (10 in the library, 8 in `config.rs`, 4 in `diversity_limits.rs`, 13 in
@@ -508,8 +524,8 @@ round, and that review's Lows and nits; then a source re-dating to slots that ha
 opened by itself or not, and an `Open` every third round or so with `finish_own_jobs = false`): **92
 tests pass** (11 in the library, 3 `bounds`, 8 `config`, 1 `daemon_clock`, 4 `diversity_limits`, 8 `every_party`, 8
 `health`, 2 `jobs`, 13 `recorded`, 10 `redating`, 16 `refusals`, 1 `replacement`, 7 `serve`), clippy `-D warnings` clean
-with and without `harness`, fmt clean; the A3 gate's default run writes `results/gate.txt` byte for byte as before (with
-one candidate per state every wait is as it was). Each new test fails with its fix undone: `python3 -I
+with and without `harness`, fmt clean; the A3 gate's default run wrote `results/gate.txt` byte for byte as before (with
+one candidate per state every wait was as it had been). Each new test fails with its fix undone: `python3 -I
 lez/updater/dev/mutants.py NAME` (from the root) undoes one fix in the sources, runs the tests it added and puts the
 sources back, also when stopped by Ctrl-C, SIGTERM or SIGHUP (`--check`: every mutant still applies;
 `dev/test_mutants.py` checks the restoring). The table gives the files as they stand.
@@ -517,7 +533,7 @@ sources back, also when stopped by Ctrl-C, SIGTERM or SIGHUP (`--check`: every m
 | test | what it shows | result |
 |---|---|---|
 | `refusals.rs` (16) | `Init` and `Open` with the chain's clock (`HarnessLedger::now`) at and past the window's end; out of gas; a new refused job every round; a race; a store moved while planning; a refusal of unknown cause three times; races each followed by failed reads; a refusal of unknown cause three times with every read after it failing; a source re-dating updates: a copy, an update only it serves, another real update of one finalized header with more signers (600 slots, or 24, 60 or 72 s past the chain's clock), and, again every round 48 s past the clock, an update adopting the next committee or one only it serves; a hold for good across 4,106 rounds and a restart | at the end minus 60 s or past it nothing is sent, 0 charged, `/health` `down` naming the action; 1 ms inside, sent and applied, `ok`. `gas_limit` 1,000,000: `Adopt` refused once in ten rounds, nothing charged after, released when the limit is raised. 5 refusals in 40 rounds where each round brings a new job (the breaker). A refusal lost to another updater (exit 207) not held. A step made moot while planning is not sent (sent anyway: refused, fee 1,706,408). A `Miller` refused three times for an unknown cause: sent again after 4, 8 and 16 rounds, lands, the instance moves. 9 races each followed by one failed read: all races, no strike; with every read failing: held, judged a race the next round (the hold dropped), no strike, no failing send. The same `Miller` refusals with every read after each failing and no other party: each judged due the round after (failing sends 1, 2, 3; strikes 1, 2, 3; `/health` "did not land" from round 3), the third strike pauses sending (rounds 15-23), the fourth lands in round 30, `ok`. A source re-dating every finality update 600 slots, listed first: 4 rounds, 0 waiting, the update applied, the liar demoted (`/health` names the 7,188 s); a re-dated update only the liar serves, the other source one update behind: 4 rounds, 0 waiting, the other's update applied (15,626,400 → 15,627,008); Lodestar's real update of the probe (511 signers) re-dated against Nimbus's of the same finalized header (510): Nimbus's applied in 4 rounds whether the re-dated slot starts 24 s or 60 s (the margin itself) past the chain's clock, the liar not demoted, or 72 s or two hours past it, the liar demoted; with the fix undone, 30 of 30 rounds waiting and the store unmoved. A real update adopting the next committee (the record's entry 12) re-dated 48 s past the chain's clock every time it is asked, the store without its next committee after a rotation: 0 of 60 rounds waiting, the honest period update (entry 10) adopted at once, entry 20 applied (15,635,392) once served, the liar not demoted, `ok` (with the order of `81bbea61`: 27 of 30 rounds waiting, the committee not adopted, then 30 of 30 with entry 20 unsent, `down`); an update only the liar serves, re-dated so: the other source's applied in round 3, then 27 rounds waiting for the liar's window alone, `/health` `degraded` naming no progress (with that order: 30 of 30 waiting, the store unmoved). The initialization's `Adopt` out of gas held for good: 1 refusal in 4,106 rounds, `held.tsv` one line; restarted on the same directory: still 1 refusal ten rounds later; raised: applied, `held.tsv` empty (undone: 2 refusals in 4,106 rounds) |
-| `redating.rs` (10) | `defer_window` 8 unless named. The store lacking its next committee: a source re-dates entry 12 (it adopts it) each round to a started slot it has not used, the one whose `Open` the updater would defer longest (its key computed from its name and payer account); the same against `finish_own_jobs = false`; the source opening each copy itself, a new copy every 7 rounds or every round, or opening it and sending its `Miller`, copies chosen by the updater's wait for the step then due; the source using up each kind of step's turn in turn, then leaving a job to carry, its later steps chosen to wait longest. `finish_own_jobs = false` with two honest sources serving their newest finality update each slot. The earlier attacks' variants (re-dating within the margin): re-dated a few slots past the clock, varying each round (the review's schedule: 1 to 5 slots; 0 to 5 by SplitMix64; `defer_window` 1 and 8); two sources re-dating alike beside one or two honest sources (`min_agreeing` 2; two clients, `bytes`; `defer_window` 1); a source re-dating 600 slots on every other answer | the started slots: rotated in round 5, the copy's `Open` deferred 7 rounds, the next committee adopted in round 35, entry 20 applied (`m4`: 55 `Open` deferrals, never adopted); `finish_own_jobs = false`: 6 `Open`s of the copies in the 52 rounds after the rotation (`m4reset`: 45); the opener: adopted 16, 26 and 23 rounds after the rotation, entry 20 applied, nothing refused, the source not demoted, `/health` `ok` (`m6`, and the code with only an `Open`'s turn counted by the state: never adopted, nothing sent after the rotation); the cycling source: adopted 66 rounds after the rotation, the bound on one state being 68; newest-only sources with `finish_own_jobs = false`: 8 `Open`s in 60 rounds (`m7`, a fresh turn after each send, and the code before the whole turn after a send: 16; `m4reset`, no new turn: 56); the variants: adopted in round 8 with `defer_window` 1 and in the two-liar cases, in rounds 33 and 28 (rotated in 15 and 10) with `defer_window` 8, entry 20 applied, no round waiting (`m1roll`: 57 of 60 rounds waiting, then 30 of 30, never adopted, `down`); the 600-slot liar demoted 5 times, every update applied (`m1`: never demoted) |
+| `redating.rs` (10) | `defer_window` 8 unless named. The store lacking its next committee: a source re-dates entry 12 (it adopts it) each round to a started slot it has not used, the one whose `Open` the updater would defer longest (its key computed from its name and payer account); the same against `finish_own_jobs = false`; the source opening each copy itself, a new copy every 7 rounds or every round, or opening it and sending its `Miller`, copies chosen by the updater's wait for the step then due; the source using up each kind of step's turn in turn, then leaving a job to carry, its later steps chosen to wait longest. `finish_own_jobs = false` with two honest sources serving their newest finality update each slot. The earlier attacks' variants (re-dating within the margin): re-dated a few slots past the clock, varying each round (the review's schedule: 1 to 5 slots; 0 to 5 by SplitMix64; `defer_window` 1 and 8); two sources re-dating alike beside one or two honest sources (`min_agreeing` 2; two clients, `bytes`; `defer_window` 1); a source re-dating 600 slots on every other answer | the started slots: rotated in round 9, the copy's `Open` deferred 7 rounds, the next committee adopted in round 21, entry 20 applied (`m4`: 51 `Open` deferrals, never adopted); `finish_own_jobs = false`: 6 `Open`s of the copies in the 51 rounds after the rotation (`m4reset`: 44); the opener: adopted 11, 11 and 10 rounds after the rotation, entry 20 applied, nothing refused, the source not demoted, `/health` `ok` (`m6`, and the code with only an `Open`'s turn counted by the state: never adopted, nothing sent after the rotation); the cycling source: adopted 36 rounds after the rotation, the bound on one state being 68, 153 with join or wait; newest-only sources with `finish_own_jobs = false`: 7 `Open`s in 60 rounds by the updater that finished the last job, 8 by one that has finished none (`m7`, a fresh turn after each send: 25 by the latter; `m4reset`, no new turn: 53); the variants: adopted in round 8 with `defer_window` 1 and in the two-liar cases, in round 21 (rotated in 10) with `defer_window` 8, entry 20 applied, no round waiting (`m1roll`: 57 of 60 rounds waiting, then 30 of 30, never adopted, `down`); the 600-slot liar demoted 5 times, every update applied (`m1`: never demoted) |
 | `health.rs` (8) | every send rejected (no funds), failing at transport, the only source down, the instance not moving, the chain unreachable for 200 rounds, the instance past its weak-subjectivity period for 200 rounds, a daemon cut off from its chain, a restart without the committee cache whose source serves only the bootstrap | degraded in rounds 1-4, `down` in round 5, `ok` once one lands; `down`; degraded after 16 rounds without progress, `down` after 32 (`defer_window` 1); unreachable: degraded in rounds 1-4, `down` in 5-200, `ok` once it answers and the instance moves; past its period: `down` in 200 of 200, nothing sent; the daemon's `/health`: 200 in rounds 1-4, 503 from round 5; the committees not served (store in period 1908): degraded in rounds 1-4, `down` from round 5, naming them (undone: the round ends `stuck`), the next round without an error once a source serves them |
 | `jobs.rs` (2) | ten rounds, a new finality update each, another party opening its job first and leaving it; a kept job whose `Miller` is refused once while the sources move on | `Miller` then `Finish` of each job continued: 5 updates applied, 5 `Miller`s and 5 `Finish`es (asserted exactly), nothing refused; the kept job kept through its 3 held rounds and finished: 2 `Open`s for 2 applied updates |
 | `bounds.rs` (3) | answers at and one byte past their bound, with and without a length; 256 MiB; module replies; provider messages | exact bound read, one more refused; 256 MiB cut after 1 MiB: the test server pushed a few MiB of it before curl was stopped (4,194,304, 6,291,456 and 6,291,456 bytes in three runs: socket buffering decides; asserted under 64 MiB: a reader that took the answer whole would have taken all 256 MiB; with curl's limit and the reader's bound both removed, the test fails), and where the kernel reports `VmHWM` the peak RSS is checked too (the box's gVisor does not); `file://` refused; messages kept to 200 printable characters |
@@ -525,8 +541,19 @@ sources back, also when stopped by Ctrl-C, SIGTERM or SIGHUP (`--check`: every m
 | `serve.rs` (7) | an idle connection, a request with no end, a trickling client, 24 connections, eight clients re-opening idle connections for 8 s, 400 connections at once, a stale snapshot | `/health` in 0.8 ms beside idle connections; 8,192-byte head answered, 8,193 answered `400`; 64 MiB offered without a newline: about 1.5 to 1.7 MiB got through before the server ended the connection (1,769,472, 1,572,864 and 1,572,864 bytes in three runs; asserted under 32 MiB; the peak RSS checked where `VmHWM` is reported); 24 connections: `/health` at once (0.6 ms); the eight clients: 80 of 80 tries answered; 400 at once: 8 kept open; `503` when stale |
 | `diversity_limits.rs` (4) | as above, and waiting for clients | degraded from the first round waiting, `down` once the instance has not moved for 32 rounds |
 
-**The A3 gate** (the runs below are of 12 November 2026, over the 58 updates recorded then; `results/gate.txt`
-holds the default run over the grown record's 246 updates, as the paragraph above gives it). Two honest updaters (one
+**Whoever paid last goes last** (23 December 2026, ADR 0078): **141 tests pass** on LEZ v0.4.0-rc1. New in `turns.rs`:
+two updaters, one reading the chain five times as often as the other, open one job each in turn and pay for whole jobs,
+also where a reading brings five blocks; three, four and five updaters that have each finished a job never open one in
+the same block while nobody has been left out for `W/2 + 1` jobs (40 jobs each); a lone updater opens after 6 or 7
+blocks, and after its first eight jobs within 4; a restarted one still knows that it paid last; a job its opener leaves
+is taken over after 6 or 7 blocks, then carried on at once. Each fails with its part undone (`dev/mutants.py`, `t1` to
+`t5`). The A3 gate over the record's 246 updates: refused gas / applied 0.0663, honest-1's share 0.4769, 1,018 rounds
+(`results/gate.txt`); in six other draws (`GATE_SEED` 1–3, `GATE_SALT` a–c) 0.0472–0.0802 and 0.4613–0.5027; without the
+adversary (`GATE_ADVERSARY=0`) 0.0000 and 0.4991 (`results/gate-seed-*.txt`, `gate-salt-*.txt`,
+`gate-no-adversary.txt`).
+
+**The A3 gate** (the runs below are of 12 November 2026, over the 58 updates recorded then, before ADR 0078;
+`results/gate.txt` holds the current default run over the grown record's 246 updates, as the paragraph above gives it). Two honest updaters (one
 with a lying source, one with a lagging one) and an adversarial updater follow mainnet and Sepolia on one chain while the record
 replays one update at a time; each round is a block whose transactions settle in a shuffled order;
 the adversary races due steps a third of the time without waiting and, at each new update, opens a
@@ -544,7 +571,7 @@ job for a forged update and replays an applied one.
 
 Measured on 12 November 2026 with `finish_own_jobs` (the default since then: an updater finishes the
 job it opened before it opens another). Without the adversary (`GATE_ADVERSARY=0`,
-`results/gate-no-adversary.txt`), the two honest updaters alone: 58 updates each applied once in 737
+`results/before-adr-0078/gate-no-adversary.txt`), the two honest updaters alone: 58 updates each applied once in 737
 rounds, 119 and 131 transactions applied, 19 and 15 refused (collisions of equal waits), refused gas
 0.0284 of applied, fee shares 0.4762 / 0.5238. The runs of 11 November, on an earlier tree (the
 same gate, the same 58 updates each applied once; the default run gives today's figures without
@@ -552,7 +579,7 @@ same gate, the same 58 updates each applied once; the default run gives today's 
 share 0.4926–0.6306; without the adversary 0.0172 and 0.5404 / 0.4596 in 695 rounds.
 
 58 updates: 14 mainnet and 44 Sepolia, every update the lab recorded, not the gate's 100. The
-adversary also sent 110 junk `Open`s in each run, at its own cost. Files: `results/gate*.txt`.
+adversary also sent 110 junk `Open`s in each run, at its own cost. Files: `results/before-adr-0078/gate-*.txt`.
 A wait is a hash of the updater's name and key, the job and the step, so the four `GATE_SEED` runs
 share one draw of waits; other names draw others (`GATE_SALT`). The refused share ranges
 0.057–0.087 over the seven runs with the adversary, within the gate in all; honest-1's share of

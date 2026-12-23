@@ -704,15 +704,17 @@ impl Source for Newest {
 /// after a send, a fresh turn after each send ending at the first round whose wait, drawn from that round's job, had
 /// run out; 9 with the turn counted by the job). Join or wait is off (`join_wait_rounds = 0`): with it the updater finds
 /// its own earlier job open and joins it (ADR 0047; and from its `Open` on chain, ADR 0049), which bounds its `Open`s
-/// without the turn; that run is made too, and is bounded as well.
+/// without the turn; that run is made too, and is bounded as well. Both are made for the updater that finished the
+/// instance's last job (its waits, 6 or 7 blocks, are nearly a whole turn anyway) and for one that has finished none
+/// (its waits are 0 to 4 blocks, ADR 0078: only the whole turn after a send bounds its `Open`s).
 #[test]
 fn newest_only_sources_with_finish_own_jobs_off_open_once_per_turn() {
-    for join_wait in [false, true] {
-        newest_only_run(join_wait);
+    for (join_wait, newcomer) in [(false, false), (false, true), (true, false), (true, true)] {
+        newest_only_run(join_wait, newcomer);
     }
 }
 
-fn newest_only_run(join_wait: bool) {
+fn newest_only_run(join_wait: bool, newcomer: bool) {
     let w = 8u64;
     let r = mainnet();
     let clock = Clock::new(3);
@@ -729,6 +731,11 @@ fn newest_only_run(join_wait: bool) {
     };
     let pol = Policy { finish_own_jobs: false, join_wait_rounds: (!join_wait).then_some(0), ..policy(w) };
     let mut u = r.updater("newest", payer.clone(), vec![src("a"), src("b")], pol);
+    if newcomer {
+        // Another updater brings the instance up to date: the one under test has finished no job.
+        let mut other = r.updater("other", payer.clone(), vec![Box::new(r.recorded("other", &clock))], policy(1));
+        settle(&mut other, &mut l, 60);
+    }
     settle(&mut u, &mut l, 60);
     let (n0, fin) = (l.log.len(), store(&u, &l).finalized.slot);
     let mut rounds = 0u64;
@@ -749,8 +756,9 @@ fn newest_only_run(join_wait: bool) {
     let moved = store(&u, &l).finalized.slot;
     println!(
         "finish_own_jobs = false, two sources serving their newest finality update each slot, defer_window {w}, join or \
-         wait {join_wait}: {rounds} rounds, {opens} Opens applied (one per turn: at most {}), finalized slot {fin} -> \
-         {moved}, fees {fee}; refused txs {}",
+         wait {join_wait}, finished the last job {}: {rounds} rounds, {opens} Opens applied (one per turn: at most {}), \
+         finalized slot {fin} -> {moved}, fees {fee}; refused txs {}",
+        !newcomer,
         rounds.div_ceil(w),
         refused(&l, n0)
     );

@@ -1,0 +1,901 @@
+2026-11-23T04:00:17Z [sequencer] http://127.0.0.1:13043: head block 22, following to block 21 (final on Bedrock: true) in 12.9 s; payer CcW7moBaTvevSPRaSVh7MWobnDkReSjb7Bnvdaqk7oaP balance 10000000000000; records in <work>/v041-14/zone/gate/adversary/state/ledger
+2026-11-23T04:00:17Z [adversary mainnet] instance 0x2fb72006428ae094f21dbbc4e15c0e22e02a927f93dcf92b22b63c1f8b6b707f of program 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF (checkpoint 0x4baa732e5dbdbe97932abcf62c7caccc1cba8e9c14118d153aea629e25a4abff); payer CcW7moBaTvevSPRaSVh7MWobnDkReSjb7Bnvdaqk7oaP; ledger sequencer
+2026-11-23T04:00:17Z [adversary] /health and /metrics on http://127.0.0.1:9703
+[updater] mainnet Init                                               applied        gas    212965 block   23 + 20.0s c1fea4d9ea34e5c273ec965efae957c6c0ecd5d03a813817aac2ab36e3c99a46
+2026-11-23T04:00:37Z [adversary mainnet] mainnet Init applied (exit None, gas 214939, fee 1719512, block 23)
+[updater] mainnet init adopt 1/2                                     applied        gas   3398707 block   26 + 30.1s 1c7436e4bfd41fcfc16445141ebc71dc356e0f17dcffc83127f3705de5a0c5ac
+2026-11-23T04:01:09Z [adversary mainnet] mainnet init adopt 1/2 applied (exit None, gas 3423729, fee 27389832, block 26)
+[updater] mainnet init adopt 2/2                                     applied        gas   3486600 block   29 + 21.8s 38cf0a33589e3ce112ea36d0ccd43556cb6c97b96d276a4c4190f0b920261d2b
+2026-11-23T04:01:33Z [adversary mainnet] mainnet init adopt 2/2 applied (exit None, gas 3511752, fee 28094016, block 29)
+2026-11-23T04:01:35Z [adversary mainnet] job 0x996406f8ba2da632: finalized slot 15622144 root 0x7c279a5e7aee53514ad2ce373139ff36b50e26563ff53134e46cf57b57382433 (attested slot 15622208, signature slot 15622209, 511 of 512 signers; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15622144 Open                                  refused   207 (JobExists) gas   2177411 block   31 + 18.0s 573b26fa970374aad32e6cdb95f25f2c2b34f3e029af1b6cb610332481a1032b
+2026-11-23T04:01:53Z [adversary mainnet] mainnet fin 15622144 Open refused (exit Some(207), gas 2180689, fee 17445512, block 31): the program's exit 207: 573b26fa970374aad32e6cdb95f25f2c2b34f3e029af1b6cb610332481a1032b nonce 3, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:01:55Z [adversary mainnet] job 0x996406f8ba2da632 (finalized slot 15622144) is open: its miller first
+[updater] mainnet fin 15622144 Miller                                applied        gas   3312355 block   33 + 17.2s c260315d14528bccc03df1c8da0dc53dd1d4a23381dbaf29b19054ff056f00f7
+2026-11-23T04:02:12Z [adversary mainnet] mainnet fin 15622144 Miller applied (exit None, gas 3312796, fee 26502368, block 33)
+2026-11-23T04:02:14Z [adversary mainnet] job 0x996406f8ba2da632 (finalized slot 15622144) is open: its adopt0 first
+[updater] mainnet fin 15622144 adopt 1/2                             applied        gas   3410975 block   35 + 18.4s bea0e98695d97cab9ce917dc2a52ddce688ab0ab46158a54c5b4daf07984aefe
+2026-11-23T04:02:33Z [adversary mainnet] mainnet fin 15622144 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 35)
+2026-11-23T04:02:35Z [adversary mainnet] job 0x996406f8ba2da632 (finalized slot 15622144) is open: its adopt1 first
+[updater] mainnet fin 15622144 adopt 2/2                             applied        gas   3418169 block   37 + 17.6s 03f89921ba6c65899547afb8dc634e8cb1438f31e4be1ebcaf244670c52cdb5f
+2026-11-23T04:02:53Z [adversary mainnet] mainnet fin 15622144 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 37)
+2026-11-23T04:02:55Z [adversary mainnet] job 0x996406f8ba2da632 (finalized slot 15622144) is open: its finish first
+[updater] mainnet fin 15622144 Finish                                applied        gas   3698421 block   39 + 18.1s 1ba40f826546e0a090c6a948ed9a6db3eaaa49b490a866b3389f172e96286894
+2026-11-23T04:03:13Z [adversary mainnet] mainnet fin 15622144 Finish applied (exit None, gas 3698927, fee 29591416, block 39)
+2026-11-23T04:03:15Z [adversary mainnet] job 0xb7767caa8cff1332: finalized slot 15627008 root 0x4b909f85e73d4ef983e497eca8d34980b2616fb3014cc94fedf4c66529357bdb (attested slot 15627074, signature slot 15627075, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15627008 Open                                  refused   207 (JobExists) gas   2191199 block   41 + 18.5s b323b353cb7ee5c6b6d3585508dc0ee8bda6398eaa84bbea27fded6bf8232cc6
+2026-11-23T04:03:34Z [adversary mainnet] mainnet fin 15627008 Open refused (exit Some(207), gas 2194783, fee 17558264, block 41): the program's exit 207: b323b353cb7ee5c6b6d3585508dc0ee8bda6398eaa84bbea27fded6bf8232cc6 nonce 8, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:03:36Z [adversary mainnet] job 0xb7767caa8cff1332 (finalized slot 15627008) is open: its miller first
+[updater] mainnet fin 15627008 Miller                                applied        gas   3308028 block   43 + 17.3s d617f73acc6e296d75ab7fd51a089b49ca47cfafceb6ae8ef7ac50b6f2e08940
+2026-11-23T04:03:53Z [adversary mainnet] mainnet fin 15627008 Miller applied (exit None, gas 3308469, fee 26467752, block 43)
+2026-11-23T04:03:55Z [adversary mainnet] job 0xb7767caa8cff1332 (finalized slot 15627008) is open: its finish first
+[updater] mainnet fin 15627008 Finish                                applied        gas   3728651 block   45 + 18.3s 2be56c8f68decfbd4e7c691e35de4ca9c11e83e830ea3b6ddad34a41a960c089
+2026-11-23T04:04:13Z [adversary mainnet] mainnet fin 15627008 Finish applied (exit None, gas 3729222, fee 29833776, block 45)
+2026-11-23T04:04:15Z [adversary mainnet] job 0x3e38ab848954ba89: finalized slot 15627616 root 0xe55c5a55edd4ef3fe2e2d5a3d9f13a9f655d6fa5bd30e36bb73f5b17980a820b (attested slot 15627681, signature slot 15627682, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15627616 Open                                  applied        gas   2250692 block   47 + 17.5s d6223077dfc9422ec369487732f7aca3517c3353b7be6233303ae3cd3beaa131
+2026-11-23T04:04:33Z [adversary mainnet] mainnet fin 15627616 Open applied (exit None, gas 2255043, fee 18040344, block 47)
+2026-11-23T04:04:35Z [adversary mainnet] job 0x3e38ab848954ba89 (finalized slot 15627616) is open: its miller first
+[updater] mainnet fin 15627616 Miller                                applied        gas   3308028 block   49 + 21.6s e4724ad1e07055a829be1487dbb8de048caf23b4b782970b8d93a2224537e6af
+2026-11-23T04:04:56Z [adversary mainnet] mainnet fin 15627616 Miller applied (exit None, gas 3308469, fee 26467752, block 49)
+2026-11-23T04:04:58Z [adversary mainnet] job 0x3e38ab848954ba89 (finalized slot 15627616) is open: its finish first
+[updater] mainnet fin 15627616 Finish                                applied        gas   3728651 block   52 + 26.2s d73a388fdfbf72056b626af190183f8635da404a404d7e874beb3fac76decfa7
+2026-11-23T04:05:25Z [adversary mainnet] mainnet fin 15627616 Finish applied (exit None, gas 3729222, fee 29833776, block 52)
+2026-11-23T04:05:27Z [adversary mainnet] job 0x6b765a612e46716b: finalized slot 15628192 root 0xc68e661314646fd28692ab0dfd7cf886fce91981727bed385116c34dacf5cb18 (attested slot 15628258, signature slot 15628259, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15628192 Open                                  refused   207 (JobExists) gas   2190778 block   54 + 18.5s 6aaf21e12d7234939313a9239f37efb25cb34c47ff0ce3de51454694ddb3248f
+2026-11-23T04:05:45Z [adversary mainnet] mainnet fin 15628192 Open refused (exit Some(207), gas 2194360, fee 17554880, block 54): the program's exit 207: 6aaf21e12d7234939313a9239f37efb25cb34c47ff0ce3de51454694ddb3248f nonce 14, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:05:47Z [adversary mainnet] job 0x6b765a612e46716b (finalized slot 15628192) is open: its miller first
+[updater] mainnet fin 15628192 Miller                                applied        gas   3308028 block   56 + 16.9s 26c9de384a0295a9945029402d7e22d0b31c8768e24de7ac48c0b32becd4f288
+2026-11-23T04:06:04Z [adversary mainnet] mainnet fin 15628192 Miller applied (exit None, gas 3308469, fee 26467752, block 56)
+2026-11-23T04:06:06Z [adversary mainnet] job 0x6b765a612e46716b (finalized slot 15628192) is open: its finish first
+[updater] mainnet fin 15628192 Finish                                applied        gas   3728651 block   58 + 18.4s 3ec3e57453d36645313b69b42d59544370a3ddd13e3ec1d2d4425f07b295b0af
+2026-11-23T04:06:25Z [adversary mainnet] mainnet fin 15628192 Finish applied (exit None, gas 3729222, fee 29833776, block 58)
+2026-11-23T04:06:27Z [adversary mainnet] job 0x0b66c30ce61ff812: finalized slot 15628800 root 0xa1404d47180c18d674f7627be29be0e2893a74187e31bfc1ce79470ac9c71a93 (attested slot 15628868, signature slot 15628869, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15628800 Open                                  applied        gas   2197147 block   60 + 17.8s 1b5586d3774f0ea3b32cf06fc1c488d0c6a2405eacdb22aafbddcee659e4ad60
+2026-11-23T04:06:44Z [adversary mainnet] mainnet fin 15628800 Open applied (exit None, gas 2200722, fee 17605776, block 60)
+2026-11-23T04:06:47Z [adversary mainnet] job 0x0b66c30ce61ff812 (finalized slot 15628800) is open: its miller first
+[updater] mainnet fin 15628800 Miller                                applied        gas   3308028 block   62 + 17.6s 1a3b1218496217f94629042840138cd8704e14d3e9e88f9d2e455be77af91078
+2026-11-23T04:07:04Z [adversary mainnet] mainnet fin 15628800 Miller applied (exit None, gas 3308469, fee 26467752, block 62)
+2026-11-23T04:07:06Z [adversary mainnet] job 0x0b66c30ce61ff812 (finalized slot 15628800) is open: its finish first
+[updater] mainnet fin 15628800 Finish                                applied        gas   3728651 block   64 + 19.2s d362bad1a96c8a733109535245a142128cf4b1dce18db18387431be08f1f892c
+2026-11-23T04:07:25Z [adversary mainnet] mainnet fin 15628800 Finish applied (exit None, gas 3729222, fee 29833776, block 64)
+2026-11-23T04:07:29Z [adversary mainnet] round 21: the sequencer and the follower disagree on the state of GiTFCdii9JHu7vydQc4X2wwNcNjtSL6oQ4uosY6pMzks@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T04:07:31Z [adversary mainnet] round 22: the sequencer and the follower disagree on the state of GiTFCdii9JHu7vydQc4X2wwNcNjtSL6oQ4uosY6pMzks@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T04:07:33Z [adversary mainnet] round 23: the sequencer and the follower disagree on the state of GiTFCdii9JHu7vydQc4X2wwNcNjtSL6oQ4uosY6pMzks@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T04:07:35Z [adversary mainnet] round 24: the sequencer and the follower disagree on the state of GiTFCdii9JHu7vydQc4X2wwNcNjtSL6oQ4uosY6pMzks@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T04:07:37Z [adversary mainnet] round 25: the sequencer and the follower disagree on the state of GiTFCdii9JHu7vydQc4X2wwNcNjtSL6oQ4uosY6pMzks@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T04:07:39Z [adversary mainnet] round 26: the sequencer and the follower disagree on the state of GiTFCdii9JHu7vydQc4X2wwNcNjtSL6oQ4uosY6pMzks@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T04:07:41Z [adversary mainnet] round 27: the sequencer and the follower disagree on the state of GiTFCdii9JHu7vydQc4X2wwNcNjtSL6oQ4uosY6pMzks@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+[updater] mainnet fin 15629408 Miller                                applied        gas   3308028 block   68 + 19.9s 808f9d2da2da96762b8f39db7b70b590540f2ad0e673153770aa5f9c096e6279
+2026-11-23T04:08:04Z [adversary mainnet] mainnet fin 15629408 Miller applied (exit None, gas 3308469, fee 26467752, block 68)
+2026-11-23T04:08:06Z [adversary mainnet] job 0x8e4dd58b4cc4b6c8 (finalized slot 15629408) is open: its finish first
+[updater] mainnet fin 15629408 Finish                                applied        gas   3728651 block   70 + 18.2s 366475fa3abcff89edd19159fc40487d6dc0e6db8a77c5eedfc2cdb8173f7ac2
+2026-11-23T04:08:25Z [adversary mainnet] mainnet fin 15629408 Finish applied (exit None, gas 3729222, fee 29833776, block 70)
+2026-11-23T04:08:27Z [adversary mainnet] job 0x5a0db61008f0e291: finalized slot 15630016 root 0xa579bb84e40ddd7e5f1a48d5103c16cde56c9058f8da2a596000581c620ca952 (attested slot 15630081, signature slot 15630082, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15630016 Open                                  applied        gas   2195784 block   72 + 17.9s f2d00e8c2dd8f7d7335f2d03e2beb06d2f1b372eb7174e7804105042c4eeadb2
+2026-11-23T04:08:45Z [adversary mainnet] mainnet fin 15630016 Open applied (exit None, gas 2199352, fee 17594816, block 72)
+2026-11-23T04:08:47Z [adversary mainnet] job 0x5a0db61008f0e291 (finalized slot 15630016) is open: its miller first
+[updater] mainnet fin 15630016 Miller                                applied        gas   3308028 block   74 + 18.0s f4072a408909b389ae8300b4318e5318140b7277fd75da49214daad2098ade67
+2026-11-23T04:09:05Z [adversary mainnet] mainnet fin 15630016 Miller applied (exit None, gas 3308469, fee 26467752, block 74)
+2026-11-23T04:09:07Z [adversary mainnet] job 0x5a0db61008f0e291 (finalized slot 15630016) is open: its finish first
+[updater] mainnet fin 15630016 Finish                                applied        gas   3728651 block   76 + 21.4s f6ef2d4d6b03ff3e18a44e577ddb622c281b91790d6c44716658696be6570001
+2026-11-23T04:09:28Z [adversary mainnet] mainnet fin 15630016 Finish applied (exit None, gas 3729222, fee 29833776, block 76)
+2026-11-23T04:09:30Z [adversary mainnet] job 0x1e4965c6d38b6041: finalized slot 15630336 root 0x655955cfa7904a0e3fc1aee3f05028314c679e2ad62d1f210061e84c68347cc8 (attested slot 15630400, signature slot 15630401, 510 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15630336 Open                                  applied        gas   2214946 block   79 + 22.9s 14a62f8e3da987ed70d270cc3e7f1817f7df03e7cb8b2b10e70540971ec97f25
+2026-11-23T04:09:53Z [adversary mainnet] mainnet fin 15630336 Open applied (exit None, gas 2218611, fee 17748888, block 79)
+2026-11-23T04:09:55Z [adversary mainnet] job 0x1e4965c6d38b6041 (finalized slot 15630336) is open: its miller first
+[updater] mainnet fin 15630336 Miller                                applied        gas   3312355 block   81 + 17.2s c8a032da3f9e58c50419075a20f385ae4845516cb514569e84aceb76fb430b18
+2026-11-23T04:10:13Z [adversary mainnet] mainnet fin 15630336 Miller applied (exit None, gas 3312796, fee 26502368, block 81)
+2026-11-23T04:10:15Z [adversary mainnet] job 0x1e4965c6d38b6041 (finalized slot 15630336) is open: its adopt0 first
+[updater] mainnet fin 15630336 adopt 1/2                             applied        gas   3410975 block   83 + 17.3s cdc95bb99de51ff1549cd6c48b2a9f7adee97f2f2d4f6396736013550ca75d65
+2026-11-23T04:10:32Z [adversary mainnet] mainnet fin 15630336 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 83)
+2026-11-23T04:10:34Z [adversary mainnet] job 0x1e4965c6d38b6041 (finalized slot 15630336) is open: its adopt1 first
+[updater] mainnet fin 15630336 adopt 2/2                             applied        gas   3418169 block   85 + 18.3s f04b3d834fc5b0739ebff1089b88ce34e5ee26bc78b2c48d3f3c16d5394f4a2e
+2026-11-23T04:10:52Z [adversary mainnet] mainnet fin 15630336 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 85)
+2026-11-23T04:10:54Z [adversary mainnet] job 0x1e4965c6d38b6041 (finalized slot 15630336) is open: its finish first
+[updater] mainnet fin 15630336 Finish                                applied        gas   3737635 block   87 + 18.8s 598ad9a3a4718d81094a196a26d74c2044ae07ad802d6aaa3e16d8e8c305ff4b
+2026-11-23T04:11:13Z [adversary mainnet] mainnet fin 15630336 Finish applied (exit None, gas 3738206, fee 29905648, block 87)
+2026-11-23T04:11:15Z [adversary mainnet] job 0x5ceef7c127095d0c: finalized slot 15630720 root 0x6668f903ff936abe7be11a6cac2421d0e74a374849f6de5a76029c6661411895 (attested slot 15630809, signature slot 15630810, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15630720 Open                                  applied        gas   2184070 block   89 + 17.1s 198016d8f7c23c4b95bd7a2a0e52d33a6a3447fd18cd8836b4794a072814ba89
+2026-11-23T04:11:33Z [adversary mainnet] mainnet fin 15630720 Open applied (exit None, gas 2187310, fee 17498480, block 89)
+2026-11-23T04:11:35Z [adversary mainnet] job 0x5ceef7c127095d0c (finalized slot 15630720) is open: its miller first
+[updater] mainnet fin 15630720 Miller                                applied        gas   3309601 block   91 + 18.1s 12274804bce0caf82e62ecc61508cc033fb2188b10982f0fc0dc6e34671c3ec7
+2026-11-23T04:11:53Z [adversary mainnet] mainnet fin 15630720 Miller applied (exit None, gas 3310042, fee 26480336, block 91)
+2026-11-23T04:11:55Z [adversary mainnet] job 0x5ceef7c127095d0c (finalized slot 15630720) is open: its finish first
+[updater] mainnet fin 15630720 Finish                                applied        gas   3731694 block   93 + 18.5s 00df4c6aaef9b6ef62171183f46da704aed4ebb558ea20ccac1ab99fbc983393
+2026-11-23T04:12:13Z [adversary mainnet] mainnet fin 15630720 Finish applied (exit None, gas 3732265, fee 29858120, block 93)
+2026-11-23T04:12:15Z [adversary mainnet] job 0xc4f6b89d1a1fce47: finalized slot 15631200 root 0x9f201cc26a39bf439335373ca8c63c49886db8b3f7a33d05235fe7a261dd31ba (attested slot 15631266, signature slot 15631267, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15631200 Open                                  refused   207 (JobExists) gas   2161876 block   95 + 18.2s ca17e5b7e0e4c0108bc8fc4468630d83ff6a911536bd3fd40a32ddf4470ba0b3
+2026-11-23T04:12:34Z [adversary mainnet] mainnet fin 15631200 Open refused (exit Some(207), gas 2165060, fee 17320480, block 95): the program's exit 207: ca17e5b7e0e4c0108bc8fc4468630d83ff6a911536bd3fd40a32ddf4470ba0b3 nonce 33, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:12:36Z [adversary mainnet] job 0xc4f6b89d1a1fce47 (finalized slot 15631200) is open: its miller first
+[updater] mainnet fin 15631200 Miller                                applied        gas   3308028 block   97 + 16.9s 4f8e460f60b50c6b68bc0b2f352346c6f08d3732c48d2d23d3bf567e38f019c8
+2026-11-23T04:12:53Z [adversary mainnet] mainnet fin 15631200 Miller applied (exit None, gas 3308469, fee 26467752, block 97)
+2026-11-23T04:12:55Z [adversary mainnet] job 0xc4f6b89d1a1fce47 (finalized slot 15631200) is open: its finish first
+[updater] mainnet fin 15631200 Finish                                applied        gas   3728651 block   99 + 18.0s 4f053b3b077bff66bcda0cdcdecdcb3a3cb394ff17e9fbc3fd02f7b0a7c3eb35
+2026-11-23T04:13:13Z [adversary mainnet] mainnet fin 15631200 Finish applied (exit None, gas 3729222, fee 29833776, block 99)
+2026-11-23T04:13:15Z [adversary mainnet] job 0x7e90434f302bb5a9: finalized slot 15631808 root 0x530599ec91a6ce70948d70d1066bb35a2a0cb999ad8e2cb6229452dcb7102328 (attested slot 15631878, signature slot 15631879, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15631808 Open                                  refused   207 (JobExists) gas   2163841 block  101 + 23.6s 3f54d5405332dd59c0ce70b08c962579faa587e3277cca7c74c6d24b477247cb
+2026-11-23T04:13:38Z [adversary mainnet] mainnet fin 15631808 Open refused (exit Some(207), gas 2167039, fee 17336312, block 101): the program's exit 207: 3f54d5405332dd59c0ce70b08c962579faa587e3277cca7c74c6d24b477247cb nonce 36, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:13:40Z [adversary mainnet] job 0x7e90434f302bb5a9 (finalized slot 15631808) is open: its miller first
+[updater] mainnet fin 15631808 Miller                                applied        gas   3308028 block  104 + 24.4s eb4ef2d934eded95e08c15a874ad7ee8e554fd4eb7b576c217ede901d7917978
+2026-11-23T04:14:05Z [adversary mainnet] mainnet fin 15631808 Miller applied (exit None, gas 3308469, fee 26467752, block 104)
+2026-11-23T04:14:07Z [adversary mainnet] job 0x7e90434f302bb5a9 (finalized slot 15631808) is open: its finish first
+[updater] mainnet fin 15631808 Finish                                applied        gas   3728651 block  106 + 17.8s cc978e857397967cf15f269ae65fa5123991299a02abdb7c18897c318e93b786
+2026-11-23T04:14:25Z [adversary mainnet] mainnet fin 15631808 Finish applied (exit None, gas 3729222, fee 29833776, block 106)
+2026-11-23T04:14:27Z [adversary mainnet] job 0x5d2e2efd20898c1c: finalized slot 15632416 root 0x93e7c0ee64dbc4e3279f3dcd634bf427076cc2015e0a7b84c95dee92acbd1122 (attested slot 15632480, signature slot 15632481, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15632416 Open                                  applied        gas   2168339 block  108 + 17.4s 9316fe95b7f1c07cb57769799a1291a3a2b3cb846d1e402c045e20e3b5e2e7ac
+2026-11-23T04:14:44Z [adversary mainnet] mainnet fin 15632416 Open applied (exit None, gas 2171517, fee 17372136, block 108)
+2026-11-23T04:14:46Z [adversary mainnet] job 0x5d2e2efd20898c1c (finalized slot 15632416) is open: its miller first
+[updater] mainnet fin 15632416 Miller                                applied        gas   3308028 block  110 + 18.2s 7a74b858872a979a92e08ac6ece8d4688b3231ed3141696448cd9497d7020b42
+2026-11-23T04:15:04Z [adversary mainnet] mainnet fin 15632416 Miller applied (exit None, gas 3308469, fee 26467752, block 110)
+2026-11-23T04:15:06Z [adversary mainnet] job 0x5d2e2efd20898c1c (finalized slot 15632416) is open: its finish first
+[updater] mainnet fin 15632416 Finish                                applied        gas   3728651 block  112 + 18.4s 1f653c0449278286461fcf17a894488cf8d0a38d8334054416dd6b7999be3681
+2026-11-23T04:15:25Z [adversary mainnet] mainnet fin 15632416 Finish applied (exit None, gas 3729222, fee 29833776, block 112)
+2026-11-23T04:15:27Z [adversary mainnet] job 0xe406359631802a9c: finalized slot 15632992 root 0xba917339c351210213ff3ed0a010bd1173cedc09a91ff64285852dfd8d188925 (attested slot 15633059, signature slot 15633060, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15632992 Open                                  applied        gas   2143062 block  114 + 17.5s a0e0549aae62a40baccc573690abdc0552fbf0cdae9c6e77e875b35d824f84a8
+2026-11-23T04:15:44Z [adversary mainnet] mainnet fin 15632992 Open applied (exit None, gas 2145879, fee 17167032, block 114)
+2026-11-23T04:15:46Z [adversary mainnet] job 0xe406359631802a9c (finalized slot 15632992) is open: its miller first
+[updater] mainnet fin 15632992 Miller                                applied        gas   3308028 block  116 + 17.9s 023e7823b40bc4742454bc66a6c0baf3eefb381e10a50628046a97bf41830280
+2026-11-23T04:16:04Z [adversary mainnet] mainnet fin 15632992 Miller applied (exit None, gas 3308469, fee 26467752, block 116)
+2026-11-23T04:16:06Z [adversary mainnet] job 0xe406359631802a9c (finalized slot 15632992) is open: its finish first
+[updater] mainnet fin 15632992 Finish                                applied        gas   3728651 block  118 + 18.4s 898ef61e748181cf2c601865cba0c867ee9f8da410c917c8395fc562c458ff7e
+2026-11-23T04:16:25Z [adversary mainnet] mainnet fin 15632992 Finish applied (exit None, gas 3729222, fee 29833776, block 118)
+2026-11-23T04:16:27Z [adversary mainnet] job 0x2ba9711655f93710: finalized slot 15633600 root 0x290ad3ca53f6deee93baad716a2255faec8d8aa4048b5d61ab5ed6b880f9a48d (attested slot 15633664, signature slot 15633665, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15633600 Open                                  applied        gas   2141627 block  120 + 17.5s e9aa1eb0470ff2fb7233e3d6bfb589c3ffea99e6dd956b8f805a2a1ea8143846
+2026-11-23T04:16:44Z [adversary mainnet] mainnet fin 15633600 Open applied (exit None, gas 2144441, fee 17155528, block 120)
+2026-11-23T04:16:46Z [adversary mainnet] job 0x2ba9711655f93710 (finalized slot 15633600) is open: its miller first
+[updater] mainnet fin 15633600 Miller                                applied        gas   3308028 block  122 + 18.0s 613349d4a48ef8da95fe842e3d283d41e3822862c62c47d0aaa6e3024577d769
+2026-11-23T04:17:04Z [adversary mainnet] mainnet fin 15633600 Miller applied (exit None, gas 3308469, fee 26467752, block 122)
+2026-11-23T04:17:06Z [adversary mainnet] job 0x2ba9711655f93710 (finalized slot 15633600) is open: its finish first
+[updater] mainnet fin 15633600 Finish                                applied        gas   3728651 block  124 + 18.2s 27e2f24bdf122b9574e86eac645cd5dd9d395a6dbe8371da663baa2d2b915638
+2026-11-23T04:17:25Z [adversary mainnet] mainnet fin 15633600 Finish applied (exit None, gas 3729222, fee 29833776, block 124)
+2026-11-23T04:17:27Z [adversary mainnet] job 0x2ab81b888acdc0be: finalized slot 15634208 root 0x71515eac280839cbfb2e0daf7ee2c411ccd55a2269a224493f59f727337932d7 (attested slot 15634274, signature slot 15634275, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15634208 Open                                  refused   207 (JobExists) gas   2163718 block  126 + 18.3s 034657662d4503cbb2cb9644945b6543527caa0813a2ef3b05128f8f202be36f
+2026-11-23T04:17:45Z [adversary mainnet] mainnet fin 15634208 Open refused (exit Some(207), gas 2166916, fee 17335328, block 126): the program's exit 207: 034657662d4503cbb2cb9644945b6543527caa0813a2ef3b05128f8f202be36f nonce 48, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:17:47Z [adversary mainnet] job 0x2ab81b888acdc0be (finalized slot 15634208) is open: its miller first
+[updater] mainnet fin 15634208 Miller                                applied        gas   3308028 block  128 + 16.8s 7612ef937a15334626f4c127ce62eb68c0881f550dcbca9237f72f39ff679cf9
+2026-11-23T04:18:04Z [adversary mainnet] mainnet fin 15634208 Miller applied (exit None, gas 3308469, fee 26467752, block 128)
+2026-11-23T04:18:06Z [adversary mainnet] job 0x2ab81b888acdc0be (finalized slot 15634208) is open: its finish first
+[updater] mainnet fin 15634208 Finish                                applied        gas   3728651 block  130 + 18.6s 5018f6f71d3f5f94d7ddb2c9d36bfa3e3cc54b6d3073bbccc719d191d52d7ca2
+2026-11-23T04:18:25Z [adversary mainnet] mainnet fin 15634208 Finish applied (exit None, gas 3729222, fee 29833776, block 130)
+2026-11-23T04:18:27Z [adversary mainnet] job 0x94bab6e726533a67: finalized slot 15634816 root 0x5d9c52b8da2904e86da1461afeab23979c4c61da306435993f50567c8ab7a256 (attested slot 15634881, signature slot 15634882, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15634816 Open                                  applied        gas   2197143 block  132 + 17.4s 1c6c66938827c95299adb54956ea7cd5dd7b09d2e2a5f99aa81d9b78bded9001
+2026-11-23T04:18:44Z [adversary mainnet] mainnet fin 15634816 Open applied (exit None, gas 2200725, fee 17605800, block 132)
+2026-11-23T04:18:46Z [adversary mainnet] job 0x94bab6e726533a67 (finalized slot 15634816) is open: its miller first
+[updater] mainnet fin 15634816 Miller                                applied        gas   3308028 block  134 + 18.1s 098f9c81fd4a463ca07b5dc7d4ae27412fc3b17ed76505e06eb0af6e187ed1a6
+2026-11-23T04:19:04Z [adversary mainnet] mainnet fin 15634816 Miller applied (exit None, gas 3308469, fee 26467752, block 134)
+2026-11-23T04:19:06Z [adversary mainnet] job 0x94bab6e726533a67 (finalized slot 15634816) is open: its finish first
+[updater] mainnet fin 15634816 Finish                                applied        gas   3728651 block  136 + 18.9s c6f95f03654b23c62cfbeda292dacc7a5b43281c9244fb2734fabca0d863a407
+2026-11-23T04:19:25Z [adversary mainnet] mainnet fin 15634816 Finish applied (exit None, gas 3729222, fee 29833776, block 136)
+2026-11-23T04:19:27Z [adversary mainnet] job 0x43787ccfb3f085a1: finalized slot 15635392 root 0x2f4a706ce473352cdae36c2489d51b73fb486e2572ebd11de363a9d0f5c6d822 (attested slot 15635465, signature slot 15635466, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15635392 Open                                  refused   207 (JobExists) gas   2135166 block  138 + 17.6s 4c02ed0e27e1754c992b03954042e16dc128dfbe980db9a35851bafa68dddf7c
+2026-11-23T04:19:45Z [adversary mainnet] mainnet fin 15635392 Open refused (exit Some(207), gas 2137966, fee 17103728, block 138): the program's exit 207: 4c02ed0e27e1754c992b03954042e16dc128dfbe980db9a35851bafa68dddf7c nonce 54, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:19:47Z [adversary mainnet] job 0x43787ccfb3f085a1 (finalized slot 15635392) is open: its miller first
+[updater] mainnet fin 15635392 Miller                                applied        gas   3308028 block  140 + 17.5s cf6b40131695fa75c5c5b98b3f0f3485e050114131809825fcc258706b58b5c2
+2026-11-23T04:20:04Z [adversary mainnet] mainnet fin 15635392 Miller applied (exit None, gas 3308469, fee 26467752, block 140)
+2026-11-23T04:20:06Z [adversary mainnet] job 0x43787ccfb3f085a1 (finalized slot 15635392) is open: its finish first
+[updater] mainnet fin 15635392 Finish                                applied        gas   3728651 block  142 + 18.4s b09ff641b129fd58abe82984860bf9f699317f1b14bd9a48329259b5cabc8edb
+2026-11-23T04:20:25Z [adversary mainnet] mainnet fin 15635392 Finish applied (exit None, gas 3729222, fee 29833776, block 142)
+2026-11-23T04:20:27Z [adversary mainnet] job 0x04ae51a0a164171f: finalized slot 15636000 root 0xbca5f260fa7bcbda1b6f4a09f9acbe9d0bf93181928bae82813cb9ba5bb883b8 (attested slot 15636068, signature slot 15636069, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15636000 Open                                  applied        gas   2142525 block  144 + 17.5s 80155c2f1f7c2e5b16797a423cad7f721ccac66f6fd55d91b8896871ae7f73a1
+2026-11-23T04:20:45Z [adversary mainnet] mainnet fin 15636000 Open applied (exit None, gas 2145340, fee 17162720, block 144)
+2026-11-23T04:20:47Z [adversary mainnet] job 0x04ae51a0a164171f (finalized slot 15636000) is open: its miller first
+[updater] mainnet fin 15636000 Miller                                applied        gas   3308028 block  146 + 17.7s 5becc98efa77c1e870cdcab133435a7d23d99a806520d3e2866e22f8229b92f4
+2026-11-23T04:21:04Z [adversary mainnet] mainnet fin 15636000 Miller applied (exit None, gas 3308469, fee 26467752, block 146)
+2026-11-23T04:21:06Z [adversary mainnet] job 0x04ae51a0a164171f (finalized slot 15636000) is open: its finish first
+[updater] mainnet fin 15636000 Finish                                applied        gas   3728651 block  148 + 18.5s 12a1f218773dd898f8b8221bc7ec03a30fb45cceb8d213d0a5523e1b87638583
+2026-11-23T04:21:25Z [adversary mainnet] mainnet fin 15636000 Finish applied (exit None, gas 3729222, fee 29833776, block 148)
+2026-11-23T04:21:27Z [adversary mainnet] job 0x7c06864b9b79874c: finalized slot 15636608 root 0x276e98c284bf8da042458c722a12a693450e0173ddfeb5b02592802ead0051d2 (attested slot 15636674, signature slot 15636675, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15636608 Open                                  applied        gas   2169948 block  150 + 17.7s 286589ace49eb1f79b522798eb7db84f9eb75851794a318d6168af4939defb86
+2026-11-23T04:21:45Z [adversary mainnet] mainnet fin 15636608 Open applied (exit None, gas 2173132, fee 17385056, block 150)
+2026-11-23T04:21:47Z [adversary mainnet] job 0x7c06864b9b79874c (finalized slot 15636608) is open: its miller first
+[updater] mainnet fin 15636608 Miller                                applied        gas   3308028 block  152 + 17.6s 4247e6d8a71b5aaeee5318c8e7ff76ab3c7da59655a3cf1824f5dba99723fc42
+2026-11-23T04:22:04Z [adversary mainnet] mainnet fin 15636608 Miller applied (exit None, gas 3308469, fee 26467752, block 152)
+2026-11-23T04:22:06Z [adversary mainnet] job 0x7c06864b9b79874c (finalized slot 15636608) is open: its finish first
+[updater] mainnet fin 15636608 Finish                                applied        gas   3728651 block  154 + 18.3s f77f09fc352a39037318fc3ebc400f40f4ea015844be92ea816ccfcb7e26574c
+2026-11-23T04:22:25Z [adversary mainnet] mainnet fin 15636608 Finish applied (exit None, gas 3729222, fee 29833776, block 154)
+2026-11-23T04:22:27Z [adversary mainnet] job 0x559319131f2fba5d: finalized slot 15637216 root 0x18d6ccd4ef147bdb278fe08408c9d3020778ff1b88610767e7ca39a28ad45173 (attested slot 15637281, signature slot 15637282, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15637216 Open                                  applied        gas   2170048 block  156 + 17.4s 924aaebb42a2fb2b92a9a2593e1ab9c289207f94de97eee5116abf662650c2fe
+2026-11-23T04:22:44Z [adversary mainnet] mainnet fin 15637216 Open applied (exit None, gas 2173223, fee 17385784, block 156)
+2026-11-23T04:22:46Z [adversary mainnet] job 0x559319131f2fba5d (finalized slot 15637216) is open: its miller first
+[updater] mainnet fin 15637216 Miller                                applied        gas   3308028 block  158 + 18.0s a286a486d968461851cb80120337b9e8314417df47a64ecdc95c55adedf42b86
+2026-11-23T04:23:04Z [adversary mainnet] mainnet fin 15637216 Miller applied (exit None, gas 3308469, fee 26467752, block 158)
+2026-11-23T04:23:06Z [adversary mainnet] job 0x559319131f2fba5d (finalized slot 15637216) is open: its finish first
+[updater] mainnet fin 15637216 Finish                                applied        gas   3728651 block  160 + 18.4s cbb39b37c3a837db052f17547ef6e72356dd5964dbdd707dee08af249763b1f2
+2026-11-23T04:23:25Z [adversary mainnet] mainnet fin 15637216 Finish applied (exit None, gas 3729222, fee 29833776, block 160)
+2026-11-23T04:23:27Z [adversary mainnet] job 0x0b3cbbfb9f3a0964: finalized slot 15637792 root 0x65e11343796519f098ca5d4ad0eeb82a93b9fa6d15d15a89399a6193b90b7937 (attested slot 15637856, signature slot 15637857, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15637792 Open                                  applied        gas   2141803 block  162 + 17.2s b7856ed03af53f5f9b74ba7c608590386b2a9bdf1b1b8a8763e77d915664a5c1
+2026-11-23T04:23:44Z [adversary mainnet] mainnet fin 15637792 Open applied (exit None, gas 2144617, fee 17156936, block 162)
+2026-11-23T04:23:46Z [adversary mainnet] job 0x0b3cbbfb9f3a0964 (finalized slot 15637792) is open: its miller first
+[updater] mainnet fin 15637792 Miller                                applied        gas   3308028 block  164 + 18.0s 3bb166c8fefcdb7c73e5f26f2d46a1d8761d78abb8f74f45691b393be9d447f7
+2026-11-23T04:24:04Z [adversary mainnet] mainnet fin 15637792 Miller applied (exit None, gas 3308469, fee 26467752, block 164)
+2026-11-23T04:24:06Z [adversary mainnet] job 0x0b3cbbfb9f3a0964 (finalized slot 15637792) is open: its finish first
+[updater] mainnet fin 15637792 Finish                                applied        gas   3728651 block  166 + 18.1s 0dbcd66094d5a217b85fe1a3e2ffb8015a23ddd96c28eb3719e0bfe03c6bee39
+2026-11-23T04:24:24Z [adversary mainnet] mainnet fin 15637792 Finish applied (exit None, gas 3729222, fee 29833776, block 166)
+2026-11-23T04:24:26Z [adversary mainnet] job 0x8e0754ad11579324: finalized slot 15638400 root 0x7772c484f01081086282f5d9633d5f82fcd2ad03832d63166d0e30f7b10fe599 (attested slot 15638471, signature slot 15638472, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15638400 Open                                  refused   207 (JobExists) gas   2162105 block  168 + 18.5s d6603343c2663a9a13998c4b7fa4942e8176052ae13ef47b949d33f014da1fb3
+2026-11-23T04:24:45Z [adversary mainnet] mainnet fin 15638400 Open refused (exit Some(207), gas 2165284, fee 17322272, block 168): the program's exit 207: d6603343c2663a9a13998c4b7fa4942e8176052ae13ef47b949d33f014da1fb3 nonce 69, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:24:47Z [adversary mainnet] job 0x8e0754ad11579324 (finalized slot 15638400) is open: its miller first
+[updater] mainnet fin 15638400 Miller                                applied        gas   3308028 block  170 + 17.5s 241e137ff0d6b323d04a04780c0717731697f85dfa930474746b6757f3f5d5af
+2026-11-23T04:25:04Z [adversary mainnet] mainnet fin 15638400 Miller applied (exit None, gas 3308469, fee 26467752, block 170)
+2026-11-23T04:25:06Z [adversary mainnet] job 0x8e0754ad11579324 (finalized slot 15638400) is open: its finish first
+[updater] mainnet fin 15638400 Finish                                applied        gas   3728651 block  172 + 18.3s ba4895abbf4d40c9ecf114160a3208c68ad88b9d02c510803a0768149626100a
+2026-11-23T04:25:25Z [adversary mainnet] mainnet fin 15638400 Finish applied (exit None, gas 3729222, fee 29833776, block 172)
+2026-11-23T04:25:27Z [adversary mainnet] job 0x2070711c0792c16f: finalized slot 15638592 root 0x3323d1442d6ecb25b2f46c4894cd179defbe794eccddb33d2b5e579c3e323112 (attested slot 15638676, signature slot 15638677, 509 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15638592 Open                                  applied        gas   2240919 block  174 + 17.4s 6cdce049304b4161b82e720a63577fa767396d317ecdc27cd14d3a2dae786a09
+2026-11-23T04:25:44Z [adversary mainnet] mainnet fin 15638592 Open applied (exit None, gas 2244965, fee 17959720, block 174)
+2026-11-23T04:25:46Z [adversary mainnet] job 0x2070711c0792c16f (finalized slot 15638592) is open: its miller first
+[updater] mainnet fin 15638592 Miller                                applied        gas   3312355 block  176 + 17.9s a047e95b58fffa159134bec7e1df0c2bd471113ca741fe6c70f8c11b2f9b0c90
+2026-11-23T04:26:04Z [adversary mainnet] mainnet fin 15638592 Miller applied (exit None, gas 3312796, fee 26502368, block 176)
+2026-11-23T04:26:06Z [adversary mainnet] job 0x2070711c0792c16f (finalized slot 15638592) is open: its adopt0 first
+[updater] mainnet fin 15638592 adopt 1/2                             applied        gas   3410975 block  178 + 18.2s d5d9e85cc23a95df06ec967a01d257ec4d03e4efa98d85163d376f7a388ecae3
+2026-11-23T04:26:25Z [adversary mainnet] mainnet fin 15638592 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 178)
+2026-11-23T04:26:27Z [adversary mainnet] job 0x2070711c0792c16f (finalized slot 15638592) is open: its adopt1 first
+[updater] mainnet fin 15638592 adopt 2/2                             applied        gas   3418169 block  180 + 18.0s 73fec47d0416713bc424c2107089bd521bfa687d563d0740821f225c411104a8
+2026-11-23T04:26:45Z [adversary mainnet] mainnet fin 15638592 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 180)
+2026-11-23T04:26:47Z [adversary mainnet] job 0x2070711c0792c16f (finalized slot 15638592) is open: its finish first
+[updater] mainnet fin 15638592 Finish                                applied        gas   3737635 block  182 + 18.2s cf9d52825f93441f9d13f9f77c6218608c3daab421a7655d927723fb55465e8a
+2026-11-23T04:27:05Z [adversary mainnet] mainnet fin 15638592 Finish applied (exit None, gas 3738206, fee 29905648, block 182)
+2026-11-23T04:27:07Z [adversary mainnet] job 0x0b77df1416626fbe: finalized slot 15639616 root 0xdbdb20a9134bbe89d74edb7e27935488e64b79333da62d8df9363c2df991a2db (attested slot 15639681, signature slot 15639682, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15639616 Open                                  applied        gas   2249451 block  184 + 17.6s 5a2fcc8ca01e67480fc09561d823eed8dcc2d62b432f3f45528fd5987ea16afd
+2026-11-23T04:27:25Z [adversary mainnet] mainnet fin 15639616 Open applied (exit None, gas 2253775, fee 18030200, block 184)
+2026-11-23T04:27:27Z [adversary mainnet] job 0x0b77df1416626fbe (finalized slot 15639616) is open: its miller first
+[updater] mainnet fin 15639616 Miller                                applied        gas   3308028 block  186 + 17.8s 1d5f10e66890e85f2fca867a0f6a41a45e7623d71a2cb7ef9437226dec2daf87
+2026-11-23T04:27:44Z [adversary mainnet] mainnet fin 15639616 Miller applied (exit None, gas 3308469, fee 26467752, block 186)
+2026-11-23T04:27:46Z [adversary mainnet] job 0x0b77df1416626fbe (finalized slot 15639616) is open: its finish first
+[updater] mainnet fin 15639616 Finish                                applied        gas   3728651 block  188 + 18.8s 193d5fab357e9e8079b9c4d60a5b80235bf53d74a94d4a68786a031342cb4c89
+2026-11-23T04:28:05Z [adversary mainnet] mainnet fin 15639616 Finish applied (exit None, gas 3729222, fee 29833776, block 188)
+2026-11-23T04:28:07Z [adversary mainnet] job 0x0d47d44a6a94a8da: finalized slot 15640192 root 0xab03dfe7d00225755031be0fb0fee440c28923a52ecacbdf503e6312d12b3303 (attested slot 15640258, signature slot 15640259, 506 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15640192 Open                                  applied        gas   2304708 block  190 + 17.2s 2716b95b6bed1b9b6b3f8eb7c4a6c0c2e4e159f75d83325ddcf4541b77cf2664
+2026-11-23T04:28:25Z [adversary mainnet] mainnet fin 15640192 Open applied (exit None, gas 2309831, fee 18478648, block 190)
+2026-11-23T04:28:27Z [adversary mainnet] job 0x0d47d44a6a94a8da (finalized slot 15640192) is open: its miller first
+[updater] mainnet fin 15640192 Miller                                applied        gas   3308028 block  192 + 18.1s caa66eef5fa2d63901cdb1ee8434cad2883491a0869549d5092531159a02fcd9
+2026-11-23T04:28:45Z [adversary mainnet] mainnet fin 15640192 Miller applied (exit None, gas 3308469, fee 26467752, block 192)
+2026-11-23T04:28:47Z [adversary mainnet] job 0x0d47d44a6a94a8da (finalized slot 15640192) is open: its finish first
+[updater] mainnet fin 15640192 Finish                                applied        gas   3728651 block  194 + 18.1s 11f83118a21e9b9598802677184df185e96c7be2c9cb7390d21621b0d49a03b9
+2026-11-23T04:29:05Z [adversary mainnet] mainnet fin 15640192 Finish applied (exit None, gas 3729222, fee 29833776, block 194)
+2026-11-23T04:29:07Z [adversary mainnet] job 0xa092ff0a4cc79d4a: finalized slot 15640800 root 0xce81cdc0381f4c4f0c8cb91b34591f60b97efa2de262ac52a2bd8e61f6d3ec78 (attested slot 15640865, signature slot 15640866, 506 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15640800 Open                                  applied        gas   2305710 block  196 + 17.4s efe2b04b686e85f4477503bb5d9e27075f5d62f64f246047c50bea7ed871f7b1
+2026-11-23T04:29:25Z [adversary mainnet] mainnet fin 15640800 Open applied (exit None, gas 2310834, fee 18486672, block 196)
+2026-11-23T04:29:27Z [adversary mainnet] job 0xa092ff0a4cc79d4a (finalized slot 15640800) is open: its miller first
+[updater] mainnet fin 15640800 Miller                                applied        gas   3308028 block  198 + 18.1s 61216f4213c2e3640928d97e3aff4c19ac610243cc78517f9b6f8a5d9fd7504d
+2026-11-23T04:29:45Z [adversary mainnet] mainnet fin 15640800 Miller applied (exit None, gas 3308469, fee 26467752, block 198)
+2026-11-23T04:29:47Z [adversary mainnet] job 0xa092ff0a4cc79d4a (finalized slot 15640800) is open: its finish first
+[updater] mainnet fin 15640800 Finish                                applied        gas   3728651 block  200 + 18.4s da4c42bb18d1f35af294ed162706f4cf289fc2b61999c79f88a262e097b545c9
+2026-11-23T04:30:05Z [adversary mainnet] mainnet fin 15640800 Finish applied (exit None, gas 3729222, fee 29833776, block 200)
+2026-11-23T04:30:09Z [adversary mainnet] job 0x15b476e00f90f12d: finalized slot 15641408 root 0x5a497d0e46e141cd1df74365488cc3a9e4a06158880385376eb7215d5d61b7aa (attested slot 15641473, signature slot 15641474, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15641408 Open                                  refused   207 (JobExists) gas   2216674 block  203 + 26.1s 40332e35613471d7ae31a5cac85a38da3db5d18e1a9af85fc8c0996fe35e4fb6
+2026-11-23T04:30:35Z [adversary mainnet] mainnet fin 15641408 Open refused (exit Some(207), gas 2220642, fee 17765136, block 203): the program's exit 207: 40332e35613471d7ae31a5cac85a38da3db5d18e1a9af85fc8c0996fe35e4fb6 nonce 86, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:30:37Z [adversary mainnet] job 0x15b476e00f90f12d (finalized slot 15641408) is open: its miller first
+[updater] mainnet fin 15641408 Miller                                applied        gas   3308028 block  205 + 15.6s d72b71f310ff788ecc0e7294843b94ca0faaa5e655bb5bcdf0d29473c1211d96
+2026-11-23T04:30:53Z [adversary mainnet] mainnet fin 15641408 Miller applied (exit None, gas 3308469, fee 26467752, block 205)
+2026-11-23T04:30:55Z [adversary mainnet] job 0x15b476e00f90f12d (finalized slot 15641408) is open: its finish first
+[updater] mainnet fin 15641408 Finish                                applied        gas   3728651 block  207 + 18.6s 1434325a142a079360dec2d1456e4641d722de8aaaa9ad58b34adf17261d9d46
+2026-11-23T04:31:13Z [adversary mainnet] mainnet fin 15641408 Finish applied (exit None, gas 3729222, fee 29833776, block 207)
+2026-11-23T04:31:16Z [adversary mainnet] job 0x4af9e6f98d652b69: finalized slot 15642016 root 0xda01ca28cc371cae2258c85f482979e45fc1e8e7242d8001118188dea9bf3c67 (attested slot 15642081, signature slot 15642082, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15642016 Open                                  refused   207 (JobExists) gas   2217111 block  209 + 20.4s e6df3516e71b6a6432133e5a4c10e11797c815751b0304298f319dfb17e8f5ca
+2026-11-23T04:31:36Z [adversary mainnet] mainnet fin 15642016 Open refused (exit Some(207), gas 2221054, fee 17768432, block 209): the program's exit 207: e6df3516e71b6a6432133e5a4c10e11797c815751b0304298f319dfb17e8f5ca nonce 89, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:31:38Z [adversary mainnet] job 0x4af9e6f98d652b69 (finalized slot 15642016) is open: its miller first
+[updater] mainnet fin 15642016 Miller                                applied        gas   3308028 block  212 + 27.3s 5219524db5d2a1fddb246ac83bb8e9c1b951f738620df938e24f14c5c9bf554c
+2026-11-23T04:32:06Z [adversary mainnet] mainnet fin 15642016 Miller applied (exit None, gas 3308469, fee 26467752, block 212)
+2026-11-23T04:32:08Z [adversary mainnet] job 0x4af9e6f98d652b69 (finalized slot 15642016) is open: its finish first
+[updater] mainnet fin 15642016 Finish                                applied        gas   3728651 block  215 + 28.9s e4ade3b2f886a2cb431aa69aae3ab5f7d7367c250a216b7ab72adf16c1af92d1
+2026-11-23T04:32:37Z [adversary mainnet] mainnet fin 15642016 Finish applied (exit None, gas 3729222, fee 29833776, block 215)
+2026-11-23T04:32:39Z [adversary mainnet] job 0x7e544e1ba835f5f4: finalized slot 15642592 root 0xe3a59a5c0c411f9609c7d94efa141fff449dee1843fbef1f57566cdef5b61db9 (attested slot 15642659, signature slot 15642660, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15642592 Open                                  refused   207 (JobExists) gas   2218203 block  218 + 26.6s f3e86194c8070178583a3b046efda7502022874d9e13c9783aac7562beafa7cd
+2026-11-23T04:33:06Z [adversary mainnet] mainnet fin 15642592 Open refused (exit Some(207), gas 2222174, fee 17777392, block 218): the program's exit 207: f3e86194c8070178583a3b046efda7502022874d9e13c9783aac7562beafa7cd nonce 92, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:33:09Z [adversary mainnet] job 0x7e544e1ba835f5f4 (finalized slot 15642592) is open: its miller first
+[updater] mainnet fin 15642592 Miller                                applied        gas   3308028 block  221 + 29.6s bd542e50eda892679edcfeddda0fedcbef765cfa1dc8a061bc59c131ade3a183
+2026-11-23T04:33:39Z [adversary mainnet] mainnet fin 15642592 Miller applied (exit None, gas 3308469, fee 26467752, block 221)
+2026-11-23T04:33:41Z [adversary mainnet] job 0x7e544e1ba835f5f4 (finalized slot 15642592) is open: its finish first
+[updater] mainnet fin 15642592 Finish                                applied        gas   3728651 block  224 + 24.5s dad844f7b89dc82ccdc7eebe91f1e501b1b30ea502c7fe4a61fa8a909e9fd9cb
+2026-11-23T04:34:05Z [adversary mainnet] mainnet fin 15642592 Finish applied (exit None, gas 3729222, fee 29833776, block 224)
+2026-11-23T04:34:07Z [adversary mainnet] job 0x27f4cdaeae313877: finalized slot 15643808 root 0xcea3e387941ef25c3b40eba15ccc6671b5388b5c7dd39a1cc097c085904cac24 (attested slot 15643873, signature slot 15643874, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15643808 Open                                  applied        gas   2225540 block  226 + 17.8s 2a7d948c0e87d3d48b4f90e0ab2818187f0b368994e17d03232fe122b7b9ce54
+2026-11-23T04:34:25Z [adversary mainnet] mainnet fin 15643808 Open applied (exit None, gas 2229509, fee 17836072, block 226)
+2026-11-23T04:34:27Z [adversary mainnet] job 0x27f4cdaeae313877 (finalized slot 15643808) is open: its miller first
+[updater] mainnet fin 15643808 Miller                                applied        gas   3308028 block  228 + 17.8s 575d95d47cb3f11e0643336dd184712e72159fbf1069300821115f35f09b8e06
+2026-11-23T04:34:45Z [adversary mainnet] mainnet fin 15643808 Miller applied (exit None, gas 3308469, fee 26467752, block 228)
+2026-11-23T04:34:47Z [adversary mainnet] job 0x27f4cdaeae313877 (finalized slot 15643808) is open: its finish first
+[updater] mainnet fin 15643808 Finish                                applied        gas   3728651 block  230 + 18.1s a473e40137bd6f29103ae5d0c5b92d02f728856be2284816d605f2ee9961be22
+2026-11-23T04:35:05Z [adversary mainnet] mainnet fin 15643808 Finish applied (exit None, gas 3729222, fee 29833776, block 230)
+2026-11-23T04:35:07Z [adversary mainnet] job 0xf338f7350a70427d: finalized slot 15644416 root 0x03e8af37d1a83e25ca960767dd09ae68702fb73198f482371a05d82097eadf34 (attested slot 15644482, signature slot 15644483, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15644416 Open                                  applied        gas   2252634 block  232 + 17.6s a6e4434eb9144c5ae5720b8c51350591b8d8c8ee5c0bed2b750d2b86fc759985
+2026-11-23T04:35:25Z [adversary mainnet] mainnet fin 15644416 Open applied (exit None, gas 2256987, fee 18055896, block 232)
+2026-11-23T04:35:27Z [adversary mainnet] job 0xf338f7350a70427d (finalized slot 15644416) is open: its miller first
+[updater] mainnet fin 15644416 Miller                                applied        gas   3308028 block  234 + 18.1s b779cbc7629aa31b9dccbe2445a71bfa6297d27a545556fdd8534d82719a3a57
+2026-11-23T04:35:45Z [adversary mainnet] mainnet fin 15644416 Miller applied (exit None, gas 3308469, fee 26467752, block 234)
+2026-11-23T04:35:47Z [adversary mainnet] job 0xf338f7350a70427d (finalized slot 15644416) is open: its finish first
+[updater] mainnet fin 15644416 Finish                                applied        gas   3728651 block  236 + 18.7s 8ca19c60dcf011530278a8c1b0ea0c767417e61876946b8c412b02df4da21e27
+2026-11-23T04:36:06Z [adversary mainnet] mainnet fin 15644416 Finish applied (exit None, gas 3729222, fee 29833776, block 236)
+2026-11-23T04:36:09Z [adversary mainnet] job 0x1b4c90eb9871a146: finalized slot 15644992 root 0x1c7c0e941681e483ea156c2c32d0dfc35799b760dbdcf76c6c3e672071b2429e (attested slot 15645057, signature slot 15645058, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15644992 Open                                  refused   207 (JobExists) gas   2216098 block  239 + 31.0s f896edea00153a02634ecd2a1d808c75a39c352fe7b7a90efe9f8dc8be6c1405
+2026-11-23T04:36:40Z [adversary mainnet] mainnet fin 15644992 Open refused (exit Some(207), gas 2220060, fee 17760480, block 239): the program's exit 207: f896edea00153a02634ecd2a1d808c75a39c352fe7b7a90efe9f8dc8be6c1405 nonce 101, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:36:42Z [adversary mainnet] job 0x1b4c90eb9871a146 (finalized slot 15644992) is open: its miller first
+[updater] mainnet fin 15644992 Miller                                applied        gas   3308028 block  242 + 23.3s 777155165981b103e011afe9e54a55edfcf47e73b63d757c6428e80cff0495f8
+2026-11-23T04:37:05Z [adversary mainnet] mainnet fin 15644992 Miller applied (exit None, gas 3308469, fee 26467752, block 242)
+2026-11-23T04:37:07Z [adversary mainnet] job 0x1b4c90eb9871a146 (finalized slot 15644992) is open: its finish first
+[updater] mainnet fin 15644992 Finish                                applied        gas   3728651 block  244 + 18.6s b8e131943d2a4c1f619c84651409504a2873ec8b95806c2746446aef865741f0
+2026-11-23T04:37:26Z [adversary mainnet] mainnet fin 15644992 Finish applied (exit None, gas 3729222, fee 29833776, block 244)
+2026-11-23T04:37:29Z [adversary mainnet] job 0xfa6f2c101545a71c: finalized slot 15645600 root 0x95b853dd2674ab1cc4ba103c771fdd4189230b95e5d5fb68e1030704e2c9f07b (attested slot 15645665, signature slot 15645666, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15645600 Open                                  applied        gas   2223217 block  247 + 31.2s 62e5a1b0bc21000c3787f4a5a6bd4df4cf26eb2382963272c71374a59c9c87c1
+2026-11-23T04:38:01Z [adversary mainnet] mainnet fin 15645600 Open applied (exit None, gas 2227185, fee 17817480, block 247)
+2026-11-23T04:38:03Z [adversary mainnet] job 0xfa6f2c101545a71c (finalized slot 15645600) is open: its miller first
+[updater] mainnet fin 15645600 Miller                                applied        gas   3308028 block  250 + 22.7s 7277f7dcf15cd62ee63725fd8bf64e80f380ce61125fd13fa1d8a796792b8d90
+2026-11-23T04:38:25Z [adversary mainnet] mainnet fin 15645600 Miller applied (exit None, gas 3308469, fee 26467752, block 250)
+2026-11-23T04:38:27Z [adversary mainnet] job 0xfa6f2c101545a71c (finalized slot 15645600) is open: its finish first
+[updater] mainnet fin 15645600 Finish                                applied        gas   3728651 block  253 + 25.6s 77d1e1e2ba79fd9a5f3f440bc215d7b80a738c3f79af94cb9dccd612a7aa8bc1
+2026-11-23T04:38:53Z [adversary mainnet] mainnet fin 15645600 Finish applied (exit None, gas 3729222, fee 29833776, block 253)
+2026-11-23T04:38:55Z [adversary mainnet] job 0x68e580d899c47d8d: finalized slot 15646208 root 0x8783f4abadcdf9d7e2bbfb6a58e28cc8b6acfca7ef9a7c744e61727a0e595d9e (attested slot 15646274, signature slot 15646275, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15646208 Open                                  applied        gas   2223842 block  255 + 17.9s 3e565f6cf6b5f6097b5e6ca6613494f3879bc544e4a356d6d75acd578f48ed67
+2026-11-23T04:39:13Z [adversary mainnet] mainnet fin 15646208 Open applied (exit None, gas 2227797, fee 17822376, block 255)
+2026-11-23T04:39:15Z [adversary mainnet] job 0x68e580d899c47d8d (finalized slot 15646208) is open: its miller first
+[updater] mainnet fin 15646208 Miller                                applied        gas   3308028 block  257 + 17.9s 1e50cbe323e2c79251006bb8e28e4f09641cde8f06cb1a43fe90ec31afc985d3
+2026-11-23T04:39:33Z [adversary mainnet] mainnet fin 15646208 Miller applied (exit None, gas 3308469, fee 26467752, block 257)
+2026-11-23T04:39:35Z [adversary mainnet] job 0x68e580d899c47d8d (finalized slot 15646208) is open: its finish first
+[updater] mainnet fin 15646208 Finish                                applied        gas   3728651 block  259 + 18.8s 488b1d15ba68ce63ae82c98eb8fa9b148214f3f40cd4e9f0c887b1d824280fcb
+2026-11-23T04:39:54Z [adversary mainnet] mainnet fin 15646208 Finish applied (exit None, gas 3729222, fee 29833776, block 259)
+2026-11-23T04:39:56Z [adversary mainnet] job 0x6c44219eda4e3334: finalized slot 15646720 root 0xc3f7341bf7fea072f60118375b9103d1a8548f9bd343f1ad3c30098abdc70230 (attested slot 15646786, signature slot 15646787, 512 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15646720 Open                                  refused   207 (JobExists) gas   2148954 block  261 + 18.3s 02532dc2a9e45a054ff0466b184b3d665623420d2d01eaa16cceaabe0ab44aa2
+2026-11-23T04:40:14Z [adversary mainnet] mainnet fin 15646720 Open refused (exit Some(207), gas 2151828, fee 17214624, block 261): the program's exit 207: 02532dc2a9e45a054ff0466b184b3d665623420d2d01eaa16cceaabe0ab44aa2 nonce 110, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:40:16Z [adversary mainnet] job 0x6c44219eda4e3334 (finalized slot 15646720) is open: its miller first
+[updater] mainnet fin 15646720 Miller                                applied        gas   3312355 block  263 + 16.6s c2e5cd5aaa3a58c974f50c73786559551638f0781a7a61a5e886f984149af8cc
+2026-11-23T04:40:33Z [adversary mainnet] mainnet fin 15646720 Miller applied (exit None, gas 3312796, fee 26502368, block 263)
+2026-11-23T04:40:35Z [adversary mainnet] job 0x6c44219eda4e3334 (finalized slot 15646720) is open: its adopt0 first
+[updater] mainnet fin 15646720 adopt 1/2                             applied        gas   3410975 block  265 + 18.0s 27c15bd8312c4596b6d0c47ac332f434e8f944a7b31c062a914ea2ca48aeeb0f
+2026-11-23T04:40:53Z [adversary mainnet] mainnet fin 15646720 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 265)
+2026-11-23T04:40:55Z [adversary mainnet] job 0x6c44219eda4e3334 (finalized slot 15646720) is open: its adopt1 first
+[updater] mainnet fin 15646720 adopt 2/2                             applied        gas   3418169 block  267 + 17.2s b638f226b4768bf0ae892c589bfda0205698c91d371df10c344258c60addc75d
+2026-11-23T04:41:12Z [adversary mainnet] mainnet fin 15646720 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 267)
+2026-11-23T04:41:15Z [adversary mainnet] job 0x6c44219eda4e3334 (finalized slot 15646720) is open: its finish first
+[updater] mainnet fin 15646720 Finish                                applied        gas   3737635 block  269 + 18.9s 4dd5fea719e609f55ef5a6bdbe4e7f66e518e842446816afde4bc380f92ade01
+2026-11-23T04:41:33Z [adversary mainnet] mainnet fin 15646720 Finish applied (exit None, gas 3738206, fee 29905648, block 269)
+2026-11-23T04:41:36Z [adversary mainnet] job 0xa3e78580a75e95e5: finalized slot 15647392 root 0x031d3d179245a42d36acb01b860315cd874c10ef1d412d26717b8c97e57dfe1b (attested slot 15647457, signature slot 15647458, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15647392 Open                                  refused   207 (JobExists) gas   2135965 block  271 + 22.6s 4664b8d0c469c680b0300b011cb43e7238a78b584947e5f87a406bd1799fba05
+2026-11-23T04:41:58Z [adversary mainnet] mainnet fin 15647392 Open refused (exit Some(207), gas 2138781, fee 17110248, block 271): the program's exit 207: 4664b8d0c469c680b0300b011cb43e7238a78b584947e5f87a406bd1799fba05 nonce 115, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:42:00Z [adversary mainnet] job 0xa3e78580a75e95e5 (finalized slot 15647392) is open: its miller first
+[updater] mainnet fin 15647392 Miller                                applied        gas   3308028 block  274 + 25.2s b6c3d8756f91736d8184dda7bb9b81066464cf9a37391e3aae1e2d504adefe3d
+2026-11-23T04:42:25Z [adversary mainnet] mainnet fin 15647392 Miller applied (exit None, gas 3308469, fee 26467752, block 274)
+2026-11-23T04:42:27Z [adversary mainnet] job 0xa3e78580a75e95e5 (finalized slot 15647392) is open: its finish first
+[updater] mainnet fin 15647392 Finish                                applied        gas   3728651 block  276 + 18.0s 964de5ab0d3cb619a3cb8d52e855a6bd5b62a2582711229f1a97950d27dffe8a
+2026-11-23T04:42:45Z [adversary mainnet] mainnet fin 15647392 Finish applied (exit None, gas 3729222, fee 29833776, block 276)
+2026-11-23T04:42:49Z [adversary mainnet] job 0xac8e9f9a6cb1c83e: finalized slot 15648000 root 0x4e96179bcc7045ffc279b482369d2e65b453d92864ccb8e691020409c9cd40ec (attested slot 15648065, signature slot 15648066, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15648000 Open                                  applied        gas   2171263 block  279 + 23.7s 2708035faf46add9a86116ee9704bfb83b33c625f1e4e94a9cab6b7052e7b93c
+2026-11-23T04:43:12Z [adversary mainnet] mainnet fin 15648000 Open applied (exit None, gas 2174464, fee 17395712, block 279)
+2026-11-23T04:43:14Z [adversary mainnet] job 0xac8e9f9a6cb1c83e (finalized slot 15648000) is open: its miller first
+[updater] mainnet fin 15648000 Miller                                applied        gas   3308028 block  281 + 18.2s 5d349aa96085e5e0a5e0aa5a28c503bd8d203ffaac15d54c7232006203049b27
+2026-11-23T04:43:33Z [adversary mainnet] mainnet fin 15648000 Miller applied (exit None, gas 3308469, fee 26467752, block 281)
+2026-11-23T04:43:35Z [adversary mainnet] job 0xac8e9f9a6cb1c83e (finalized slot 15648000) is open: its finish first
+[updater] mainnet fin 15648000 Finish                                applied        gas   3728651 block  283 + 18.7s cf8c3183d9b5598cbcc66f917a323e3023ee3260f6fdbcbba2e9709056ed09f7
+2026-11-23T04:43:53Z [adversary mainnet] mainnet fin 15648000 Finish applied (exit None, gas 3729222, fee 29833776, block 283)
+2026-11-23T04:43:55Z [adversary mainnet] job 0x0c92cee31fdcc931: finalized slot 15648608 root 0xd92a16c74e5d2fd60603428ee4cd014a467e0fbc0dbf8120b797ca6935de74e6 (attested slot 15648673, signature slot 15648674, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15648608 Open                                  applied        gas   2169814 block  285 + 17.9s 6307f3f8dbad12b2b2e837f22374cfbece02ddbdcc970240fbd733d22aafe175
+2026-11-23T04:44:13Z [adversary mainnet] mainnet fin 15648608 Open applied (exit None, gas 2173008, fee 17384064, block 285)
+2026-11-23T04:44:15Z [adversary mainnet] job 0x0c92cee31fdcc931 (finalized slot 15648608) is open: its miller first
+[updater] mainnet fin 15648608 Miller                                applied        gas   3308028 block  287 + 17.6s b1fbb1a08712ae667b2b46738923663393c8e88283c391cdc915f4b0079cf3c2
+2026-11-23T04:44:33Z [adversary mainnet] mainnet fin 15648608 Miller applied (exit None, gas 3308469, fee 26467752, block 287)
+2026-11-23T04:44:35Z [adversary mainnet] job 0x0c92cee31fdcc931 (finalized slot 15648608) is open: its finish first
+[updater] mainnet fin 15648608 Finish                                applied        gas   3728651 block  289 + 18.1s 4c7c5ba63ba268c9361d5dfd8574b571175955f4a5aa2d246c0285bdc7697b81
+2026-11-23T04:44:53Z [adversary mainnet] mainnet fin 15648608 Finish applied (exit None, gas 3729222, fee 29833776, block 289)
+2026-11-23T04:44:55Z [adversary mainnet] job 0xcd9a6d4338a2fe9c: finalized slot 15649216 root 0x6dca03597a5768ad0d0c80c4093ad2667e47020cd1db5fd0c5dea49296878d70 (attested slot 15649281, signature slot 15649282, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15649216 Open                                  refused   207 (JobExists) gas   2163957 block  291 + 23.1s b8186fddffa495bbec7154424a16e5920bd097fc4bbbb5ff6e0e527bc4fedea7
+2026-11-23T04:45:19Z [adversary mainnet] mainnet fin 15649216 Open refused (exit Some(207), gas 2167155, fee 17337240, block 291): the program's exit 207: b8186fddffa495bbec7154424a16e5920bd097fc4bbbb5ff6e0e527bc4fedea7 nonce 124, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:45:21Z [adversary mainnet] job 0xcd9a6d4338a2fe9c (finalized slot 15649216) is open: its miller first
+[updater] mainnet fin 15649216 Miller                                applied        gas   3308028 block  294 + 25.1s a70a0f1e81c1b7dcf916776472e93ce711d307c3fd6c3b8b8345deab437a01ff
+2026-11-23T04:45:46Z [adversary mainnet] mainnet fin 15649216 Miller applied (exit None, gas 3308469, fee 26467752, block 294)
+2026-11-23T04:45:49Z [adversary mainnet] job 0xcd9a6d4338a2fe9c (finalized slot 15649216) is open: its finish first
+[updater] mainnet fin 15649216 Finish                                applied        gas   3728651 block  297 + 24.8s abc93e900dcddbc9deaf80318e6b7e98491750fe2740553d964633f40d0176ee
+2026-11-23T04:46:13Z [adversary mainnet] mainnet fin 15649216 Finish applied (exit None, gas 3729222, fee 29833776, block 297)
+2026-11-23T04:46:16Z [adversary mainnet] job 0x0d97c49fe7078a6a: finalized slot 15650400 root 0xec13866eaa73693dc35fecfe21673c1d9318515dd6f56dcb679657bf2a64b381 (attested slot 15650467, signature slot 15650468, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15650400 Open                                  applied        gas   2169993 block  299 + 17.3s 070b280397b3b8cd148f9c441eb00f2077d8d328e56978fb02cbc39588cfb783
+2026-11-23T04:46:33Z [adversary mainnet] mainnet fin 15650400 Open applied (exit None, gas 2173184, fee 17385472, block 299)
+2026-11-23T04:46:35Z [adversary mainnet] job 0x0d97c49fe7078a6a (finalized slot 15650400) is open: its miller first
+[updater] mainnet fin 15650400 Miller                                applied        gas   3308028 block  301 + 17.9s 7196cff700e3d0d341d8971a50a799c2c2b82b3d96e6ee97da7c05ea323148c3
+2026-11-23T04:46:53Z [adversary mainnet] mainnet fin 15650400 Miller applied (exit None, gas 3308469, fee 26467752, block 301)
+2026-11-23T04:46:55Z [adversary mainnet] job 0x0d97c49fe7078a6a (finalized slot 15650400) is open: its finish first
+[updater] mainnet fin 15650400 Finish                                applied        gas   3728651 block  303 + 18.1s 5eb78201e8da38c6ca7f0c137cd2e2fe276c18f1d631f7d4de5fb407d9e6056d
+2026-11-23T04:47:13Z [adversary mainnet] mainnet fin 15650400 Finish applied (exit None, gas 3729222, fee 29833776, block 303)
+2026-11-23T04:47:15Z [adversary mainnet] job 0x13a639327754d333: finalized slot 15651008 root 0x24e3d57e6832ed9019712a2b4bb71e07ccacd4c47263a0fe86896a557e822164 (attested slot 15651074, signature slot 15651075, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15651008 Open                                  applied        gas   2169972 block  305 + 17.3s c651db967a40078f35710ff3f492fcb4a5a4c2d2065a6693270b0d24c9425ef9
+2026-11-23T04:47:33Z [adversary mainnet] mainnet fin 15651008 Open applied (exit None, gas 2173170, fee 17385360, block 305)
+2026-11-23T04:47:35Z [adversary mainnet] job 0x13a639327754d333 (finalized slot 15651008) is open: its miller first
+[updater] mainnet fin 15651008 Miller                                applied        gas   3308028 block  307 + 18.9s d582a52d45130ce91be9adcf2838c876758604a637936e07c021d97ae2824da6
+2026-11-23T04:47:54Z [adversary mainnet] mainnet fin 15651008 Miller applied (exit None, gas 3308469, fee 26467752, block 307)
+2026-11-23T04:47:56Z [adversary mainnet] job 0x13a639327754d333 (finalized slot 15651008) is open: its finish first
+[updater] mainnet fin 15651008 Finish                                applied        gas   3728651 block  309 + 17.5s 6d3cf86c04ae21bf6607446302dba5253a2dfed4fdb7ab0c424d4a442f8cbc68
+2026-11-23T04:48:13Z [adversary mainnet] mainnet fin 15651008 Finish applied (exit None, gas 3729222, fee 29833776, block 309)
+2026-11-23T04:48:15Z [adversary mainnet] job 0xf02f0d61e66ffb02: finalized slot 15651616 root 0xd66fff0ae1038334f91ce5adb63cccd2e0c8e80930035543b00c399c080258c4 (attested slot 15651681, signature slot 15651682, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15651616 Open                                  applied        gas   2170376 block  311 + 17.4s 130ff655e33f9a8e843503942a34ff4419a83bc485f1e7d78f1d1fa459120506
+2026-11-23T04:48:33Z [adversary mainnet] mainnet fin 15651616 Open applied (exit None, gas 2173571, fee 17388568, block 311)
+2026-11-23T04:48:35Z [adversary mainnet] job 0xf02f0d61e66ffb02 (finalized slot 15651616) is open: its miller first
+[updater] mainnet fin 15651616 Miller                                applied        gas   3308028 block  313 + 18.2s 37fa736a5251a8ec6a6475b043c191aebfcd881336cc8ea89386691be0468f4d
+2026-11-23T04:48:53Z [adversary mainnet] mainnet fin 15651616 Miller applied (exit None, gas 3308469, fee 26467752, block 313)
+2026-11-23T04:48:55Z [adversary mainnet] job 0xf02f0d61e66ffb02 (finalized slot 15651616) is open: its finish first
+[updater] mainnet fin 15651616 Finish                                applied        gas   3728651 block  315 + 24.4s f94cc488165c742cf2df3daf6bc8308ea8a24d955de63a18d8aa4664b705789f
+2026-11-23T04:49:20Z [adversary mainnet] mainnet fin 15651616 Finish applied (exit None, gas 3729222, fee 29833776, block 315)
+2026-11-23T04:49:22Z [adversary mainnet] job 0x0ac6972321f64b8e: finalized slot 15652192 root 0x7b2439c6ac94f26ba7b00d04b3b5973311d4a0c76139820388eacd62fa665cee (attested slot 15652257, signature slot 15652258, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15652192 Open                                  refused   207 (JobExists) gas   2164183 block  318 + 23.9s 02144b6b39c7bd47b179b69e0c2556169c1aae3885a6e8f07c307d0ad6ad1306
+2026-11-23T04:49:46Z [adversary mainnet] mainnet fin 15652192 Open refused (exit Some(207), gas 2167368, fee 17338944, block 318): the program's exit 207: 02144b6b39c7bd47b179b69e0c2556169c1aae3885a6e8f07c307d0ad6ad1306 nonce 136, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:49:50Z [adversary mainnet] job 0x0ac6972321f64b8e (finalized slot 15652192) is open: its miller first
+[updater] mainnet fin 15652192 Miller                                applied        gas   3308028 block  321 + 23.1s 774ede97d29b068d9302b7d93a4e2f25c2b13cfe989686adc74fe3a7769c2299
+2026-11-23T04:50:13Z [adversary mainnet] mainnet fin 15652192 Miller applied (exit None, gas 3308469, fee 26467752, block 321)
+2026-11-23T04:50:15Z [adversary mainnet] job 0x0ac6972321f64b8e (finalized slot 15652192) is open: its finish first
+[updater] mainnet fin 15652192 Finish                                applied        gas   3728651 block  323 + 18.9s c0c51f40e96ad0dca67a106f6c2d28615dc74ef31ab6bbbc306375b6332ced5c
+2026-11-23T04:50:34Z [adversary mainnet] mainnet fin 15652192 Finish applied (exit None, gas 3729222, fee 29833776, block 323)
+2026-11-23T04:50:36Z [adversary mainnet] job 0xdae4fb646de0b2a0: finalized slot 15652800 root 0x88240edc3c4bc400f17dbd13123b7e18995c05e85a8e1b882b3ff1de9df5487e (attested slot 15652869, signature slot 15652870, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15652800 Open                                  refused   207 (JobExists) gas   2163655 block  325 + 17.7s 61b9d55cf0abf91746638d346f0bb7e8796228bcd08391ca38026783dd8f2ecc
+2026-11-23T04:50:53Z [adversary mainnet] mainnet fin 15652800 Open refused (exit Some(207), gas 2166853, fee 17334824, block 325): the program's exit 207: 61b9d55cf0abf91746638d346f0bb7e8796228bcd08391ca38026783dd8f2ecc nonce 139, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:50:55Z [adversary mainnet] job 0xdae4fb646de0b2a0 (finalized slot 15652800) is open: its miller first
+[updater] mainnet fin 15652800 Miller                                applied        gas   3308028 block  327 + 17.3s 8c6ef71253aef391afd5dbf12d3b08d7a17c400980bf72f0fec76e0b9de4258d
+2026-11-23T04:51:13Z [adversary mainnet] mainnet fin 15652800 Miller applied (exit None, gas 3308469, fee 26467752, block 327)
+2026-11-23T04:51:15Z [adversary mainnet] job 0xdae4fb646de0b2a0 (finalized slot 15652800) is open: its finish first
+[updater] mainnet fin 15652800 Finish                                applied        gas   3728651 block  329 + 18.6s 36feb03593d92671e4974cf20db5656e64bc2d89ae378477b6548674fdb93eb6
+2026-11-23T04:51:33Z [adversary mainnet] mainnet fin 15652800 Finish applied (exit None, gas 3729222, fee 29833776, block 329)
+2026-11-23T04:51:36Z [adversary mainnet] job 0x1d5d33c9d567fb25: finalized slot 15653408 root 0x5fc508988dbfeae1559777fb0cfa3df1ba51d27f9385db4036661851c7e338db (attested slot 15653473, signature slot 15653474, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15653408 Open                                  applied        gas   2170022 block  331 + 16.9s 226e196b1cb4fdb225b749e941ae989a1ee6de0d898cda04d4ba5e0dada20435
+2026-11-23T04:51:52Z [adversary mainnet] mainnet fin 15653408 Open applied (exit None, gas 2173220, fee 17385760, block 331)
+2026-11-23T04:51:54Z [adversary mainnet] job 0x1d5d33c9d567fb25 (finalized slot 15653408) is open: its miller first
+[updater] mainnet fin 15653408 Miller                                applied        gas   3308028 block  333 + 18.0s 11e7ee5562d559901ba8d8ab55a17402210ac9b426b3935e01710da989132c15
+2026-11-23T04:52:13Z [adversary mainnet] mainnet fin 15653408 Miller applied (exit None, gas 3308469, fee 26467752, block 333)
+2026-11-23T04:52:15Z [adversary mainnet] job 0x1d5d33c9d567fb25 (finalized slot 15653408) is open: its finish first
+[updater] mainnet fin 15653408 Finish                                applied        gas   3728651 block  335 + 18.1s 8b8e8d5d7c48cff72a11dbdec8cbb2d615c686f7bb4d2c1a964e2646cf3ffbf8
+2026-11-23T04:52:33Z [adversary mainnet] mainnet fin 15653408 Finish applied (exit None, gas 3729222, fee 29833776, block 335)
+2026-11-23T04:52:35Z [adversary mainnet] job 0xf886f259739f82dc: finalized slot 15654016 root 0x3f8fbc0286ad56299d62956a6664bfeed2f667d4eb7fb5c0a06c7c22e716e9de (attested slot 15654081, signature slot 15654082, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15654016 Open                                  refused   207 (JobExists) gas   2163838 block  337 + 18.6s 3bf8c504193596d55f651cb21da44894fd9c51e4e74175a2205a89686b6c196e
+2026-11-23T04:52:54Z [adversary mainnet] mainnet fin 15654016 Open refused (exit Some(207), gas 2167042, fee 17336336, block 337): the program's exit 207: 3bf8c504193596d55f651cb21da44894fd9c51e4e74175a2205a89686b6c196e nonce 145, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T04:52:56Z [adversary mainnet] job 0xf886f259739f82dc (finalized slot 15654016) is open: its miller first
+[updater] mainnet fin 15654016 Miller                                applied        gas   3308028 block  339 + 21.0s d4d15e811802ba20064a9f6deaa614f2bbe67ff45e026285056ebabef94ee0a0
+2026-11-23T04:53:17Z [adversary mainnet] mainnet fin 15654016 Miller applied (exit None, gas 3308469, fee 26467752, block 339)
+2026-11-23T04:53:19Z [adversary mainnet] job 0xf886f259739f82dc (finalized slot 15654016) is open: its finish first
+[updater] mainnet fin 15654016 Finish                                applied        gas   3728651 block  342 + 26.2s 091b364015a0817fd3b2109450cce17606a587d25735ce9f1424f4c4f57dd588
+2026-11-23T04:53:45Z [adversary mainnet] mainnet fin 15654016 Finish applied (exit None, gas 3729222, fee 29833776, block 342)
+2026-11-23T04:53:47Z [adversary mainnet] job 0xa55c0c6bb856ef88: finalized slot 15654592 root 0x60da2f77c6af4e47b5329f6d19ecf0df93ede242d4a26c794244ce3b4a69aaa4 (attested slot 15654657, signature slot 15654658, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15654592 Open                                  applied        gas   2196537 block  344 + 17.4s 858379191d84d6f3968e40841be237e0ec08dc7d005b3dcf07d42e4ed116ae4e
+2026-11-23T04:54:05Z [adversary mainnet] mainnet fin 15654592 Open applied (exit None, gas 2200095, fee 17600760, block 344)
+2026-11-23T04:54:07Z [adversary mainnet] job 0xa55c0c6bb856ef88 (finalized slot 15654592) is open: its miller first
+[updater] mainnet fin 15654592 Miller                                applied        gas   3308028 block  346 + 17.5s fcefe5dc5b0c986bf0745fa8bc10f513da4c035a0188190e6c0fa8f6ae9ab110
+2026-11-23T04:54:24Z [adversary mainnet] mainnet fin 15654592 Miller applied (exit None, gas 3308469, fee 26467752, block 346)
+2026-11-23T04:54:26Z [adversary mainnet] job 0xa55c0c6bb856ef88 (finalized slot 15654592) is open: its finish first
+[updater] mainnet fin 15654592 Finish                                applied        gas   3728651 block  348 + 19.1s 2aca34450bd12268034b816869261edce13018a98aec2b67d22e69030dc09906
+2026-11-23T04:54:45Z [adversary mainnet] mainnet fin 15654592 Finish applied (exit None, gas 3729222, fee 29833776, block 348)
+2026-11-23T04:54:49Z [adversary mainnet] job 0x157b852cd9aa0e5d: finalized slot 15654944 root 0x0f9fe57817f7dca99e588579ee93b345a2e1029ab8b8356f7afe9bb2c662465c (attested slot 15655016, signature slot 15655017, 509 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15654944 Open                                  applied        gas   2238771 block  351 + 30.6s 2af46da0d7cb43e427cb61e879a962238799cbca9f272ee311e1195c0d4e5975
+2026-11-23T04:55:19Z [adversary mainnet] mainnet fin 15654944 Open applied (exit None, gas 2242789, fee 17942312, block 351)
+2026-11-23T04:55:21Z [adversary mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its miller first
+[updater] mainnet fin 15654944 Miller                                applied        gas   3312355 block  354 + 23.3s 6f1f2d71e64db0847184c2c1cd452700860a558aa2efb05acca3d72739744d09
+2026-11-23T04:55:44Z [adversary mainnet] mainnet fin 15654944 Miller applied (exit None, gas 3312796, fee 26502368, block 354)
+2026-11-23T04:55:47Z [adversary mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its adopt0 first
+[updater] mainnet fin 15654944 adopt 1/2                             applied        gas   3410975 block  356 + 18.3s 42c388d49f8ea205ad6f93fd22de3ed6945afd57b74777ea853e2d51132ec095
+2026-11-23T04:56:05Z [adversary mainnet] mainnet fin 15654944 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 356)
+2026-11-23T04:56:07Z [adversary mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its adopt1 first
+[updater] mainnet fin 15654944 adopt 2/2                             applied        gas   3418169 block  358 + 17.4s 8a0bb57c6461036f23f7b0c4de19ee9686f0205a96865514805951e9d8818d91
+2026-11-23T04:56:25Z [adversary mainnet] mainnet fin 15654944 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 358)
+2026-11-23T04:56:27Z [adversary mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its finish first
+[updater] mainnet fin 15654944 Finish                                applied        gas   3737635 block  360 + 18.2s 825557f4c47b5c30a5919a723185d2f207cffe20337815285fb1150f4fe1c980
+2026-11-23T04:56:45Z [adversary mainnet] mainnet fin 15654944 Finish applied (exit None, gas 3738206, fee 29905648, block 360)
+2026-11-23T04:56:47Z [adversary mainnet] job 0x873bbaeb283d9440: finalized slot 15655808 root 0x726a74f3761b44d5514cdf99157192a6a7cad7c17e28827034ed00db235bd98f (attested slot 15655873, signature slot 15655874, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15655808 Open                                  applied        gas   2252400 block  362 + 17.8s 3fdacfe6d6965668e069dd4f3c4db5861a785111919bae546399e685d89e7c1b
+2026-11-23T04:57:05Z [adversary mainnet] mainnet fin 15655808 Open applied (exit None, gas 2256753, fee 18054024, block 362)
+2026-11-23T04:57:07Z [adversary mainnet] job 0x873bbaeb283d9440 (finalized slot 15655808) is open: its miller first
+[updater] mainnet fin 15655808 Miller                                applied        gas   3308028 block  364 + 17.2s 449d2b21928c09175935d28401b1e5a3379c0db92805233bbff67f356ddf26d4
+2026-11-23T04:57:24Z [adversary mainnet] mainnet fin 15655808 Miller applied (exit None, gas 3308469, fee 26467752, block 364)
+2026-11-23T04:57:26Z [adversary mainnet] job 0x873bbaeb283d9440 (finalized slot 15655808) is open: its finish first
+[updater] mainnet fin 15655808 Finish                                applied        gas   3728651 block  366 + 18.9s 87b238f80c12c7517c999cf98cbe0258ba2bd3f316f16b101489fe45f90cb75d
+2026-11-23T04:57:45Z [adversary mainnet] mainnet fin 15655808 Finish applied (exit None, gas 3729222, fee 29833776, block 366)
+2026-11-23T04:57:49Z [adversary mainnet] job 0x8bda70e3febcef6b: finalized slot 15656416 root 0x48d6c05ab770c1df32f646b99e21225a10a3736719d955d26a179bc8b769d432 (attested slot 15656483, signature slot 15656484, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15656416 Open                                  applied        gas   2224252 block  369 + 30.7s 1c507014ec69c634ecd1c5b9fe63fd2067dae51e1e6102b5418e7ebec37d5e36
+2026-11-23T04:58:20Z [adversary mainnet] mainnet fin 15656416 Open applied (exit None, gas 2228212, fee 17825696, block 369)
+2026-11-23T04:58:22Z [adversary mainnet] job 0x8bda70e3febcef6b (finalized slot 15656416) is open: its miller first
+[updater] mainnet fin 15656416 Miller                                applied        gas   3308028 block  372 + 22.8s e1abfc178d90e34c47d6751f8d956dc833738d39a46f849efbbf85ffa1b98d2c
+2026-11-23T04:58:45Z [adversary mainnet] mainnet fin 15656416 Miller applied (exit None, gas 3308469, fee 26467752, block 372)
+2026-11-23T04:58:47Z [adversary mainnet] job 0x8bda70e3febcef6b (finalized slot 15656416) is open: its finish first
+[updater] mainnet fin 15656416 Finish                                applied        gas   3728651 block  374 + 18.4s 249ac47b3a0fc64c3c211efbf6fb1d8448e465d390178859d308f8ef9ca8e484
+2026-11-23T04:59:06Z [adversary mainnet] mainnet fin 15656416 Finish applied (exit None, gas 3729222, fee 29833776, block 374)
+2026-11-23T04:59:09Z [adversary mainnet] job 0x9604640a5358e2b5: finalized slot 15657600 root 0xa20a13967a68f57437d6af7bc8f81793e24dc1cc655594d452ce147a7228b88a (attested slot 15657668, signature slot 15657669, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15657600 Open                                  applied        gas   2222693 block  377 + 26.3s c32da28450c842239bcf488ba82e8e598449868a56428bd0545dea0bc9ee0681
+2026-11-23T04:59:35Z [adversary mainnet] mainnet fin 15657600 Open applied (exit None, gas 2226645, fee 17813160, block 377)
+2026-11-23T04:59:37Z [adversary mainnet] job 0x9604640a5358e2b5 (finalized slot 15657600) is open: its miller first
+[updater] mainnet fin 15657600 Miller                                applied        gas   3308028 block  379 + 15.2s c9c8432abc2f9c37b4bc50b13f70a9ba5e1072576936c202e932ced0e6028110
+2026-11-23T04:59:52Z [adversary mainnet] mainnet fin 15657600 Miller applied (exit None, gas 3308469, fee 26467752, block 379)
+2026-11-23T04:59:54Z [adversary mainnet] job 0x9604640a5358e2b5 (finalized slot 15657600) is open: its finish first
+[updater] mainnet fin 15657600 Finish                                applied        gas   3728651 block  381 + 22.3s d20170b39d0bbbda6f0147d8705b549ce330f09cd45f21de78fdd008cc3167f2
+2026-11-23T05:00:17Z [adversary mainnet] mainnet fin 15657600 Finish applied (exit None, gas 3729222, fee 29833776, block 381)
+2026-11-23T05:00:19Z [adversary mainnet] job 0xdd7d8b82c3235c13: finalized slot 15658208 root 0xf18662e451eb15cc58aaed537dbf944328e1c88d3b463455fff5e401ecfa7004 (attested slot 15658273, signature slot 15658274, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15658208 Open                                  applied        gas   2224532 block  384 + 25.9s d428ad84c988c93cd5058f962a6014dc627ef205df0c31e9493be9fa95a35b86
+2026-11-23T05:00:45Z [adversary mainnet] mainnet fin 15658208 Open applied (exit None, gas 2228498, fee 17827984, block 384)
+2026-11-23T05:00:47Z [adversary mainnet] job 0xdd7d8b82c3235c13 (finalized slot 15658208) is open: its miller first
+[updater] mainnet fin 15658208 Miller                                applied        gas   3308028 block  386 + 17.4s 36016968bc68a4ae496e7a14c0e9c14597a5385b46e5fd371fa17b7c94a847be
+2026-11-23T05:01:05Z [adversary mainnet] mainnet fin 15658208 Miller applied (exit None, gas 3308469, fee 26467752, block 386)
+2026-11-23T05:01:07Z [adversary mainnet] job 0xdd7d8b82c3235c13 (finalized slot 15658208) is open: its finish first
+[updater] mainnet fin 15658208 Finish                                applied        gas   3728651 block  388 + 18.8s 3b01271aa33c66eb75e4997bd0eb4a70dca05a9b955c34bf32e995faaf78b10d
+2026-11-23T05:01:26Z [adversary mainnet] mainnet fin 15658208 Finish applied (exit None, gas 3729222, fee 29833776, block 388)
+2026-11-23T05:01:30Z [adversary mainnet] round 176: the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T05:01:32Z [adversary mainnet] round 177: the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T05:01:34Z [adversary mainnet] round 178: the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T05:01:36Z [adversary mainnet] round 179: the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T05:01:39Z [adversary mainnet] round 180: the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T05:01:41Z [adversary mainnet] round 181: the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T05:01:43Z [adversary mainnet] round 182: the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+[updater] mainnet fin 15658816 Miller                                applied        gas   3308028 block  392 + 18.8s 134c08385f242f77b2c7ab65f207dd42dca1aa7421261b6853dcf2b7ce53eef1
+2026-11-23T05:02:05Z [adversary mainnet] mainnet fin 15658816 Miller applied (exit None, gas 3308469, fee 26467752, block 392)
+2026-11-23T05:02:07Z [adversary mainnet] job 0xcd395b6ffec33345 (finalized slot 15658816) is open: its finish first
+[updater] mainnet fin 15658816 Finish                                applied        gas   3728651 block  394 + 19.0s 7fa865e901babecafd771a515a32ea70756805cb09a8c736ec75a25091e3f6dc
+2026-11-23T05:02:26Z [adversary mainnet] mainnet fin 15658816 Finish applied (exit None, gas 3729222, fee 29833776, block 394)
+2026-11-23T05:02:28Z [adversary mainnet] job 0xf3240fe70dc9aca5: finalized slot 15659392 root 0x1496c75514665d806d9a006eef36aa7c3cfc690ab5651ad897b0e5b4d46ab844 (attested slot 15659456, signature slot 15659457, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15659392 Open                                  applied        gas   2225486 block  397 + 24.2s b45f32241c9a2f6c33ad8f0f0121ba0622f5d2b287636c50a70ae3d1b20ce714
+2026-11-23T05:02:53Z [adversary mainnet] mainnet fin 15659392 Open applied (exit None, gas 2229455, fee 17835640, block 397)
+2026-11-23T05:02:55Z [adversary mainnet] job 0xf3240fe70dc9aca5 (finalized slot 15659392) is open: its miller first
+[updater] mainnet fin 15659392 Miller                                applied        gas   3308028 block  399 + 18.0s 23839e8590f3a98fd3b07afd09e891d6b9bc5f72ee2e736de522dad8d89b2862
+2026-11-23T05:03:13Z [adversary mainnet] mainnet fin 15659392 Miller applied (exit None, gas 3308469, fee 26467752, block 399)
+2026-11-23T05:03:15Z [adversary mainnet] job 0xf3240fe70dc9aca5 (finalized slot 15659392) is open: its finish first
+[updater] mainnet fin 15659392 Finish                                applied        gas   3728651 block  401 + 17.6s b300964cabd73b94dde3b55c4f420955400fbfac5a77cbfb2b21655347417bea
+2026-11-23T05:03:33Z [adversary mainnet] mainnet fin 15659392 Finish applied (exit None, gas 3729222, fee 29833776, block 401)
+2026-11-23T05:03:35Z [adversary mainnet] job 0xfdd7a06f8661a962: finalized slot 15660000 root 0xbf1291bb77be025003f1b7ed4241474cdd5806a267e7a398ee12290867724038 (attested slot 15660064, signature slot 15660065, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15660000 Open                                  refused   207 (JobExists) gas   2216976 block  403 + 23.7s 896fae3e214d69f54bad93cace80bd879dc2930968edc8d91ca32a3390ed187c
+2026-11-23T05:03:59Z [adversary mainnet] mainnet fin 15660000 Open refused (exit Some(207), gas 2220918, fee 17767344, block 403): the program's exit 207: 896fae3e214d69f54bad93cace80bd879dc2930968edc8d91ca32a3390ed187c nonce 173, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:04:01Z [adversary mainnet] job 0xfdd7a06f8661a962 (finalized slot 15660000) is open: its miller first
+[updater] mainnet fin 15660000 Miller                                applied        gas   3308028 block  406 + 25.2s fc2fa43aa6cc9ca6d9195b4a796d07e1ef490e5ca6ad3700b908bbef2b6c87a5
+2026-11-23T05:04:26Z [adversary mainnet] mainnet fin 15660000 Miller applied (exit None, gas 3308469, fee 26467752, block 406)
+2026-11-23T05:04:29Z [adversary mainnet] job 0xfdd7a06f8661a962 (finalized slot 15660000) is open: its finish first
+[updater] mainnet fin 15660000 Finish                                applied        gas   3728651 block  409 + 24.7s 794756f1c3d26606c2735d296bea89f14ea4666483f80fc89f9355631c7ecc8c
+2026-11-23T05:04:54Z [adversary mainnet] mainnet fin 15660000 Finish applied (exit None, gas 3729222, fee 29833776, block 409)
+2026-11-23T05:04:56Z [adversary mainnet] job 0x95307c5c6937d220: finalized slot 15660608 root 0x8b726927a313e5b1b24c1d210cd19a51f0db9f09c883a9a468b38124a7d4fd12 (attested slot 15660673, signature slot 15660674, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15660608 Open                                  refused   207 (JobExists) gas   2217401 block  411 + 18.1s 749187434df99c28aec75bf20da8c67a9b36475b61f107887a4c82d8cbc2a8d7
+2026-11-23T05:05:14Z [adversary mainnet] mainnet fin 15660608 Open refused (exit Some(207), gas 2221360, fee 17770880, block 411): the program's exit 207: 749187434df99c28aec75bf20da8c67a9b36475b61f107887a4c82d8cbc2a8d7 nonce 176, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:05:16Z [adversary mainnet] job 0x95307c5c6937d220 (finalized slot 15660608) is open: its miller first
+[updater] mainnet fin 15660608 Miller                                applied        gas   3308028 block  413 + 16.4s 1b467aac242c5d3c4aab5283eb4917687b3219af3dcfec1072c38decbfa7648e
+2026-11-23T05:05:33Z [adversary mainnet] mainnet fin 15660608 Miller applied (exit None, gas 3308469, fee 26467752, block 413)
+2026-11-23T05:05:35Z [adversary mainnet] job 0x95307c5c6937d220 (finalized slot 15660608) is open: its finish first
+[updater] mainnet fin 15660608 Finish                                applied        gas   3728651 block  415 + 22.7s 6b8e077e1d6450261beb9a6b109202be9ac623a30e4e2b58ab6dfaa03f9905d1
+2026-11-23T05:05:57Z [adversary mainnet] mainnet fin 15660608 Finish applied (exit None, gas 3729222, fee 29833776, block 415)
+2026-11-23T05:06:00Z [adversary mainnet] job 0xaa5b5f5c7a7ee29a: finalized slot 15661216 root 0x431b33af8452e2d644377405e69d4f382182ab906f31461190ca24cb3401d70b (attested slot 15661281, signature slot 15661282, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15661216 Open                                  refused   207 (JobExists) gas   2217687 block  418 + 26.2s 09d5504170298af7cf7ee74549ab3357c5307451d12b8e47293b73b3a28b4707
+2026-11-23T05:06:26Z [adversary mainnet] mainnet fin 15661216 Open refused (exit Some(207), gas 2221653, fee 17773224, block 418): the program's exit 207: 09d5504170298af7cf7ee74549ab3357c5307451d12b8e47293b73b3a28b4707 nonce 179, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:06:29Z [adversary mainnet] job 0xaa5b5f5c7a7ee29a (finalized slot 15661216) is open: its miller first
+[updater] mainnet fin 15661216 Miller                                applied        gas   3308028 block  421 + 24.9s 72777d9e8f67071aba8183bf2ddd28ab3f4501395816b58f8f499b6d6306fda8
+2026-11-23T05:06:53Z [adversary mainnet] mainnet fin 15661216 Miller applied (exit None, gas 3308469, fee 26467752, block 421)
+2026-11-23T05:06:55Z [adversary mainnet] job 0xaa5b5f5c7a7ee29a (finalized slot 15661216) is open: its finish first
+[updater] mainnet fin 15661216 Finish                                applied        gas   3728651 block  423 + 17.4s d276dfdd59e1087c86fda50b778a3485a88b231a0168919afe7a7a775bd4bfa6
+2026-11-23T05:07:13Z [adversary mainnet] mainnet fin 15661216 Finish applied (exit None, gas 3729222, fee 29833776, block 423)
+2026-11-23T05:07:15Z [adversary mainnet] job 0x0150896d6f4a94a3: finalized slot 15662400 root 0x4df808cf12ac200d4b3b3a38f906d40b0763997d4422e00a10189a6ebebdd143 (attested slot 15662464, signature slot 15662465, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15662400 Open                                  refused   207 (JobExists) gas   2217813 block  425 + 17.6s f9700cec2984a9897c3f3c6a0fc8460386ba04d46f7f42dd86e1dec5ecad0163
+2026-11-23T05:07:33Z [adversary mainnet] mainnet fin 15662400 Open refused (exit Some(207), gas 2221779, fee 17774232, block 425): the program's exit 207: f9700cec2984a9897c3f3c6a0fc8460386ba04d46f7f42dd86e1dec5ecad0163 nonce 182, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:07:35Z [adversary mainnet] job 0x0150896d6f4a94a3 (finalized slot 15662400) is open: its miller first
+[updater] mainnet fin 15662400 Miller                                applied        gas   3308028 block  427 + 17.8s 75f1eb11b2b53cf626497aafaa586959c41b3801107e22805c7f7551174e7633
+2026-11-23T05:07:53Z [adversary mainnet] mainnet fin 15662400 Miller applied (exit None, gas 3308469, fee 26467752, block 427)
+2026-11-23T05:07:55Z [adversary mainnet] job 0x0150896d6f4a94a3 (finalized slot 15662400) is open: its finish first
+[updater] mainnet fin 15662400 Finish                                applied        gas   3728651 block  429 + 18.1s 0836313a062ee435921b7c47020d84075cefc4839a1377bf0e92cd6f610ec386
+2026-11-23T05:08:13Z [adversary mainnet] mainnet fin 15662400 Finish applied (exit None, gas 3729222, fee 29833776, block 429)
+2026-11-23T05:08:15Z [adversary mainnet] job 0xcdb79ad0aa9030ea: finalized slot 15663008 root 0x1ffdfa846291423965b152d742838cd05047dec45434da66bb6c2b9f18e0704a (attested slot 15663073, signature slot 15663074, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15663008 Open                                  refused   207 (JobExists) gas   2217040 block  431 + 18.1s 98e08597c6cf33de6b65de2b5d07dcfbe580af3f10922d263a4e925eb687b8b6
+2026-11-23T05:08:33Z [adversary mainnet] mainnet fin 15663008 Open refused (exit Some(207), gas 2220968, fee 17767744, block 431): the program's exit 207: 98e08597c6cf33de6b65de2b5d07dcfbe580af3f10922d263a4e925eb687b8b6 nonce 185, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:08:35Z [adversary mainnet] job 0xcdb79ad0aa9030ea (finalized slot 15663008) is open: its miller first
+[updater] mainnet fin 15663008 Miller                                applied        gas   3308028 block  433 + 17.2s 206b2f3cdf370b070b82745ec2c9983e08278522f6b8610d4d6cba52acebdd2c
+2026-11-23T05:08:53Z [adversary mainnet] mainnet fin 15663008 Miller applied (exit None, gas 3308469, fee 26467752, block 433)
+2026-11-23T05:08:55Z [adversary mainnet] job 0xcdb79ad0aa9030ea (finalized slot 15663008) is open: its finish first
+[updater] mainnet fin 15663008 Finish                                applied        gas   3728651 block  435 + 18.3s ddfd70fcb5a545abffd3e25b05b0031c4cf270d80e31d2144d4801defb5651a1
+2026-11-23T05:09:13Z [adversary mainnet] mainnet fin 15663008 Finish applied (exit None, gas 3729222, fee 29833776, block 435)
+2026-11-23T05:09:15Z [adversary mainnet] job 0x3f806c6b6fe36823: finalized slot 15663232 root 0x5bd5c7450adb03520cb650f2e2cd3b336f90b5c394843a618326fbaae34a0273 (attested slot 15663315, signature slot 15663316, 511 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15663232 Open                                  refused   207 (JobExists) gas   2179079 block  437 + 23.4s 8528fa428c6d4be1804e76db3c11a08c09c55e17caeebe00c8a03f8f3d7eeda2
+2026-11-23T05:09:39Z [adversary mainnet] mainnet fin 15663232 Open refused (exit Some(207), gas 2182357, fee 17458856, block 437): the program's exit 207: 8528fa428c6d4be1804e76db3c11a08c09c55e17caeebe00c8a03f8f3d7eeda2 nonce 188, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:09:41Z [adversary mainnet] job 0x3f806c6b6fe36823 (finalized slot 15663232) is open: its miller first
+[updater] mainnet fin 15663232 Miller                                applied        gas   3312355 block  440 + 24.8s 9cad5e82afffc3bc54a193e9fc1b3fc02b1d36175cd269b8e42d0d99c8d33b58
+2026-11-23T05:10:05Z [adversary mainnet] mainnet fin 15663232 Miller applied (exit None, gas 3312796, fee 26502368, block 440)
+2026-11-23T05:10:07Z [adversary mainnet] job 0x3f806c6b6fe36823 (finalized slot 15663232) is open: its adopt0 first
+[updater] mainnet fin 15663232 adopt 1/2                             applied        gas   3410975 block  442 + 17.7s 106b39d4b0df3034feb2c3a7190237a27aa05ce1ebbd4dcc1f143f6c8069eb91
+2026-11-23T05:10:25Z [adversary mainnet] mainnet fin 15663232 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 442)
+2026-11-23T05:10:27Z [adversary mainnet] job 0x3f806c6b6fe36823 (finalized slot 15663232) is open: its adopt1 first
+[updater] mainnet fin 15663232 adopt 2/2                             applied        gas   3418169 block  444 + 17.2s d5dcee3a37a82c54712c22cf19d754d6aa5155161b02729415bf0c43974c810e
+2026-11-23T05:10:44Z [adversary mainnet] mainnet fin 15663232 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 444)
+2026-11-23T05:10:46Z [adversary mainnet] job 0x3f806c6b6fe36823 (finalized slot 15663232) is open: its finish first
+[updater] mainnet fin 15663232 Finish                                applied        gas   3737635 block  446 + 18.4s 79cb9a39c81949a856eb44f70c671a9db2f4e3083adff9736352f3378081dcd4
+2026-11-23T05:11:05Z [adversary mainnet] mainnet fin 15663232 Finish applied (exit None, gas 3738206, fee 29905648, block 446)
+2026-11-23T05:11:07Z [adversary mainnet] job 0x1d882c07b38e63c2: finalized slot 15664192 root 0x2a1976a869474ff174b17d65ca45465789f0cbaa614287a2b4a979ebf130654e (attested slot 15664263, signature slot 15664264, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15664192 Open                                  applied        gas   2168344 block  448 + 17.6s cc20c70b442ab031b1bc9534c06bfacdaecdcd4cc04c9969b7fad6c88c0d9d45
+2026-11-23T05:11:25Z [adversary mainnet] mainnet fin 15664192 Open applied (exit None, gas 2171522, fee 17372176, block 448)
+2026-11-23T05:11:27Z [adversary mainnet] job 0x1d882c07b38e63c2 (finalized slot 15664192) is open: its miller first
+[updater] mainnet fin 15664192 Miller                                applied        gas   3308028 block  450 + 17.4s cf8be3c192ba1faf35b489c7ed3b46fdf85e5605679c851e791f5e59a80b3c09
+2026-11-23T05:11:44Z [adversary mainnet] mainnet fin 15664192 Miller applied (exit None, gas 3308469, fee 26467752, block 450)
+2026-11-23T05:11:46Z [adversary mainnet] job 0x1d882c07b38e63c2 (finalized slot 15664192) is open: its finish first
+[updater] mainnet fin 15664192 Finish                                applied        gas   3728651 block  452 + 18.7s 2aee83f52715618ff1233476e264c789e4a393e987d6d08f38a4dada7df8af21
+2026-11-23T05:12:05Z [adversary mainnet] mainnet fin 15664192 Finish applied (exit None, gas 3729222, fee 29833776, block 452)
+2026-11-23T05:12:07Z [adversary mainnet] job 0xc4ca4673e8a05901: finalized slot 15664800 root 0x89f53ac6b85e516ebe40a6adee166500038f7b713e9e8b8f57f4c3e157562b13 (attested slot 15664868, signature slot 15664869, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15664800 Open                                  applied        gas   2197752 block  454 + 17.6s 70da7fe2799e06624d7486ba1167189738fd4de169c59ad3b9a72e1f291aed1b
+2026-11-23T05:12:25Z [adversary mainnet] mainnet fin 15664800 Open applied (exit None, gas 2201344, fee 17610752, block 454)
+2026-11-23T05:12:27Z [adversary mainnet] job 0xc4ca4673e8a05901 (finalized slot 15664800) is open: its miller first
+[updater] mainnet fin 15664800 Miller                                applied        gas   3308028 block  456 + 18.2s 133a50f76ac5c96ab55cf9aea6f93c560f57fcc1ff100177968cf1e5e46462b9
+2026-11-23T05:12:45Z [adversary mainnet] mainnet fin 15664800 Miller applied (exit None, gas 3308469, fee 26467752, block 456)
+2026-11-23T05:12:47Z [adversary mainnet] job 0xc4ca4673e8a05901 (finalized slot 15664800) is open: its finish first
+[updater] mainnet fin 15664800 Finish                                applied        gas   3728651 block  458 + 17.9s 80eb69d04fbde6cfb21940cb8208d43b14c1f609bc957c0607a12d89b41b1c86
+2026-11-23T05:13:05Z [adversary mainnet] mainnet fin 15664800 Finish applied (exit None, gas 3729222, fee 29833776, block 458)
+2026-11-23T05:13:07Z [adversary mainnet] job 0xbdef06fe54b4d8c7: finalized slot 15665408 root 0x96df9511e4274b0b7f70858f4dbd9badfb228cf0001435486f97cadcfe545ebf (attested slot 15665474, signature slot 15665475, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15665408 Open                                  applied        gas   2224538 block  460 + 17.7s 3b8f9add2a3fe4ae2be907505ca2280754b449335e4b71a97287235a2e1cd29d
+2026-11-23T05:13:25Z [adversary mainnet] mainnet fin 15665408 Open applied (exit None, gas 2228504, fee 17828032, block 460)
+2026-11-23T05:13:27Z [adversary mainnet] job 0xbdef06fe54b4d8c7 (finalized slot 15665408) is open: its miller first
+[updater] mainnet fin 15665408 Miller                                applied        gas   3308028 block  462 + 17.7s d43417208d92575e8c9a6f34ef794d3d65018553f4b68db21a0bfa0549877f39
+2026-11-23T05:13:45Z [adversary mainnet] mainnet fin 15665408 Miller applied (exit None, gas 3308469, fee 26467752, block 462)
+2026-11-23T05:13:47Z [adversary mainnet] job 0xbdef06fe54b4d8c7 (finalized slot 15665408) is open: its finish first
+[updater] mainnet fin 15665408 Finish                                applied        gas   3728651 block  464 + 18.3s acdaf8768d6ebf6cb12b3090da16d0ba49d441a8ce12ac3911b4dd428a8f5b30
+2026-11-23T05:14:05Z [adversary mainnet] mainnet fin 15665408 Finish applied (exit None, gas 3729222, fee 29833776, block 464)
+2026-11-23T05:14:07Z [adversary mainnet] job 0x2f36c403dd6552f4: finalized slot 15666016 root 0x2bd5b9692a3a8956b0dc5ad35eb56e6e79c4572d2825232a03a9e3bf30bfb3c3 (attested slot 15666081, signature slot 15666082, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15666016 Open                                  applied        gas   2223779 block  466 + 17.6s a8c328131613e68433f43c224aef77d6ced634ed13458fc1f198b12d463d4b94
+2026-11-23T05:14:25Z [adversary mainnet] mainnet fin 15666016 Open applied (exit None, gas 2227734, fee 17821872, block 466)
+2026-11-23T05:14:27Z [adversary mainnet] job 0x2f36c403dd6552f4 (finalized slot 15666016) is open: its miller first
+[updater] mainnet fin 15666016 Miller                                applied        gas   3308028 block  468 + 18.4s 4a87d3d798c16437d9c097d6970a9c8a2d49184ff3923496761badff716ef05c
+2026-11-23T05:14:45Z [adversary mainnet] mainnet fin 15666016 Miller applied (exit None, gas 3308469, fee 26467752, block 468)
+2026-11-23T05:14:47Z [adversary mainnet] job 0x2f36c403dd6552f4 (finalized slot 15666016) is open: its finish first
+[updater] mainnet fin 15666016 Finish                                applied        gas   3728651 block  470 + 17.7s 1d1a2b19ceb553e6a58b6364790f5ceeeb8f9eba233c40064f9636eb4ec31fca
+2026-11-23T05:15:07Z [adversary mainnet] mainnet fin 15666016 Finish applied (exit None, gas 3729222, fee 29833776, block 470)
+2026-11-23T05:15:09Z [adversary mainnet] job 0x763c066b4b3bd386: finalized slot 15666592 root 0xa5b16304ce9dc43e7584abf034a356d748f9010e1f73dd090d4eb47efc30fe08 (attested slot 15666657, signature slot 15666658, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15666592 Open                                  refused   207 (JobExists) gas   2217995 block  473 + 24.9s 6a9ad1ebedc7099a3147d0a3577c877424cdffd6a13e6de0ead843cd4a8f233f
+2026-11-23T05:15:34Z [adversary mainnet] mainnet fin 15666592 Open refused (exit Some(207), gas 2221961, fee 17775688, block 473): the program's exit 207: 6a9ad1ebedc7099a3147d0a3577c877424cdffd6a13e6de0ead843cd4a8f233f nonce 205, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:15:36Z [adversary mainnet] job 0x763c066b4b3bd386 (finalized slot 15666592) is open: its miller first
+[updater] mainnet fin 15666592 Miller                                applied        gas   3308028 block  475 + 15.9s 3b766c8fa17b2a5942668863fdbbdd44a15024babdc2e78a5be1aba4c32e8cd7
+2026-11-23T05:15:52Z [adversary mainnet] mainnet fin 15666592 Miller applied (exit None, gas 3308469, fee 26467752, block 475)
+2026-11-23T05:15:54Z [adversary mainnet] job 0x763c066b4b3bd386 (finalized slot 15666592) is open: its finish first
+[updater] mainnet fin 15666592 Finish                                applied        gas   3728651 block  477 + 18.8s 6b832f8e33776e1a6b3497fc5d4684520d1fedbc5f190dff7221bc4245e73454
+2026-11-23T05:16:13Z [adversary mainnet] mainnet fin 15666592 Finish applied (exit None, gas 3729222, fee 29833776, block 477)
+2026-11-23T05:16:15Z [adversary mainnet] job 0x7b7d4ed1c454dede: finalized slot 15667200 root 0x834e359354ad8de65fa3985c338d887330d65f540210fb51bddbe3676520f66d (attested slot 15667277, signature slot 15667278, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15667200 Open                                  applied        gas   2224362 block  479 + 17.9s f87ce56c6ad27a3ebfbff716cc787d830fadbded022950237628594ef1a2bc9b
+2026-11-23T05:16:33Z [adversary mainnet] mainnet fin 15667200 Open applied (exit None, gas 2228328, fee 17826624, block 479)
+2026-11-23T05:16:35Z [adversary mainnet] job 0x7b7d4ed1c454dede (finalized slot 15667200) is open: its miller first
+[updater] mainnet fin 15667200 Miller                                applied        gas   3308028 block  481 + 17.0s 0c31202df027d8f1eb7a86945d9d8ca7e3e58c868b8540ae708364b4ec0639c4
+2026-11-23T05:16:52Z [adversary mainnet] mainnet fin 15667200 Miller applied (exit None, gas 3308469, fee 26467752, block 481)
+2026-11-23T05:16:54Z [adversary mainnet] job 0x7b7d4ed1c454dede (finalized slot 15667200) is open: its finish first
+[updater] mainnet fin 15667200 Finish                                applied        gas   3728651 block  483 + 18.3s 0240db655d7b50a1c9407f22144ff137db2e32e68cf780a00a884847bb404d60
+2026-11-23T05:17:13Z [adversary mainnet] mainnet fin 15667200 Finish applied (exit None, gas 3729222, fee 29833776, block 483)
+2026-11-23T05:17:15Z [adversary mainnet] job 0xf65dd0cd97bffa78: finalized slot 15667808 root 0x0fdbc59bec2f01c2fedfb1c8ffa265443f3d40b8f72c30fe696497725c313c72 (attested slot 15667873, signature slot 15667874, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15667808 Open                                  applied        gas   2225492 block  485 + 18.3s 8b283e9cc8489c073776216b4e3030b0f6e07d066aa4937c7e3fbc8f97dafb2d
+2026-11-23T05:17:33Z [adversary mainnet] mainnet fin 15667808 Open applied (exit None, gas 2229461, fee 17835688, block 485)
+2026-11-23T05:17:35Z [adversary mainnet] job 0xf65dd0cd97bffa78 (finalized slot 15667808) is open: its miller first
+[updater] mainnet fin 15667808 Miller                                applied        gas   3308028 block  487 + 17.4s e763735714792ffa8422793591a214ac23bbb56cef1b7e1467f5270195e3f1bc
+2026-11-23T05:17:53Z [adversary mainnet] mainnet fin 15667808 Miller applied (exit None, gas 3308469, fee 26467752, block 487)
+2026-11-23T05:17:55Z [adversary mainnet] job 0xf65dd0cd97bffa78 (finalized slot 15667808) is open: its finish first
+[updater] mainnet fin 15667808 Finish                                applied        gas   3728651 block  489 + 18.4s 410d183fdbe52fe3fbee85596082b017d00941fc5204e77e7352533c4fdc47ee
+2026-11-23T05:18:13Z [adversary mainnet] mainnet fin 15667808 Finish applied (exit None, gas 3729222, fee 29833776, block 489)
+2026-11-23T05:18:15Z [adversary mainnet] job 0xcca85fd8fded66b9: finalized slot 15668415 root 0x36382c7d6bb95a348db48228591875df08a4840c079e65b61903150a2a083130 (attested slot 15668482, signature slot 15668483, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15668415 Open                                  refused   207 (JobExists) gas   2218949 block  491 + 18.6s 22ac2ed61c5b2ff90c69a5b337bb5c6c28d6e544aaf8e239a864838d2c50379f
+2026-11-23T05:18:34Z [adversary mainnet] mainnet fin 15668415 Open refused (exit Some(207), gas 2222918, fee 17783344, block 491): the program's exit 207: 22ac2ed61c5b2ff90c69a5b337bb5c6c28d6e544aaf8e239a864838d2c50379f nonce 214, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:18:36Z [adversary mainnet] job 0xcca85fd8fded66b9 (finalized slot 15668415) is open: its miller first
+[updater] mainnet fin 15668415 Miller                                applied        gas   3308028 block  493 + 16.8s 4733e31cbfe4f85331e3d90fe10487572421bb47e349922aa48851ae4632e883
+2026-11-23T05:18:53Z [adversary mainnet] mainnet fin 15668415 Miller applied (exit None, gas 3308469, fee 26467752, block 493)
+2026-11-23T05:18:55Z [adversary mainnet] job 0xcca85fd8fded66b9 (finalized slot 15668415) is open: its finish first
+[updater] mainnet fin 15668415 Finish                                applied        gas   3728651 block  495 + 18.7s cb72d9de7955db55d46af2c1851a5514558ff78138a6fc8c6060aaca4e50ca69
+2026-11-23T05:19:13Z [adversary mainnet] mainnet fin 15668415 Finish applied (exit None, gas 3729222, fee 29833776, block 495)
+2026-11-23T05:19:15Z [adversary mainnet] job 0x1290d223020cd368: finalized slot 15668992 root 0x28440dd7a9a3d92934dc382bf4e4191032d7867e86cbb0da4b3b1262e5176f5a (attested slot 15669058, signature slot 15669059, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15668992 Open                                  refused   207 (JobExists) gas   2217816 block  497 + 21.9s 04713f6793241902789ece5c1dff74ddea290e83fec115f8e879529abd6325ab
+2026-11-23T05:19:37Z [adversary mainnet] mainnet fin 15668992 Open refused (exit Some(207), gas 2221782, fee 17774256, block 497): the program's exit 207: 04713f6793241902789ece5c1dff74ddea290e83fec115f8e879529abd6325ab nonce 217, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:19:39Z [adversary mainnet] job 0x1290d223020cd368 (finalized slot 15668992) is open: its miller first
+[updater] mainnet fin 15668992 Miller                                applied        gas   3308028 block  500 + 25.5s 189eced186318494c431563d19c67b13f653ddb530d747fe090e707766997b3a
+2026-11-23T05:20:05Z [adversary mainnet] mainnet fin 15668992 Miller applied (exit None, gas 3308469, fee 26467752, block 500)
+2026-11-23T05:20:07Z [adversary mainnet] job 0x1290d223020cd368 (finalized slot 15668992) is open: its finish first
+[updater] mainnet fin 15668992 Finish                                applied        gas   3728651 block  502 + 18.2s 3489fee78d71f2f995fd10db04108661291de4b6592fd1b6dba9c6639b9fd418
+2026-11-23T05:20:25Z [adversary mainnet] mainnet fin 15668992 Finish applied (exit None, gas 3729222, fee 29833776, block 502)
+2026-11-23T05:20:27Z [adversary mainnet] job 0x5cd2ea89027e0c2f: finalized slot 15669600 root 0x7c4eeeb8272943df764f0f73790552ec13c923cafab311303a288d4594586422 (attested slot 15669671, signature slot 15669672, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15669600 Open                                  applied        gas   2196975 block  504 + 17.6s 078f6c9896c7eaf75f200c7a88818934a9c70b77c9edd0a301d2ee9fcb17c964
+2026-11-23T05:20:45Z [adversary mainnet] mainnet fin 15669600 Open applied (exit None, gas 2200546, fee 17604368, block 504)
+2026-11-23T05:20:47Z [adversary mainnet] job 0x5cd2ea89027e0c2f (finalized slot 15669600) is open: its miller first
+[updater] mainnet fin 15669600 Miller                                applied        gas   3308028 block  506 + 17.9s b755c3c0764db0e66521cc144b20df05c7a5f1388f6fe7b60f699a7b14a38598
+2026-11-23T05:21:05Z [adversary mainnet] mainnet fin 15669600 Miller applied (exit None, gas 3308469, fee 26467752, block 506)
+2026-11-23T05:21:07Z [adversary mainnet] job 0x5cd2ea89027e0c2f (finalized slot 15669600) is open: its finish first
+[updater] mainnet fin 15669600 Finish                                applied        gas   3728651 block  508 + 18.0s 65137cba3c30d7a763c6550cfcedae8f964c55731560fc17bbc1d2249fa80e9b
+2026-11-23T05:21:25Z [adversary mainnet] mainnet fin 15669600 Finish applied (exit None, gas 3729222, fee 29833776, block 508)
+2026-11-23T05:21:27Z [adversary mainnet] job 0xe1bba5f47d061f1a: finalized slot 15670208 root 0x0b565097b2ad676813586a00fd7f2307788b805f38a03a5ce8fa4123151f54ca (attested slot 15670274, signature slot 15670275, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15670208 Open                                  applied        gas   2224186 block  510 + 17.6s a5270cbc913f61405a0d337deb21d5d5d16cda67f1d91034ace81a048c615963
+2026-11-23T05:21:45Z [adversary mainnet] mainnet fin 15670208 Open applied (exit None, gas 2228152, fee 17825216, block 510)
+2026-11-23T05:21:47Z [adversary mainnet] job 0xe1bba5f47d061f1a (finalized slot 15670208) is open: its miller first
+[updater] mainnet fin 15670208 Miller                                applied        gas   3308028 block  512 + 17.9s 3f8b976e9245e3ce45dbe53ff4405d83f5a05d3138d4e9724650bb211a177105
+2026-11-23T05:22:05Z [adversary mainnet] mainnet fin 15670208 Miller applied (exit None, gas 3308469, fee 26467752, block 512)
+2026-11-23T05:22:07Z [adversary mainnet] job 0xe1bba5f47d061f1a (finalized slot 15670208) is open: its finish first
+[updater] mainnet fin 15670208 Finish                                applied        gas   3728651 block  514 + 18.3s 64beb66d592f8ea1fdedf1a72cba364d334e9be26a66f244792e3eaeee988425
+2026-11-23T05:22:25Z [adversary mainnet] mainnet fin 15670208 Finish applied (exit None, gas 3729222, fee 29833776, block 514)
+2026-11-23T05:22:27Z [adversary mainnet] job 0xae2f8a61c7d4a9fc: finalized slot 15670816 root 0x14d40c9e65e23d3b6ae1f65f940e7e40d1c14b2b07398e60797d1125d2ab4fdb (attested slot 15670881, signature slot 15670882, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15670816 Open                                  applied        gas   2251102 block  516 + 17.3s de4a8acec77324b507fad08e6ff751e32618d12fc976baf45122ce9f14ca63bc
+2026-11-23T05:22:44Z [adversary mainnet] mainnet fin 15670816 Open applied (exit None, gas 2255452, fee 18043616, block 516)
+2026-11-23T05:22:46Z [adversary mainnet] job 0xae2f8a61c7d4a9fc (finalized slot 15670816) is open: its miller first
+[updater] mainnet fin 15670816 Miller                                applied        gas   3308028 block  518 + 18.4s 400a13e2f2720d3a725860ffa092a53e072a4fc04c6a83e67bdf138658b17f5b
+2026-11-23T05:23:05Z [adversary mainnet] mainnet fin 15670816 Miller applied (exit None, gas 3308469, fee 26467752, block 518)
+2026-11-23T05:23:07Z [adversary mainnet] job 0xae2f8a61c7d4a9fc (finalized slot 15670816) is open: its finish first
+[updater] mainnet fin 15670816 Finish                                applied        gas   3728651 block  520 + 18.3s facfc8aa4d0ece591a72ea29a23ea07aa0061a051b1e9ae17029384fe3d298f5
+2026-11-23T05:23:25Z [adversary mainnet] mainnet fin 15670816 Finish applied (exit None, gas 3729222, fee 29833776, block 520)
+2026-11-23T05:23:30Z [adversary mainnet] job 0xd42cce500d89562f: finalized slot 15671296 root 0x48176a8eb6476fee86b5540b0764721cb93572a1d83234db95dbedcc845907c7 (attested slot 15671366, signature slot 15671367, 510 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15671296 Open                                  applied        gas   2213862 block  523 + 24.2s 2981c08cca8d1060875137b1c1f2eb70142a4ef13dda786b0a53ff696169014a
+2026-11-23T05:23:54Z [adversary mainnet] mainnet fin 15671296 Open applied (exit None, gas 2217524, fee 17740192, block 523)
+2026-11-23T05:23:56Z [adversary mainnet] job 0xd42cce500d89562f (finalized slot 15671296) is open: its miller first
+[updater] mainnet fin 15671296 Miller                                applied        gas   3312355 block  525 + 17.6s 0f78ea4f060f95909015d1968c94604a79278de291475fa6f4af01a4ef21ef97
+2026-11-23T05:24:14Z [adversary mainnet] mainnet fin 15671296 Miller applied (exit None, gas 3312796, fee 26502368, block 525)
+2026-11-23T05:24:16Z [adversary mainnet] job 0xd42cce500d89562f (finalized slot 15671296) is open: its adopt0 first
+[updater] mainnet fin 15671296 adopt 1/2                             applied        gas   3410975 block  527 + 17.1s 79b8b3d4363484b96043a203550819c3c418dcb5d7735a8ab1fe61f457c2a3a1
+2026-11-23T05:24:33Z [adversary mainnet] mainnet fin 15671296 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 527)
+2026-11-23T05:24:35Z [adversary mainnet] job 0xd42cce500d89562f (finalized slot 15671296) is open: its adopt1 first
+[updater] mainnet fin 15671296 adopt 2/2                             applied        gas   3418169 block  529 + 17.6s 71eb5d3a593d516df4a8b59e5f69988bea9e76e533f6318965aeff8b9a1703f9
+2026-11-23T05:24:53Z [adversary mainnet] mainnet fin 15671296 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 529)
+2026-11-23T05:24:55Z [adversary mainnet] job 0xd42cce500d89562f (finalized slot 15671296) is open: its finish first
+[updater] mainnet fin 15671296 Finish                                applied        gas   3737635 block  531 + 18.4s f0f11d6529b57c5df9f96698592ec19a8bd32293798985aaac64f67a67a5ecb1
+2026-11-23T05:25:13Z [adversary mainnet] mainnet fin 15671296 Finish applied (exit None, gas 3738206, fee 29905648, block 531)
+2026-11-23T05:25:15Z [adversary mainnet] job 0xd2701e505b86c110: finalized slot 15672000 root 0x76391286a5d3a3c146383c0002b89693021d956c53705c3c71299306d66b28ed (attested slot 15672068, signature slot 15672069, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15672000 Open                                  applied        gas   2196955 block  533 + 17.8s 958bb056ea1529cd316b27c5ea8b45e0c417fefb967f4ddb951e34bc0c843a01
+2026-11-23T05:25:33Z [adversary mainnet] mainnet fin 15672000 Open applied (exit None, gas 2200529, fee 17604232, block 533)
+2026-11-23T05:25:35Z [adversary mainnet] job 0xd2701e505b86c110 (finalized slot 15672000) is open: its miller first
+[updater] mainnet fin 15672000 Miller                                applied        gas   3308028 block  535 + 17.9s 3c15d254ed3342b9919ae040e6824e14c1a41c5608c5a1514d8872b719589fea
+2026-11-23T05:25:53Z [adversary mainnet] mainnet fin 15672000 Miller applied (exit None, gas 3308469, fee 26467752, block 535)
+2026-11-23T05:25:55Z [adversary mainnet] job 0xd2701e505b86c110 (finalized slot 15672000) is open: its finish first
+[updater] mainnet fin 15672000 Finish                                applied        gas   3728651 block  537 + 18.1s 5fdf0f14aa285a1b9fb45b325b0e16752b91ae452f8f7e4f6038df694201432c
+2026-11-23T05:26:13Z [adversary mainnet] mainnet fin 15672000 Finish applied (exit None, gas 3729222, fee 29833776, block 537)
+2026-11-23T05:26:15Z [adversary mainnet] job 0xbe085a73a98e7416: finalized slot 15672512 root 0x76b355f991b2bf9bb8c2c29256d19c3a97dee49b954ecc424a1e7c80f03e6f62 (attested slot 15672590, signature slot 15672591, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15672512 Open                                  refused   207 (JobExists) gas   2178198 block  539 + 20.6s d4deecc66704c823eeb2be33a2cef40aa1292497f01686def4a8948338a1f143
+2026-11-23T05:26:36Z [adversary mainnet] mainnet fin 15672512 Open refused (exit Some(207), gas 2181463, fee 17451704, block 539): the program's exit 207: d4deecc66704c823eeb2be33a2cef40aa1292497f01686def4a8948338a1f143 nonce 237, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:26:38Z [adversary mainnet] job 0xbe085a73a98e7416 (finalized slot 15672512) is open: its miller first
+[updater] mainnet fin 15672512 Miller                                applied        gas   3309601 block  542 + 26.6s 66a6f9b32b18c6db259a277255cf3099effa14c20d117d50756b4224f6dea3cf
+2026-11-23T05:27:05Z [adversary mainnet] mainnet fin 15672512 Miller applied (exit None, gas 3310042, fee 26480336, block 542)
+2026-11-23T05:27:07Z [adversary mainnet] job 0xbe085a73a98e7416 (finalized slot 15672512) is open: its finish first
+[updater] mainnet fin 15672512 Finish                                applied        gas   3731694 block  544 + 18.0s 49503d86abc54cdee88ba7bc8c9e2db0aa0936d63ac6b52890398a08974db5fc
+2026-11-23T05:27:25Z [adversary mainnet] mainnet fin 15672512 Finish applied (exit None, gas 3732265, fee 29858120, block 544)
+2026-11-23T05:27:27Z [adversary mainnet] job 0x2938e1f37fd3a775: finalized slot 15672608 root 0x1b7565fd505f12a504b3fedf4bc4b0c669f0b6944bd94222169fbaca68b7de9f (attested slot 15672672, signature slot 15672673, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15672608 Open                                  applied        gas   2170526 block  546 + 17.6s b0bf2af99b7d99cdd0bcf55f7a8488ebff07dc789e9ee7a901751d8edaaa4c1a
+2026-11-23T05:27:45Z [adversary mainnet] mainnet fin 15672608 Open applied (exit None, gas 2173728, fee 17389824, block 546)
+2026-11-23T05:27:47Z [adversary mainnet] job 0x2938e1f37fd3a775 (finalized slot 15672608) is open: its miller first
+[updater] mainnet fin 15672608 Miller                                applied        gas   3308028 block  548 + 17.9s 565d47ad1056babf4af6b970de8ad99f1e6b6fd0bfb0985779d1dadf9342e5df
+2026-11-23T05:28:05Z [adversary mainnet] mainnet fin 15672608 Miller applied (exit None, gas 3308469, fee 26467752, block 548)
+2026-11-23T05:28:07Z [adversary mainnet] job 0x2938e1f37fd3a775 (finalized slot 15672608) is open: its finish first
+[updater] mainnet fin 15672608 Finish                                applied        gas   3728651 block  550 + 18.7s a5b3a24533c40b216f0877506f8c164bf9e71953bbea6d93189a303443cb2772
+2026-11-23T05:28:25Z [adversary mainnet] mainnet fin 15672608 Finish applied (exit None, gas 3729222, fee 29833776, block 550)
+2026-11-23T05:28:28Z [adversary mainnet] job 0xafa7cefee3330b5d: finalized slot 15673216 root 0x52920cbb0203d6305e608a20948bb6ad6438766d56d8c6666ae0026f9fe11f9c (attested slot 15673281, signature slot 15673282, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15673216 Open                                  applied        gas   2197254 block  552 + 16.9s 30f2aad83fdd676e5d43849f5935d8df5e681475aa97a5ef8fa67efe9584f41f
+2026-11-23T05:28:44Z [adversary mainnet] mainnet fin 15673216 Open applied (exit None, gas 2200841, fee 17606728, block 552)
+2026-11-23T05:28:46Z [adversary mainnet] job 0xafa7cefee3330b5d (finalized slot 15673216) is open: its miller first
+[updater] mainnet fin 15673216 Miller                                applied        gas   3308028 block  554 + 18.3s 6a27fcc62cb0b95b25e32ad6747092a0a58c8f80e5009bc50e1c34d5029f72d9
+2026-11-23T05:29:05Z [adversary mainnet] mainnet fin 15673216 Miller applied (exit None, gas 3308469, fee 26467752, block 554)
+2026-11-23T05:29:07Z [adversary mainnet] job 0xafa7cefee3330b5d (finalized slot 15673216) is open: its finish first
+[updater] mainnet fin 15673216 Finish                                applied        gas   3728651 block  556 + 17.8s 999402e2340dd27176fe2722576a6eb838e6f70dea293a0ff63dbe5159eb90f8
+2026-11-23T05:29:25Z [adversary mainnet] mainnet fin 15673216 Finish applied (exit None, gas 3729222, fee 29833776, block 556)
+2026-11-23T05:29:27Z [adversary mainnet] job 0xfa27bc923eb2c9a2: finalized slot 15673792 root 0x1f6aaf330caa9d5d16b8166148257f8006ff0c1ea193ee19759b4954963351c9 (attested slot 15673861, signature slot 15673862, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15673792 Open                                  applied        gas   2197082 block  558 + 17.3s d72316c39c41b28d39b5b5cbc4c7a24234822afe195a50d25793faf38f634c06
+2026-11-23T05:29:44Z [adversary mainnet] mainnet fin 15673792 Open applied (exit None, gas 2200664, fee 17605312, block 558)
+2026-11-23T05:29:46Z [adversary mainnet] job 0xfa27bc923eb2c9a2 (finalized slot 15673792) is open: its miller first
+[updater] mainnet fin 15673792 Miller                                applied        gas   3308028 block  560 + 18.7s 3b96054bb4f6d97ff1e95a7135fbc7ec74c2cde3a4a1a4225c62088bb269fa4b
+2026-11-23T05:30:05Z [adversary mainnet] mainnet fin 15673792 Miller applied (exit None, gas 3308469, fee 26467752, block 560)
+2026-11-23T05:30:07Z [adversary mainnet] job 0xfa27bc923eb2c9a2 (finalized slot 15673792) is open: its finish first
+[updater] mainnet fin 15673792 Finish                                applied        gas   3728651 block  562 + 17.6s 15b90e94c3f6fb3246ab8d5d99d58076f936ee3c1f567a323a3423b097d1afbb
+2026-11-23T05:30:25Z [adversary mainnet] mainnet fin 15673792 Finish applied (exit None, gas 3729222, fee 29833776, block 562)
+2026-11-23T05:30:27Z [adversary mainnet] job 0x7a91d4484d7adde0: finalized slot 15674400 root 0x6c569ca4414bbf170a57ad2e92ffaa15b71a10e6eca3249a88441cfe18b3a1fe (attested slot 15674465, signature slot 15674466, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15674400 Open                                  applied        gas   2170137 block  564 + 17.7s 3bcbd1e8dc19cd6a5fa33dc81844547ae9991a1174e4175ac4a7c774caed925f
+2026-11-23T05:30:45Z [adversary mainnet] mainnet fin 15674400 Open applied (exit None, gas 2173331, fee 17386648, block 564)
+2026-11-23T05:30:47Z [adversary mainnet] job 0x7a91d4484d7adde0 (finalized slot 15674400) is open: its miller first
+[updater] mainnet fin 15674400 Miller                                applied        gas   3308028 block  566 + 17.6s 5b11a61d5bedd6ab0f2007341b6c3497536aafafa34089886a47c208adbaca32
+2026-11-23T05:31:05Z [adversary mainnet] mainnet fin 15674400 Miller applied (exit None, gas 3308469, fee 26467752, block 566)
+2026-11-23T05:31:07Z [adversary mainnet] job 0x7a91d4484d7adde0 (finalized slot 15674400) is open: its finish first
+[updater] mainnet fin 15674400 Finish                                applied        gas   3728651 block  568 + 18.4s a6973f6ec67e021f8288f5cc6292bce172b75ec345f9031520b16165522edaf8
+2026-11-23T05:31:25Z [adversary mainnet] mainnet fin 15674400 Finish applied (exit None, gas 3729222, fee 29833776, block 568)
+2026-11-23T05:31:27Z [adversary mainnet] job 0x0d46fcdd1f1c6230: finalized slot 15675008 root 0x8bc603cdeb95dd096f1330c845a417e664800f19a816caf37817407b700d8992 (attested slot 15675073, signature slot 15675074, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15675008 Open                                  applied        gas   2169778 block  570 + 17.1s 8535569798d825eb00d24ef36a44a9fa25ca873dc4d4ba8dda56f442a793d671
+2026-11-23T05:31:44Z [adversary mainnet] mainnet fin 15675008 Open applied (exit None, gas 2172979, fee 17383832, block 570)
+2026-11-23T05:31:46Z [adversary mainnet] job 0x0d46fcdd1f1c6230 (finalized slot 15675008) is open: its miller first
+[updater] mainnet fin 15675008 Miller                                applied        gas   3308028 block  572 + 18.5s 12f90ac3eb2b327d6df25e8fec15d06feed1fcc1f4703a00eae727474adc5d3b
+2026-11-23T05:32:05Z [adversary mainnet] mainnet fin 15675008 Miller applied (exit None, gas 3308469, fee 26467752, block 572)
+2026-11-23T05:32:07Z [adversary mainnet] job 0x0d46fcdd1f1c6230 (finalized slot 15675008) is open: its finish first
+[updater] mainnet fin 15675008 Finish                                applied        gas   3728651 block  574 + 18.2s 329fe40a2e5cc0946d3625d56c28ff646c21e7b1ee71332ee5355bf146ec1b86
+2026-11-23T05:32:25Z [adversary mainnet] mainnet fin 15675008 Finish applied (exit None, gas 3729222, fee 29833776, block 574)
+2026-11-23T05:32:27Z [adversary mainnet] job 0x17bca3448bf14460: finalized slot 15675616 root 0xb94a4659a7035dc1e5990fceddd7adf61eeb12a812d24acfd3f19222858c24d8 (attested slot 15675680, signature slot 15675681, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15675616 Open                                  refused   207 (JobExists) gas   2164289 block  576 + 18.1s b657390a8a84967adab7ad915543feab93b911fa83552a0f8c33410696c719bd
+2026-11-23T05:32:45Z [adversary mainnet] mainnet fin 15675616 Open refused (exit Some(207), gas 2167488, fee 17339904, block 576): the program's exit 207: b657390a8a84967adab7ad915543feab93b911fa83552a0f8c33410696c719bd nonce 255, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:32:47Z [adversary mainnet] job 0x17bca3448bf14460 (finalized slot 15675616) is open: its miller first
+[updater] mainnet fin 15675616 Miller                                applied        gas   3308028 block  578 + 17.4s de359c644c065e9647410d1ffd469aca723c96b1b389396c1f65e1c4431f645b
+2026-11-23T05:33:05Z [adversary mainnet] mainnet fin 15675616 Miller applied (exit None, gas 3308469, fee 26467752, block 578)
+2026-11-23T05:33:07Z [adversary mainnet] job 0x17bca3448bf14460 (finalized slot 15675616) is open: its finish first
+[updater] mainnet fin 15675616 Finish                                applied        gas   3728651 block  580 + 18.4s b7c4c1b3530cf2db836fbcd2d47c5628539997e4fc84aa71cfa9c5377f096de1
+2026-11-23T05:33:25Z [adversary mainnet] mainnet fin 15675616 Finish applied (exit None, gas 3729222, fee 29833776, block 580)
+2026-11-23T05:33:27Z [adversary mainnet] job 0x056067154b9c6c27: finalized slot 15676192 root 0x16da880c940396e5bb93e3e0ca9ced49115d2e8e2f57dc7de6fa7bf652f8e55d (attested slot 15676256, signature slot 15676257, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15676192 Open                                  applied        gas   2170656 block  582 + 17.6s 228c29b59aaa28369e19536a42855c703835c0e393061735483585889fc1a325
+2026-11-23T05:33:45Z [adversary mainnet] mainnet fin 15676192 Open applied (exit None, gas 2173855, fee 17390840, block 582)
+2026-11-23T05:33:47Z [adversary mainnet] job 0x056067154b9c6c27 (finalized slot 15676192) is open: its miller first
+[updater] mainnet fin 15676192 Miller                                applied        gas   3308028 block  584 + 18.0s 033a5b5d09a254342152f37eed0aff05348cc47e8ea29cf0ea82e24dd9ba214b
+2026-11-23T05:34:05Z [adversary mainnet] mainnet fin 15676192 Miller applied (exit None, gas 3308469, fee 26467752, block 584)
+2026-11-23T05:34:07Z [adversary mainnet] job 0x056067154b9c6c27 (finalized slot 15676192) is open: its finish first
+[updater] mainnet fin 15676192 Finish                                applied        gas   3728651 block  586 + 18.3s 344bb87af45d2c4dd7caab9cbca448957839b16b028a8a5571ae0924ebfda850
+2026-11-23T05:34:25Z [adversary mainnet] mainnet fin 15676192 Finish applied (exit None, gas 3729222, fee 29833776, block 586)
+2026-11-23T05:34:28Z [adversary mainnet] job 0x98a58c55235bdb3f: finalized slot 15676800 root 0x4429b5f5dce1aac353a9704ada837ee010a105c38de4cf1be58d84e02e13d9e7 (attested slot 15676864, signature slot 15676865, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15676800 Open                                  applied        gas   2170025 block  588 + 18.1s 515babc76690246df0bf985bc28165f2fb99ca4dd8893b455aac618d64b6aca4
+2026-11-23T05:34:46Z [adversary mainnet] mainnet fin 15676800 Open applied (exit None, gas 2173223, fee 17385784, block 588)
+2026-11-23T05:34:49Z [adversary mainnet] job 0x98a58c55235bdb3f (finalized slot 15676800) is open: its miller first
+[updater] mainnet fin 15676800 Miller                                applied        gas   3308028 block  591 + 23.2s 1e0a864e5a89fd3517ca10b631944d0665989b11e7aa35c96ff9b1def7a40bd9
+2026-11-23T05:35:13Z [adversary mainnet] mainnet fin 15676800 Miller applied (exit None, gas 3308469, fee 26467752, block 591)
+2026-11-23T05:35:15Z [adversary mainnet] job 0x98a58c55235bdb3f (finalized slot 15676800) is open: its finish first
+[updater] mainnet fin 15676800 Finish                                applied        gas   3728651 block  593 + 18.8s d7b51862c9c5adbd72a362a8ce045e57cfec7411d39fed2618c0849ffc07ea98
+2026-11-23T05:35:33Z [adversary mainnet] mainnet fin 15676800 Finish applied (exit None, gas 3729222, fee 29833776, block 593)
+2026-11-23T05:35:36Z [adversary mainnet] job 0x519ebef0f854e09f: finalized slot 15677408 root 0xcf12c1fb55766fa8a442ce3005dbcf0f32cf708e3c18f4e9c89b511a7ebec11e (attested slot 15677473, signature slot 15677474, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15677408 Open                                  refused   207 (JobExists) gas   2163834 block  595 + 18.2s b58ac34de580a3f9a2497cfcf5168f9814e413c5cc46bb9628cd98125dd04757
+2026-11-23T05:35:54Z [adversary mainnet] mainnet fin 15677408 Open refused (exit Some(207), gas 2167032, fee 17336256, block 595): the program's exit 207: b58ac34de580a3f9a2497cfcf5168f9814e413c5cc46bb9628cd98125dd04757 nonce 264, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:35:56Z [adversary mainnet] job 0x519ebef0f854e09f (finalized slot 15677408) is open: its miller first
+[updater] mainnet fin 15677408 Miller                                applied        gas   3308028 block  597 + 16.5s 3bde97c9a0021a6ffa1985d0cbdc6757811cc8d1381b2ee6361b24321be5271f
+2026-11-23T05:36:12Z [adversary mainnet] mainnet fin 15677408 Miller applied (exit None, gas 3308469, fee 26467752, block 597)
+2026-11-23T05:36:14Z [adversary mainnet] job 0x519ebef0f854e09f (finalized slot 15677408) is open: its finish first
+[updater] mainnet fin 15677408 Finish                                applied        gas   3728651 block  599 + 18.4s a9036802a5059949ad1921700cbe670d41b91b9dfff4f84e5111727a9759c461
+2026-11-23T05:36:33Z [adversary mainnet] mainnet fin 15677408 Finish applied (exit None, gas 3729222, fee 29833776, block 599)
+2026-11-23T05:36:35Z [adversary mainnet] job 0xf49e3a45112562ed: finalized slot 15678016 root 0xdc3a5492c7de9d09431145f38dc3023e4b4de218a9147b71a130a33f49b5b1f1 (attested slot 15678080, signature slot 15678081, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15678016 Open                                  applied        gas   2170405 block  601 + 18.4s a6b226725eb96e1782c29d1507f477fab87eae312a6fbedeff3f73ad4e183f47
+2026-11-23T05:36:54Z [adversary mainnet] mainnet fin 15678016 Open applied (exit None, gas 2173600, fee 17388800, block 601)
+2026-11-23T05:36:56Z [adversary mainnet] job 0xf49e3a45112562ed (finalized slot 15678016) is open: its miller first
+[updater] mainnet fin 15678016 Miller                                applied        gas   3308028 block  603 + 17.9s 02d787d274efadd644135ebc9ae092e4f4097dc54fb6473507f01150ebb37787
+2026-11-23T05:37:13Z [adversary mainnet] mainnet fin 15678016 Miller applied (exit None, gas 3308469, fee 26467752, block 603)
+2026-11-23T05:37:16Z [adversary mainnet] job 0xf49e3a45112562ed (finalized slot 15678016) is open: its finish first
+[updater] mainnet fin 15678016 Finish                                applied        gas   3728651 block  605 + 17.8s 44f70155aa5c7567ef9498b18201f4d7051daef1c6587eb028efeb9fdd51abcc
+2026-11-23T05:37:33Z [adversary mainnet] mainnet fin 15678016 Finish applied (exit None, gas 3729222, fee 29833776, block 605)
+2026-11-23T05:37:35Z [adversary mainnet] job 0xc975153d118182d6: finalized slot 15678592 root 0x71c28b2aef186f76eb0f5fb460b38181fa953cb11b95f04e01e42313f5ede2e5 (attested slot 15678659, signature slot 15678660, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15678592 Open                                  refused   207 (JobExists) gas   2163658 block  607 + 19.2s d913c76a0eb55828b51cc13445317b60889688fadbd133365080a40cb5b48350
+2026-11-23T05:37:55Z [adversary mainnet] mainnet fin 15678592 Open refused (exit Some(207), gas 2166856, fee 17334848, block 607): the program's exit 207: d913c76a0eb55828b51cc13445317b60889688fadbd133365080a40cb5b48350 nonce 270, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:37:57Z [adversary mainnet] job 0xc975153d118182d6 (finalized slot 15678592) is open: its miller first
+[updater] mainnet fin 15678592 Miller                                applied        gas   3308028 block  609 + 15.9s b31f9b5ff6f2e973155082cfb62a031182ec450156bb4bfafa5492f56193cbc4
+2026-11-23T05:38:13Z [adversary mainnet] mainnet fin 15678592 Miller applied (exit None, gas 3308469, fee 26467752, block 609)
+2026-11-23T05:38:15Z [adversary mainnet] job 0xc975153d118182d6 (finalized slot 15678592) is open: its finish first
+[updater] mainnet fin 15678592 Finish                                applied        gas   3728651 block  611 + 18.2s d17268360c6cc9409cd327996db890dc07fd0485d5fd6c6782a75c77b8b70d2d
+2026-11-23T05:38:33Z [adversary mainnet] mainnet fin 15678592 Finish applied (exit None, gas 3729222, fee 29833776, block 611)
+2026-11-23T05:38:35Z [adversary mainnet] job 0x1a5052e654a717ed: finalized slot 15679200 root 0x0bed09a8ef2c93e0e8bcb1856a3d70096d7fd2c3e78dc70e17d7cbdd8489e687 (attested slot 15679265, signature slot 15679266, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15679200 Open                                  applied        gas   2170480 block  613 + 17.7s 59e00d9a78bb0ac6454348edf56371924ef7ae313cf6dbe44ce85ae6bdbebd8c
+2026-11-23T05:38:53Z [adversary mainnet] mainnet fin 15679200 Open applied (exit None, gas 2173679, fee 17389432, block 613)
+2026-11-23T05:38:55Z [adversary mainnet] job 0x1a5052e654a717ed (finalized slot 15679200) is open: its miller first
+[updater] mainnet fin 15679200 Miller                                applied        gas   3308028 block  615 + 18.0s 327a9bc64aa6c62754d8b445533be7dabaca27d2fa20bcaebf1a367a36c12930
+2026-11-23T05:39:13Z [adversary mainnet] mainnet fin 15679200 Miller applied (exit None, gas 3308469, fee 26467752, block 615)
+2026-11-23T05:39:15Z [adversary mainnet] job 0x1a5052e654a717ed (finalized slot 15679200) is open: its finish first
+[updater] mainnet fin 15679200 Finish                                applied        gas   3728651 block  617 + 17.8s 58797cc213b0de356ac68bbf025d9dd0ea5c6e45188935b6c38f2a05f04d8ad2
+2026-11-23T05:39:33Z [adversary mainnet] mainnet fin 15679200 Finish applied (exit None, gas 3729222, fee 29833776, block 617)
+2026-11-23T05:39:35Z [adversary mainnet] job 0x7f903ed237f0b700: finalized slot 15679520 root 0xcd6fec0789ceab089ea24dbed3d6d32a2b106de6a6404e799d1b7b0ef4cf2796 (attested slot 15679593, signature slot 15679594, 511 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15679520 Open                                  applied        gas   2187700 block  619 + 18.0s aa63844a818bb9ebd0bb4f38ca193ebe56c71c8791fbbf1457b52ce364e62fe3
+2026-11-23T05:39:53Z [adversary mainnet] mainnet fin 15679520 Open applied (exit None, gas 2190981, fee 17527848, block 619)
+2026-11-23T05:39:55Z [adversary mainnet] job 0x7f903ed237f0b700 (finalized slot 15679520) is open: its miller first
+[updater] mainnet fin 15679520 Miller                                applied        gas   3312355 block  621 + 17.2s a2e71397eb865698a8a94a9a2c5d9738f806e6e623f5b3d0c152f2e34c58f1cf
+2026-11-23T05:40:12Z [adversary mainnet] mainnet fin 15679520 Miller applied (exit None, gas 3312796, fee 26502368, block 621)
+2026-11-23T05:40:14Z [adversary mainnet] job 0x7f903ed237f0b700 (finalized slot 15679520) is open: its adopt0 first
+[updater] mainnet fin 15679520 adopt 1/2                             applied        gas   3410975 block  623 + 18.0s 7830a4461eb9784f7f6ea014d03cd31b05e6be44bb52a1da04e6d691c2d7a650
+2026-11-23T05:40:32Z [adversary mainnet] mainnet fin 15679520 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 623)
+2026-11-23T05:40:34Z [adversary mainnet] job 0x7f903ed237f0b700 (finalized slot 15679520) is open: its adopt1 first
+[updater] mainnet fin 15679520 adopt 2/2                             applied        gas   3418169 block  625 + 18.5s bbadfc1d0fd42f1119aebd022f0d692fd817ec15cce86a82611d530691ef3e7d
+2026-11-23T05:40:53Z [adversary mainnet] mainnet fin 15679520 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 625)
+2026-11-23T05:40:55Z [adversary mainnet] job 0x7f903ed237f0b700 (finalized slot 15679520) is open: its finish first
+[updater] mainnet fin 15679520 Finish                                applied        gas   3737635 block  627 + 18.7s ce8f9abdc2673823782d3a9c8cd77d558128486554b4c56a903f518f49af4bc1
+2026-11-23T05:41:14Z [adversary mainnet] mainnet fin 15679520 Finish applied (exit None, gas 3738206, fee 29905648, block 627)
+2026-11-23T05:41:16Z [adversary mainnet] job 0x884f280537bc693c: finalized slot 15680416 root 0xb96061da1fff0c85c3c5bee09e6933ed7075b03fa69fd43e990a90eb62dc3844 (attested slot 15680480, signature slot 15680481, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15680416 Open                                  applied        gas   2171628 block  629 + 17.2s 63e41c2f15eaab83587a9a1c2dca79b38da242e317d3491dff09f54722f908c1
+2026-11-23T05:41:33Z [adversary mainnet] mainnet fin 15680416 Open applied (exit None, gas 2174829, fee 17398632, block 629)
+2026-11-23T05:41:35Z [adversary mainnet] job 0x884f280537bc693c (finalized slot 15680416) is open: its miller first
+[updater] mainnet fin 15680416 Miller                                applied        gas   3308028 block  631 + 17.6s 34f6864247de890e691a1aa2c9868fdc679663c915c0da631d645a156729924c
+2026-11-23T05:41:53Z [adversary mainnet] mainnet fin 15680416 Miller applied (exit None, gas 3308469, fee 26467752, block 631)
+2026-11-23T05:41:55Z [adversary mainnet] job 0x884f280537bc693c (finalized slot 15680416) is open: its finish first
+[updater] mainnet fin 15680416 Finish                                applied        gas   3728651 block  633 + 18.3s 19a90b9b7b5a850d0a6375cf071d10bd2d032fb27f233ea96ad4ee7b62c60f7d
+2026-11-23T05:42:13Z [adversary mainnet] mainnet fin 15680416 Finish applied (exit None, gas 3729222, fee 29833776, block 633)
+2026-11-23T05:42:16Z [adversary mainnet] job 0xe3901b04c2cec318: finalized slot 15680992 root 0xa3a9a901c97e73b0fcf97e1a05e0c8300ad581c1a8481b2f6970d04bd7767422 (attested slot 15681056, signature slot 15681057, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15680992 Open                                  applied        gas   2170387 block  635 + 17.6s bad4f14878573acc7da3424d4b86f6ffe89f8f544f2c4aaada6f7f126fbb6caf
+2026-11-23T05:42:33Z [adversary mainnet] mainnet fin 15680992 Open applied (exit None, gas 2173585, fee 17388680, block 635)
+2026-11-23T05:42:35Z [adversary mainnet] job 0xe3901b04c2cec318 (finalized slot 15680992) is open: its miller first
+[updater] mainnet fin 15680992 Miller                                applied        gas   3308028 block  637 + 17.7s eff30f0d961857d17a4b8addd9ff93ba4776687e9889c05f05d1f620166d439f
+2026-11-23T05:42:53Z [adversary mainnet] mainnet fin 15680992 Miller applied (exit None, gas 3308469, fee 26467752, block 637)
+2026-11-23T05:42:55Z [adversary mainnet] job 0xe3901b04c2cec318 (finalized slot 15680992) is open: its finish first
+[updater] mainnet fin 15680992 Finish                                applied        gas   3728651 block  639 + 18.3s 584ebd0ff190a306fe9310b68b8b66b049d02949f400fe55dbef419ff2a360f8
+2026-11-23T05:43:13Z [adversary mainnet] mainnet fin 15680992 Finish applied (exit None, gas 3729222, fee 29833776, block 639)
+2026-11-23T05:43:15Z [adversary mainnet] job 0x725dd70c3017ba8c: finalized slot 15681600 root 0x70743b06816dd4488422483efa927935914fead80ac4f6d0573a80b13be1ef7e (attested slot 15681665, signature slot 15681666, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15681600 Open                                  applied        gas   2170249 block  641 + 17.2s 356c7bdc3b186bba076a29cf65558cc597ed38dba6018c038d36b4654979fa6d
+2026-11-23T05:43:33Z [adversary mainnet] mainnet fin 15681600 Open applied (exit None, gas 2173440, fee 17387520, block 641)
+2026-11-23T05:43:35Z [adversary mainnet] job 0x725dd70c3017ba8c (finalized slot 15681600) is open: its miller first
+[updater] mainnet fin 15681600 Miller                                applied        gas   3308028 block  643 + 18.3s e7b4e3d8b3518b490d4d2ec9e71aa031f00c9589bcf81104362e2be5f368b68a
+2026-11-23T05:43:53Z [adversary mainnet] mainnet fin 15681600 Miller applied (exit None, gas 3308469, fee 26467752, block 643)
+2026-11-23T05:43:55Z [adversary mainnet] job 0x725dd70c3017ba8c (finalized slot 15681600) is open: its finish first
+[updater] mainnet fin 15681600 Finish                                applied        gas   3728651 block  645 + 22.4s c72f2825f3eaf53922c776bd3db1728228364822e3097b3d71e8fc0c990272c7
+2026-11-23T05:44:18Z [adversary mainnet] mainnet fin 15681600 Finish applied (exit None, gas 3729222, fee 29833776, block 645)
+2026-11-23T05:44:20Z [adversary mainnet] job 0x37ad308c68725e24: finalized slot 15682208 root 0x31c3965b31be8fbcd9609adc65bd3fd7278dc648d8b8753d73e290698cbc6282 (attested slot 15682273, signature slot 15682274, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15682208 Open                                  applied        gas   2168979 block  648 + 29.0s 59abeb9c670293e41d0e24ee271ceb596c463c391694c11d5e19594829eed13f
+2026-11-23T05:44:49Z [adversary mainnet] mainnet fin 15682208 Open applied (exit None, gas 2172175, fee 17377400, block 648)
+2026-11-23T05:44:51Z [adversary mainnet] job 0x37ad308c68725e24 (finalized slot 15682208) is open: its miller first
+[updater] mainnet fin 15682208 Miller                                applied        gas   3308028 block  651 + 22.0s 1a70e9e83f8d2f57610631583b2cc77d6d09f2ea9737ea310f96e5852a9abc9a
+2026-11-23T05:45:13Z [adversary mainnet] mainnet fin 15682208 Miller applied (exit None, gas 3308469, fee 26467752, block 651)
+2026-11-23T05:45:15Z [adversary mainnet] job 0x37ad308c68725e24 (finalized slot 15682208) is open: its finish first
+[updater] mainnet fin 15682208 Finish                                applied        gas   3728651 block  653 + 18.0s 34b37de812e2666b877a52a3f18c81f205e078b600b673cf3ca6f710f83c6818
+2026-11-23T05:45:33Z [adversary mainnet] mainnet fin 15682208 Finish applied (exit None, gas 3729222, fee 29833776, block 653)
+2026-11-23T05:45:35Z [adversary mainnet] job 0xc2c7658cc1ad5dd3: finalized slot 15682816 root 0x5ac5efad603912692d2a3a69459834316cf5ff9520b43a1cca870a1b879accb8 (attested slot 15682880, signature slot 15682881, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15682816 Open                                  refused   207 (JobExists) gas   2192142 block  655 + 19.3s 0f2f3d79b887f248d3426c78be8ec2fef64a2fe628ab24141801269a16ec8709
+2026-11-23T05:45:54Z [adversary mainnet] mainnet fin 15682816 Open refused (exit Some(207), gas 2195727, fee 17565816, block 655): the program's exit 207: 0f2f3d79b887f248d3426c78be8ec2fef64a2fe628ab24141801269a16ec8709 nonce 293, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T05:45:56Z [adversary mainnet] job 0xc2c7658cc1ad5dd3 (finalized slot 15682816) is open: its miller first
+[updater] mainnet fin 15682816 Miller                                applied        gas   3308028 block  657 + 16.5s b27745ef6a5230a37e174fe1d595cf76043542de27d8896041f12486dea231c6
+2026-11-23T05:46:13Z [adversary mainnet] mainnet fin 15682816 Miller applied (exit None, gas 3308469, fee 26467752, block 657)
+2026-11-23T05:46:15Z [adversary mainnet] job 0xc2c7658cc1ad5dd3 (finalized slot 15682816) is open: its finish first
+[updater] mainnet fin 15682816 Finish                                applied        gas   3728651 block  659 + 17.8s 7f5754b2625fab9497fc47a603effaf817137ac1e417c6761b5a3c290da788a7
+2026-11-23T05:46:33Z [adversary mainnet] mainnet fin 15682816 Finish applied (exit None, gas 3729222, fee 29833776, block 659)
+2026-11-23T05:47:20Z [adversary mainnet] stopped at round 332: {"chain":"mainnet","daemon":"adversary","failed_rounds":0,"failing_sends":0,"finalized_slot":15682816,"held":[],"last_applied_utc":"2026-11-23T05:46:33Z","last_error":"the sequencer and the follower disagree on the state of 3wcfZLggpEfpu2jHFXtvct1ncGasUx1bUnZ6HxAPq97c@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF","last_failure":"","last_plan":"up-to-date","paused_until_round":0,"period":1914,"reasons":[],"round":332,"rounds_without_progress":21,"sources_head_slot":15682816,"status":"ok","updated_utc":"2026-11-23T05:47:20Z"}

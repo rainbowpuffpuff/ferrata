@@ -1,0 +1,23 @@
+	Command being timed: "<work>/v041-4/zone/ferrata-updater --config <work>/v041-4/zone/gate/honest-1/updater.toml"
+	User time (seconds): 72.15
+	System time (seconds): 24.87
+	Percent of CPU this job got: 1%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:30:23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 36316
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 118
+	Minor (reclaiming a frame) page faults: 6095581
+	Voluntary context switches: 94423
+	Involuntary context switches: 69540
+	Swaps: 0
+	File system inputs: 63392
+	File system outputs: 289592
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

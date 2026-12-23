@@ -52,6 +52,9 @@ The stall alarm also counts the rounds the height has not moved for. The deferra
 (`H(key, job, step)`, the key the updater's own) and per job and step, and an updater still sends as soon as its turn
 has come and no other party's step is on chain. The program and its image id are unchanged.
 
+Amended 23 December 2026 (ADR 0078): what a turn counts stays; how long it is no longer comes from `H(key, job, step)` over
+the whole window for every step, which on a sequencer still let the faster of two daemons pay two thirds of the fees.
+
 ## Rationale and trade-offs
 
 Two updaters that read the chain at least once a block find a step that a block makes due (the block that applied the

@@ -1,0 +1,616 @@
+2026-11-22T23:17:58Z [sequencer] http://127.0.0.1:13042: head block 22, following to block 21 (final on Bedrock: true) in 12.4 s; payer 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh balance 19999915769568; records in <work>/v041-6/zone/gate/honest-2/state/ledger
+2026-11-22T23:17:58Z [honest-2 mainnet] instance 0x2fb72006428ae094f21dbbc4e15c0e22e02a927f93dcf92b22b63c1f8b6b707f of program 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF (checkpoint 0x4baa732e5dbdbe97932abcf62c7caccc1cba8e9c14118d153aea629e25a4abff); payer 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh; ledger sequencer
+2026-11-22T23:17:58Z [honest-2] /health and /metrics on http://127.0.0.1:9702
+[updater] mainnet Init                                               applied        gas    212965 block   28 + 23.3s 7f2c269f6ec90dc3bfb43d58a78c6f9714d7212b27ccb30631eb67abed5bcdd8
+2026-11-22T23:19:09Z [honest-2 mainnet] mainnet Init applied (exit None, gas 214906, fee 1719248, block 28)
+2026-11-22T23:19:54Z [honest-2 mainnet] round 23: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:19:58Z [honest-2 mainnet] round 24: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:20:02Z [honest-2 mainnet] round 25: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:20:06Z [honest-2 mainnet] round 26: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:20:11Z [honest-2 mainnet] round 27: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+[updater] mainnet init adopt 2/2                                     applied        gas   3486600 block   38 + 19.6s 3e55843a7922d2b23ce872d1367c8b7bff8d009daa06eebee60ac9f01fe95627
+2026-11-22T23:20:49Z [honest-2 mainnet] mainnet init adopt 2/2 applied (exit None, gas 3511752, fee 28094016, block 38)
+2026-11-22T23:20:53Z [honest-2 mainnet] job 0x1a8818494a4e89ec: finalized slot 15622144 root 0x7c279a5e7aee53514ad2ce373139ff36b50e26563ff53134e46cf57b57382433 (attested slot 15622208, signature slot 15622210, 511 of 512 signers; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15622144 Open                                  applied        gas   2184878 block   41 + 24.2s d35906b685c00d2d0ed22c15b41ea2a128ce146165d251805f4d9366fae03493
+2026-11-22T23:21:17Z [honest-2 mainnet] mainnet fin 15622144 Open applied (exit None, gas 2188156, fee 17505248, block 41)
+2026-11-22T23:21:38Z [honest-2 mainnet] job 0x1a8818494a4e89ec (finalized slot 15622144) is open: its miller first
+[updater] mainnet fin 15622144 Miller                                applied        gas   3312355 block   45 + 18.0s 71a426c67c2f4318292bbecf1f10b05da23d607ac9fe642cb77ee692e993583c
+2026-11-22T23:21:57Z [honest-2 mainnet] mainnet fin 15622144 Miller applied (exit None, gas 3312796, fee 26502368, block 45)
+2026-11-22T23:22:02Z [honest-2 mainnet] job 0x1a8818494a4e89ec (finalized slot 15622144) is open: its adopt0 first
+[updater] mainnet fin 15622144 adopt 1/2                             applied        gas   3410975 block   48 + 23.1s 8d6dc58810a43eb35eddc56cd4d8a3f35bc86b374ad115a9de4e0be57b9d5ee8
+2026-11-22T23:22:25Z [honest-2 mainnet] mainnet fin 15622144 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 48)
+2026-11-22T23:23:21Z [honest-2 mainnet] job 0x1a8818494a4e89ec (finalized slot 15622144) is open: its adopt1 first
+[updater] mainnet fin 15622144 adopt 2/2                             applied        gas   3418169 block   56 + 27.8s 36b2095e1160a8f0e83cc5b4365f0571998a696506a461eefb224e689e6f7478
+2026-11-22T23:23:49Z [honest-2 mainnet] mainnet fin 15622144 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 56)
+2026-11-22T23:24:18Z [honest-2 mainnet] job 0x1a8818494a4e89ec (finalized slot 15622144) is open: its finish first
+[updater] mainnet fin 15622144 Finish                                applied        gas   3698421 block   61 + 18.5s 60e6d55ac7e046cb429590f9f5152c9b36ce84bf3933e7da5314aba64aacff8b
+2026-11-22T23:24:37Z [honest-2 mainnet] mainnet fin 15622144 Finish applied (exit None, gas 3698927, fee 29591416, block 61)
+2026-11-22T23:24:45Z [honest-2 mainnet] job 0xf23439f8f574ed6e: finalized slot 15629408 root 0x314184af7e07c0571afe85da966ae39fc81ef893416547e29a48cddd8415fce7 (attested slot 15629473, signature slot 15629475, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15629408 Open                                  applied        gas   2249611 block   64 + 22.7s 19c4f9688736bd8ad3baf2a0239fac5c8e99efbb602afa12e0239d6700832cd2
+2026-11-22T23:25:08Z [honest-2 mainnet] mainnet fin 15629408 Open applied (exit None, gas 2253947, fee 18031576, block 64)
+2026-11-22T23:25:58Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15628800 (attested slot 15628868, signature slot 15628869), job 0xf512a1c4d320d107
+2026-11-22T23:25:58Z [honest-2 mainnet] job 0xf23439f8f574ed6e (finalized slot 15629408) is open: its miller first
+[updater] mainnet fin 15629408 Miller                                applied        gas   3308028 block   71 + 19.1s edad14432ab303ae300b72167d4c0ba6549ba74a11ea73abfa7dbae181ddf309
+2026-11-22T23:26:17Z [honest-2 mainnet] mainnet fin 15629408 Miller applied (exit None, gas 3308469, fee 26467752, block 71)
+2026-11-22T23:26:57Z [honest-2 mainnet] job 0xf23439f8f574ed6e (finalized slot 15629408) is open: its finish first
+[updater] mainnet fin 15629408 Finish                                applied        gas   3728651 block   77 + 21.1s 33a5ad58e84ce3005e74cf1e4638dbd326d153fb608a57a84ad6db5de58cf7d1
+2026-11-22T23:27:18Z [honest-2 mainnet] mainnet fin 15629408 Finish applied (exit None, gas 3729222, fee 29833776, block 77)
+2026-11-22T23:27:46Z [honest-2 mainnet] job 0x1783a0ceaa07b082: finalized slot 15630592 root 0x244fde890de748653a21a8ddb596b744f87fa1a8fe9a00447f1b6c3cca9b4927 (attested slot 15630656, signature slot 15630659, 510 of 512 signers; advances; rotates the committees), served or confirmed by replay
+[updater] mainnet fin 15630592 Open                                  applied        gas   2198531 block   82 + 26.9s 179085666c8745e23da9cb52daf4f2dd434bde4da5e2d3e4bd1d9fae8b5d4a5e
+2026-11-22T23:28:13Z [honest-2 mainnet] mainnet fin 15630592 Open applied (exit None, gas 2202116, fee 17616928, block 82)
+2026-11-22T23:29:06Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15630592 (attested slot 15630656, signature slot 15630658), job 0x9d1b0f11d66fc01c
+2026-11-22T23:29:06Z [honest-2 mainnet] job 0x9d1b0f11d66fc01c (finalized slot 15630592, 2 step(s) applied), open on this store, leaves it as job 0x1783a0ceaa07b082 would (1 step(s) applied): joined
+2026-11-22T23:29:06Z [honest-2 mainnet] job 0x1783a0ceaa07b082 (finalized slot 15630592) is open: its finish first
+[updater] mainnet fin 15630592 Finish                                applied        gas   3728137 block   90 + 26.2s 54b3ad39b8ed9fc8a337a1bb6b9345c7373a3a8fe2ed4c69eb908023e41394ab
+2026-11-22T23:29:32Z [honest-2 mainnet] mainnet fin 15630592 Finish applied (exit None, gas 3728708, fee 29829664, block 90)
+2026-11-22T23:29:37Z [honest-2 mainnet] job 0x18dcb8250d662a8b: finalized slot 15630720 root 0x6668f903ff936abe7be11a6cac2421d0e74a374849f6de5a76029c6661411895 (attested slot 15630809, signature slot 15630811, 511 of 512 signers; advances; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15630720 Open                                  applied        gas   2184690 block   93 + 25.9s fdd69cb34354cf875ff64105244d013fbd8cf14dbc85f630dbc8880e08c7cbb3
+2026-11-22T23:30:03Z [honest-2 mainnet] mainnet fin 15630720 Open applied (exit None, gas 2187930, fee 17503440, block 93)
+2026-11-22T23:30:54Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15630720 (attested slot 15630809, signature slot 15630810), job 0x8cdca538d5d98de0
+2026-11-22T23:30:54Z [honest-2 mainnet] job 0x8cdca538d5d98de0 (finalized slot 15630720, 2 step(s) applied), open on this store, leaves it as job 0x18dcb8250d662a8b would (1 step(s) applied): joined
+2026-11-22T23:30:58Z [honest-2 mainnet] job 0x8cdca538d5d98de0 (finalized slot 15630720, 2 step(s) applied), open on this store, leaves it as job 0x18dcb8250d662a8b would (1 step(s) applied): joined
+2026-11-22T23:31:02Z [honest-2 mainnet] not sent: job 0x8cdca538d5d98de0 (finalized slot 15630720, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x18dcb8250d662a8b (finalized slot 15630720, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-22T23:31:18Z [honest-2 mainnet] job 0x8cdca538d5d98de0 (finalized slot 15630720, 3 step(s) applied), open on this store, leaves it as job 0x18dcb8250d662a8b would (1 step(s) applied): joined
+2026-11-22T23:31:22Z [honest-2 mainnet] job 0x8cdca538d5d98de0 (finalized slot 15630720, 3 step(s) applied), open on this store, leaves it as job 0x18dcb8250d662a8b would (1 step(s) applied): joined
+2026-11-22T23:31:26Z [honest-2 mainnet] job 0x8cdca538d5d98de0 (finalized slot 15630720, 3 step(s) applied), open on this store, leaves it as job 0x18dcb8250d662a8b would (1 step(s) applied): joined
+2026-11-22T23:31:33Z [honest-2 mainnet] not sent: job 0x8cdca538d5d98de0 (finalized slot 15630720, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x18dcb8250d662a8b (finalized slot 15630720, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-22T23:31:52Z [honest-2 mainnet] job 0x8cdca538d5d98de0 (finalized slot 15630720, 4 step(s) applied), open on this store, leaves it as job 0x18dcb8250d662a8b would (1 step(s) applied): joined
+2026-11-22T23:31:52Z [honest-2 mainnet] job 0x18dcb8250d662a8b (finalized slot 15630720) is open: its finish first
+[updater] mainnet fin 15630720 Finish                                applied        gas   3735641 block  106 + 26.0s b841d884587a11be7540399b83839cde23ce828aba61a05cf058e22c40851651
+2026-11-22T23:32:18Z [honest-2 mainnet] mainnet fin 15630720 Finish applied (exit None, gas 3736212, fee 29889696, block 106)
+2026-11-22T23:32:27Z [honest-2 mainnet] job 0xb3ca9c260b7591d6: finalized slot 15632416 root 0x93e7c0ee64dbc4e3279f3dcd634bf427076cc2015e0a7b84c95dee92acbd1122 (attested slot 15632480, signature slot 15632482, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15632416 Open                                  applied        gas   2168339 block  109 + 22.5s 1100fbfa4c3857dcc2503396f0095fc1206c9f8f4518be979e9d12cbdbb5a0a2
+2026-11-22T23:32:49Z [honest-2 mainnet] mainnet fin 15632416 Open applied (exit None, gas 2171517, fee 17372136, block 109)
+2026-11-22T23:32:58Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15632416 (attested slot 15632480, signature slot 15632481), job 0x8e49ea976db84bc6
+2026-11-22T23:32:58Z [honest-2 mainnet] job 0x8e49ea976db84bc6 (finalized slot 15632416, 1 step(s) applied), open on this store, leaves it as job 0xb3ca9c260b7591d6 would (1 step(s) applied): joined
+2026-11-22T23:33:02Z [honest-2 mainnet] job 0x8e49ea976db84bc6 (finalized slot 15632416, 1 step(s) applied), open on this store, leaves it as job 0xb3ca9c260b7591d6 would (1 step(s) applied): joined
+2026-11-22T23:33:07Z [honest-2 mainnet] job 0x8e49ea976db84bc6 (finalized slot 15632416, 1 step(s) applied), open on this store, leaves it as job 0xb3ca9c260b7591d6 would (1 step(s) applied): joined
+2026-11-22T23:33:12Z [honest-2 mainnet] job 0x8e49ea976db84bc6 (finalized slot 15632416, 1 step(s) applied), open on this store, leaves it as job 0xb3ca9c260b7591d6 would (1 step(s) applied): joined
+2026-11-22T23:33:16Z [honest-2 mainnet] job 0x8e49ea976db84bc6 (finalized slot 15632416, 1 step(s) applied), open on this store, leaves it as job 0xb3ca9c260b7591d6 would (1 step(s) applied): joined
+2026-11-22T23:33:20Z [honest-2 mainnet] job 0x8e49ea976db84bc6 (finalized slot 15632416, 1 step(s) applied), open on this store, leaves it as job 0xb3ca9c260b7591d6 would (1 step(s) applied): joined
+2026-11-22T23:33:20Z [honest-2 mainnet] job 0xb3ca9c260b7591d6 (finalized slot 15632416) is open: its miller first
+[updater] mainnet fin 15632416 Miller                                applied        gas   3308028 block  114 + 16.7s 31fde970e721e521290579c2d0f2785d28aae4cd10b79538a4fde3e4e7a4f628
+2026-11-22T23:33:37Z [honest-2 mainnet] mainnet fin 15632416 Miller applied (exit None, gas 3308469, fee 26467752, block 114)
+2026-11-22T23:33:41Z [honest-2 mainnet] job 0x8e49ea976db84bc6 (finalized slot 15632416) is open: its finish first
+[updater] mainnet fin 15632416 Finish                                refused   205 (NoJob) gas      6031 block  117 + 30.7s fcd6749c1e7ba4ef1b97712bbc0b5aabc607eb4fadf6d84b453d68e6bc14d561
+2026-11-22T23:34:12Z [honest-2 mainnet] mainnet fin 15632416 Finish refused (exit Some(205), gas 6602, fee 52816, block 117): the program's exit 205: fcd6749c1e7ba4ef1b97712bbc0b5aabc607eb4fadf6d84b453d68e6bc14d561 nonce 35, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-22T23:35:00Z [honest-2 mainnet] job 0x3d5fe869323bde5b: finalized slot 15634208 root 0x71515eac280839cbfb2e0daf7ee2c411ccd55a2269a224493f59f727337932d7 (attested slot 15634274, signature slot 15634276, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15634208 Open                                  applied        gas   2170085 block  124 + 17.4s 2abee90c249235127899443affcc34d789fa05b398a5f69f9d5399962b59dd78
+2026-11-22T23:35:17Z [honest-2 mainnet] mainnet fin 15634208 Open applied (exit None, gas 2173283, fee 17386264, block 124)
+2026-11-22T23:35:21Z [honest-2 mainnet] job 0x3d5fe869323bde5b (finalized slot 15634208) is open: its miller first
+[updater] mainnet fin 15634208 Miller                                applied        gas   3308028 block  127 + 28.1s 0507f5e7a9d5dafd09b5242a89e5884f25e951aa6ab464d8f4eb385a92489e7b
+2026-11-22T23:35:50Z [honest-2 mainnet] mainnet fin 15634208 Miller applied (exit None, gas 3308469, fee 26467752, block 127)
+2026-11-22T23:35:54Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15634208 (attested slot 15634274, signature slot 15634275), job 0xc4b9f3c95c9e4389
+2026-11-22T23:35:54Z [honest-2 mainnet] job 0x3d5fe869323bde5b (finalized slot 15634208) is open: its finish first
+[updater] mainnet fin 15634208 Finish                                applied        gas   3728651 block  130 + 29.4s efe8f0b29220aa661b4c1abf30b8bb4692a3b485f86192d14021f444508231d6
+2026-11-22T23:36:23Z [honest-2 mainnet] mainnet fin 15634208 Finish applied (exit None, gas 3729222, fee 29833776, block 130)
+2026-11-22T23:36:45Z [honest-2 mainnet] job 0xef981850e0bf434f: finalized slot 15635392 root 0x2f4a706ce473352cdae36c2489d51b73fb486e2572ebd11de363a9d0f5c6d822 (attested slot 15635465, signature slot 15635467, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15635392 Open                                  applied        gas   2141533 block  135 + 24.6s 5c5c0735513f2cce5c4d745077eacff0afe836368d36194e01db1766694ffb14
+2026-11-22T23:37:10Z [honest-2 mainnet] mainnet fin 15635392 Open applied (exit None, gas 2144333, fee 17154664, block 135)
+2026-11-22T23:37:14Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15635392 (attested slot 15635465, signature slot 15635466), job 0x07ae8d258bfabb61
+2026-11-22T23:37:14Z [honest-2 mainnet] job 0x07ae8d258bfabb61 (finalized slot 15635392, 1 step(s) applied), open on this store, leaves it as job 0xef981850e0bf434f would (1 step(s) applied): joined
+2026-11-22T23:37:18Z [honest-2 mainnet] job 0x07ae8d258bfabb61 (finalized slot 15635392, 1 step(s) applied), open on this store, leaves it as job 0xef981850e0bf434f would (1 step(s) applied): joined
+2026-11-22T23:37:18Z [honest-2 mainnet] job 0xef981850e0bf434f (finalized slot 15635392) is open: its miller first
+[updater] mainnet fin 15635392 Miller                                applied        gas   3308028 block  138 + 19.1s 73efe30a6b9b9b032daf2780ce38dce2142b46740d65f8d60af06f2a211df058
+2026-11-22T23:37:37Z [honest-2 mainnet] mainnet fin 15635392 Miller applied (exit None, gas 3308469, fee 26467752, block 138)
+2026-11-22T23:37:54Z [honest-2 mainnet] round 154: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:37:58Z [honest-2 mainnet] round 155: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:38:02Z [honest-2 mainnet] round 156: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:38:06Z [honest-2 mainnet] round 157: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:38:18Z [honest-2 mainnet] job 0x81b701b4817ee295: finalized slot 15636000 root 0xbca5f260fa7bcbda1b6f4a09f9acbe9d0bf93181928bae82813cb9ba5bb883b8 (attested slot 15636068, signature slot 15636070, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15636000 Open                                  applied        gas   2142525 block  144 + 19.2s 743dd7aef966f7c90cd340a2342cf7428b939e69e76fd7f19ba5d384adbddd96
+2026-11-22T23:38:37Z [honest-2 mainnet] mainnet fin 15636000 Open applied (exit None, gas 2145340, fee 17162720, block 144)
+2026-11-22T23:38:41Z [honest-2 mainnet] job 0x81b701b4817ee295 (finalized slot 15636000) is open: its miller first
+[updater] mainnet fin 15636000 Miller                                applied        gas   3308028 block  147 + 27.9s a054272ceece580cd200c11bb26e2466615eece400c87f7a0bb69f1bf584f351
+2026-11-22T23:39:09Z [honest-2 mainnet] mainnet fin 15636000 Miller applied (exit None, gas 3308469, fee 26467752, block 147)
+2026-11-22T23:39:13Z [honest-2 mainnet] job 0x81b701b4817ee295 (finalized slot 15636000) is open: its finish first
+[updater] mainnet fin 15636000 Finish                                applied        gas   3728651 block  150 + 31.7s 18cf781624d9b0faa01489f3314e3afaaf807a6b42010f7aadec1d7f7e784081
+2026-11-22T23:39:45Z [honest-2 mainnet] mainnet fin 15636000 Finish applied (exit None, gas 3729222, fee 29833776, block 150)
+2026-11-22T23:39:58Z [honest-2 mainnet] job 0xef1995363afe5af3: finalized slot 15637216 root 0x18d6ccd4ef147bdb278fe08408c9d3020778ff1b88610767e7ca39a28ad45173 (attested slot 15637281, signature slot 15637283, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15637216 Open                                  applied        gas   2170048 block  154 + 19.2s a61b65139d2aa15b5f6821fccaadbec7b0534eeb83ae2460b73c2f3f5c822912
+2026-11-22T23:40:17Z [honest-2 mainnet] mainnet fin 15637216 Open applied (exit None, gas 2173223, fee 17385784, block 154)
+2026-11-22T23:41:17Z [honest-2 mainnet] job 0xef1995363afe5af3 (finalized slot 15637216) is open: its miller first
+[updater] mainnet fin 15637216 Miller                                applied        gas   3308028 block  162 + 19.6s 5122745b04e1a595b5b8821d8c2212d02ef1565c762e4254ce47f9c23ec08f86
+2026-11-22T23:41:37Z [honest-2 mainnet] mainnet fin 15637216 Miller applied (exit None, gas 3308469, fee 26467752, block 162)
+2026-11-22T23:42:27Z [honest-2 mainnet] job 0xef1995363afe5af3 (finalized slot 15637216) is open: its finish first
+[updater] mainnet fin 15637216 Finish                                applied        gas   3728651 block  169 + 18.5s 74f0c03c09b0c05f6ebb04496575ab0859647e66090087719fb02b20cc1b9de9
+2026-11-22T23:42:45Z [honest-2 mainnet] mainnet fin 15637216 Finish applied (exit None, gas 3729222, fee 29833776, block 169)
+2026-11-22T23:42:49Z [honest-2 mainnet] job 0x0c299e3d2ae219ac: finalized slot 15638592 root 0x3323d1442d6ecb25b2f46c4894cd179defbe794eccddb33d2b5e579c3e323112 (attested slot 15638676, signature slot 15638678, 509 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15638592 Open                                  applied        gas   2240919 block  171 + 15.9s eb70edaca2de3b948162a27d2a2f8f0b6407862001957cd827e21b7158cfbbd0
+2026-11-22T23:43:05Z [honest-2 mainnet] mainnet fin 15638592 Open applied (exit None, gas 2244965, fee 17959720, block 171)
+2026-11-22T23:43:09Z [honest-2 mainnet] job 0x0c299e3d2ae219ac (finalized slot 15638592) is open: its miller first
+[updater] mainnet fin 15638592 Miller                                applied        gas   3312355 block  173 + 16.1s cd48dab3e03e498c6729d8a3febff184cdb3cee5defebd07d346d47f62484419
+2026-11-22T23:43:25Z [honest-2 mainnet] mainnet fin 15638592 Miller applied (exit None, gas 3312796, fee 26502368, block 173)
+2026-11-22T23:44:00Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15638592 (attested slot 15638676, signature slot 15638677), job 0xb7b9c1d22ab101aa
+2026-11-22T23:44:00Z [honest-2 mainnet] job 0x0c299e3d2ae219ac (finalized slot 15638592) is open: its adopt0 first
+[updater] mainnet fin 15638592 adopt 1/2                             refused   1 (code 1) gas    354350 block  178 + 17.3s b78c043d0b55d27e3a091de8186fdf4dc95675315a870bf175a8590dfc69ceac
+2026-11-22T23:44:17Z [honest-2 mainnet] mainnet fin 15638592 adopt 1/2 refused (exit Some(1), gas 379372, fee 3034976, block 178): the program's exit 1: b78c043d0b55d27e3a091de8186fdf4dc95675315a870bf175a8590dfc69ceac nonce 49, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-22T23:44:34Z [honest-2 mainnet] round 203: the sequencer and the follower disagree on the state of F8qTwtRGPBJMe33YXzftP4YL6QppdTAHjRSuyXDfvAUd@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:44:38Z [honest-2 mainnet] round 204: the sequencer and the follower disagree on the state of F8qTwtRGPBJMe33YXzftP4YL6QppdTAHjRSuyXDfvAUd@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:44:43Z [honest-2 mainnet] round 205: the sequencer and the follower disagree on the state of F8qTwtRGPBJMe33YXzftP4YL6QppdTAHjRSuyXDfvAUd@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:44:47Z [honest-2 mainnet] round 206: the sequencer and the follower disagree on the state of F8qTwtRGPBJMe33YXzftP4YL6QppdTAHjRSuyXDfvAUd@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:45:22Z [honest-2 mainnet] round 214: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:45:26Z [honest-2 mainnet] round 215: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:45:31Z [honest-2 mainnet] round 216: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:45:35Z [honest-2 mainnet] round 217: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:45:41Z [honest-2 mainnet] job 0x65e463d6cec9c090: finalized slot 15639616 root 0xdbdb20a9134bbe89d74edb7e27935488e64b79333da62d8df9363c2df991a2db (attested slot 15639681, signature slot 15639683, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15639616 Open                                  applied        gas   2249451 block  189 + 28.5s 3a1c1b9374e3ce20f571c49b5b8bfe882a5f64b9423cade0211169b4a67ec060
+2026-11-22T23:46:10Z [honest-2 mainnet] mainnet fin 15639616 Open applied (exit None, gas 2253775, fee 18030200, block 189)
+2026-11-22T23:46:53Z [honest-2 mainnet] round 228: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:46:58Z [honest-2 mainnet] round 229: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:47:02Z [honest-2 mainnet] round 230: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:47:38Z [honest-2 mainnet] job 0xbab2074d445cec75: finalized slot 15640800 root 0xce81cdc0381f4c4f0c8cb91b34591f60b97efa2de262ac52a2bd8e61f6d3ec78 (attested slot 15640865, signature slot 15640867, 506 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15640800 Open                                  applied        gas   2305710 block  200 + 19.3s 9a56792a404ddecb24707cfeb7fd2349e9f5cc9d48dabb29f1e0ec546da27d88
+2026-11-22T23:47:57Z [honest-2 mainnet] mainnet fin 15640800 Open applied (exit None, gas 2310834, fee 18486672, block 200)
+2026-11-22T23:48:06Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15640800 (attested slot 15640865, signature slot 15640866), job 0xa092ff0a4cc79d4a
+2026-11-22T23:48:06Z [honest-2 mainnet] job 0xa092ff0a4cc79d4a (finalized slot 15640800, 1 step(s) applied), open on this store, leaves it as job 0xbab2074d445cec75 would (1 step(s) applied): joined
+2026-11-22T23:48:06Z [honest-2 mainnet] job 0xbab2074d445cec75 (finalized slot 15640800) is open: its miller first
+[updater] mainnet fin 15640800 Miller                                applied        gas   3308028 block  203 + 23.8s 4803d9a7ee58a3e53a3874c089b1a7049066bd1268d5d42d7f42ce25a8f62788
+2026-11-22T23:48:29Z [honest-2 mainnet] mainnet fin 15640800 Miller applied (exit None, gas 3308469, fee 26467752, block 203)
+2026-11-22T23:48:38Z [honest-2 mainnet] job 0xa092ff0a4cc79d4a (finalized slot 15640800) is open: its finish first
+[updater] mainnet fin 15640800 Finish                                applied        gas   3728651 block  206 + 19.4s 7cd0068e79263073ef3a593154f62653a3c696b4f00baf4bf50f61cd4a6fad51
+2026-11-22T23:48:57Z [honest-2 mainnet] mainnet fin 15640800 Finish applied (exit None, gas 3729222, fee 29833776, block 206)
+2026-11-22T23:49:02Z [honest-2 mainnet] job 0x3cd0196d27c0a0de: finalized slot 15642016 root 0xda01ca28cc371cae2258c85f482979e45fc1e8e7242d8001118188dea9bf3c67 (attested slot 15642081, signature slot 15642083, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15642016 Open                                  applied        gas   2223478 block  209 + 28.4s 7292ad0ba8e1aeccc0d851d0673c9d9a593a588c8056af3f7d1db4152a7ca90b
+2026-11-22T23:49:30Z [honest-2 mainnet] mainnet fin 15642016 Open applied (exit None, gas 2227421, fee 17819368, block 209)
+2026-11-22T23:49:43Z [honest-2 mainnet] round 246: the sequencer and the follower disagree on the state of ATZwQF7v45kfJHe3Fy8xREwDEfm9DieoEfU1dAUaPnEp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:49:47Z [honest-2 mainnet] round 247: the sequencer and the follower disagree on the state of ATZwQF7v45kfJHe3Fy8xREwDEfm9DieoEfU1dAUaPnEp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:49:52Z [honest-2 mainnet] round 248: the sequencer and the follower disagree on the state of ATZwQF7v45kfJHe3Fy8xREwDEfm9DieoEfU1dAUaPnEp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:49:56Z [honest-2 mainnet] round 249: the sequencer and the follower disagree on the state of ATZwQF7v45kfJHe3Fy8xREwDEfm9DieoEfU1dAUaPnEp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:50:58Z [honest-2 mainnet] job 0x3cd0196d27c0a0de (finalized slot 15642016) is open: its finish first
+[updater] mainnet fin 15642016 Finish                                refused   205 (NoJob) gas      6031 block  220 + 19.9s 00594b55a2d45f14236f203983013f6a8110dcb7f237a031199ef16377f1eac3
+2026-11-22T23:51:18Z [honest-2 mainnet] mainnet fin 15642016 Finish refused (exit Some(205), gas 6602, fee 52816, block 220): the program's exit 205: 00594b55a2d45f14236f203983013f6a8110dcb7f237a031199ef16377f1eac3 nonce 55, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-22T23:51:22Z [honest-2 mainnet] job 0xaa409ed515bffd9c: finalized slot 15643200 root 0x4f8670116890a786f3fbfea3ee8301f31be21576005c10944ee4a1133026b805 (attested slot 15643266, signature slot 15643268, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15643200 Open                                  applied        gas   2224542 block  223 + 22.9s 21f6f93b3fa4aab96bbc05222f510cd5f98cacb20eb7265d932ee6bdde548b0e
+2026-11-22T23:51:45Z [honest-2 mainnet] mainnet fin 15643200 Open applied (exit None, gas 2228512, fee 17828096, block 223)
+2026-11-22T23:51:49Z [honest-2 mainnet] job 0xaa409ed515bffd9c (finalized slot 15643200) is open: its miller first
+[updater] mainnet fin 15643200 Miller                                applied        gas   3308028 block  225 + 19.7s 2c8b1de21db52ab5bbc84ca664fb50750357c37138272a5b427eac5f9d97f3e2
+2026-11-22T23:52:09Z [honest-2 mainnet] mainnet fin 15643200 Miller applied (exit None, gas 3308469, fee 26467752, block 225)
+2026-11-22T23:52:13Z [honest-2 mainnet] job 0xaa409ed515bffd9c (finalized slot 15643200) is open: its finish first
+[updater] mainnet fin 15643200 Finish                                applied        gas   3728651 block  228 + 24.5s 6d9d310307c6b7b4ac8ac59cffda33dd4c02163aa000572df37447153cfd6b29
+2026-11-22T23:52:38Z [honest-2 mainnet] mainnet fin 15643200 Finish applied (exit None, gas 3729222, fee 29833776, block 228)
+2026-11-22T23:52:46Z [honest-2 mainnet] job 0x08036a5914f706f4: finalized slot 15644416 root 0x03e8af37d1a83e25ca960767dd09ae68702fb73198f482371a05d82097eadf34 (attested slot 15644482, signature slot 15644484, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15644416 Open                                  applied        gas   2252634 block  231 + 23.5s 342c84ccec037d0c17140076273e6d031ee53373b0935a6ab1cbf823b39049aa
+2026-11-22T23:53:10Z [honest-2 mainnet] mainnet fin 15644416 Open applied (exit None, gas 2256987, fee 18055896, block 231)
+2026-11-22T23:54:12Z [honest-2 mainnet] job 0x08036a5914f706f4 (finalized slot 15644416) is open: its miller first
+[updater] mainnet fin 15644416 Miller                                applied        gas   3308028 block  240 + 25.4s cedea700d3ad22bb9baa3fd21a6bb090fe2bfcc9df30f8f6c8afaa69ffff1c88
+2026-11-22T23:54:37Z [honest-2 mainnet] mainnet fin 15644416 Miller applied (exit None, gas 3308469, fee 26467752, block 240)
+2026-11-22T23:55:26Z [honest-2 mainnet] job 0x08036a5914f706f4 (finalized slot 15644416) is open: its finish first
+[updater] mainnet fin 15644416 Finish                                applied        gas   3728651 block  247 + 23.1s 5216d0e2cd6e9bf38d49b8439c64cfdfd1f7417a9223d55a3b4b1e59a2d4fcb4
+2026-11-22T23:55:49Z [honest-2 mainnet] mainnet fin 15644416 Finish applied (exit None, gas 3729222, fee 29833776, block 247)
+2026-11-22T23:55:57Z [honest-2 mainnet] job 0x2e1c4fed2969e05c: finalized slot 15646208 root 0x8783f4abadcdf9d7e2bbfb6a58e28cc8b6acfca7ef9a7c744e61727a0e595d9e (attested slot 15646274, signature slot 15646276, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15646208 Open                                  applied        gas   2223842 block  250 + 20.0s 9c48910309e2fea52875e99e98f89248163b6212d7b3c7165b57d3c900021d92
+2026-11-22T23:56:17Z [honest-2 mainnet] mainnet fin 15646208 Open applied (exit None, gas 2227797, fee 17822376, block 250)
+2026-11-22T23:56:21Z [honest-2 mainnet] job 0x2e1c4fed2969e05c (finalized slot 15646208) is open: its miller first
+[updater] mainnet fin 15646208 Miller                                applied        gas   3308028 block  253 + 28.6s 5e658f2466dc9c076b3d660ec5401b9e0afb47aa06218173451259d6d1676237
+2026-11-22T23:56:50Z [honest-2 mainnet] mainnet fin 15646208 Miller applied (exit None, gas 3308469, fee 26467752, block 253)
+2026-11-22T23:56:54Z [honest-2 mainnet] job 0x2e1c4fed2969e05c (finalized slot 15646208) is open: its finish first
+[updater] mainnet fin 15646208 Finish                                applied        gas   3728651 block  256 + 24.2s 794ed8ba08fa129e26db03f68346dff053921949a6f0c6ea063b6eaa56d99bcd
+2026-11-22T23:57:18Z [honest-2 mainnet] mainnet fin 15646208 Finish applied (exit None, gas 3729222, fee 29833776, block 256)
+2026-11-22T23:57:22Z [honest-2 mainnet] job 0x3972bfbb6943a31f: finalized slot 15646720 root 0xc3f7341bf7fea072f60118375b9103d1a8548f9bd343f1ad3c30098abdc70230 (attested slot 15646786, signature slot 15646788, 512 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15646720 Open                                  applied        gas   2156421 block  259 + 27.7s 6078e64d3a547b7ee19bce1b753906b3cfca2c01350166e87e093cefc5efd330
+2026-11-22T23:57:50Z [honest-2 mainnet] mainnet fin 15646720 Open applied (exit None, gas 2159295, fee 17274360, block 259)
+2026-11-22T23:58:45Z [honest-2 mainnet] job 0x3972bfbb6943a31f (finalized slot 15646720) is open: its miller first
+[updater] mainnet fin 15646720 Miller                                applied        gas   3312355 block  267 + 23.7s aa8628ff02903c851105ea325f7958bf00f7fcbb76c7053761c9d54d33c0c907
+2026-11-22T23:59:09Z [honest-2 mainnet] mainnet fin 15646720 Miller applied (exit None, gas 3312796, fee 26502368, block 267)
+2026-11-22T23:59:18Z [honest-2 mainnet] job 0x3972bfbb6943a31f (finalized slot 15646720) is open: its adopt0 first
+[updater] mainnet fin 15646720 adopt 1/2                             applied        gas   3410975 block  270 + 19.7s 96bdaea31fd3bdda51e2db118fa4dcbe640a35d8cc8a8b754072c814c086f5b4
+2026-11-22T23:59:37Z [honest-2 mainnet] mainnet fin 15646720 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 270)
+2026-11-23T00:00:38Z [honest-2 mainnet] job 0x3972bfbb6943a31f (finalized slot 15646720) is open: its adopt1 first
+[updater] mainnet fin 15646720 adopt 2/2                             applied        gas   3418169 block  278 + 19.8s f95850d9de82f86ee641649b8b22b32affebd433e32434437d7eac2cc5821ead
+2026-11-23T00:00:58Z [honest-2 mainnet] mainnet fin 15646720 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 278)
+2026-11-23T00:01:17Z [honest-2 mainnet] job 0x3972bfbb6943a31f (finalized slot 15646720) is open: its finish first
+[updater] mainnet fin 15646720 Finish                                applied        gas   3737635 block  282 + 21.2s 188ec3ead6e6f3f845f9cb84ad93f93b6a8ba7c2f63f22821555905971f9d90c
+2026-11-23T00:01:38Z [honest-2 mainnet] mainnet fin 15646720 Finish applied (exit None, gas 3738206, fee 29905648, block 282)
+2026-11-23T00:02:26Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15648608 (attested slot 15648673, signature slot 15648674), job 0x274987918e07a9af
+2026-11-23T00:02:26Z [honest-2 mainnet] not sent: job 0x274987918e07a9af (finalized slot 15648608, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0x021661c420ad17a1 (finalized slot 15649216, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:03:23Z [honest-2 mainnet] round 354: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:03:27Z [honest-2 mainnet] round 355: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:03:31Z [honest-2 mainnet] round 356: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:03:35Z [honest-2 mainnet] round 357: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:04:12Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15649792 (attested slot 15649859, signature slot 15649860), job 0xf5be393c3a59296d
+2026-11-23T00:04:12Z [honest-2 mainnet] not sent: job 0xf5be393c3a59296d (finalized slot 15649792, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0xa3eccefc7689a78e (finalized slot 15650400, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:05:13Z [honest-2 mainnet] round 379: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:05:18Z [honest-2 mainnet] round 380: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:05:22Z [honest-2 mainnet] round 381: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:05:26Z [honest-2 mainnet] round 382: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:05:46Z [honest-2 mainnet] job 0x6800bdb6333e22fe: finalized slot 15651616 root 0xd66fff0ae1038334f91ce5adb63cccd2e0c8e80930035543b00c399c080258c4 (attested slot 15651681, signature slot 15651683, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15651616 Open                                  applied        gas   2170376 block  309 + 23.8s e0f662b13357c597db5a40dbf359c5e125c8f2b7e65c02987e17a388b922be99
+2026-11-23T00:06:09Z [honest-2 mainnet] mainnet fin 15651616 Open applied (exit None, gas 2173571, fee 17388568, block 309)
+2026-11-23T00:06:14Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15651616 (attested slot 15651681, signature slot 15651682), job 0xfeccdf1db60e4861
+2026-11-23T00:06:14Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:18Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:22Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:26Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:32Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:36Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:40Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:44Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:06:44Z [honest-2 mainnet] job 0x6800bdb6333e22fe (finalized slot 15651616) is open: its miller first
+[updater] mainnet fin 15651616 Miller                                applied        gas   3308028 block  315 + 25.1s ce256ec9f28db324918552e3f358feacfa59b36d8e248312387585f898256ab4
+2026-11-23T00:07:10Z [honest-2 mainnet] mainnet fin 15651616 Miller applied (exit None, gas 3308469, fee 26467752, block 315)
+2026-11-23T00:07:14Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 2 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:07:18Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 2 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:07:22Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 2 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:07:27Z [honest-2 mainnet] job 0xfeccdf1db60e4861 (finalized slot 15651616, 2 step(s) applied), open on this store, leaves it as job 0x6800bdb6333e22fe would (1 step(s) applied): joined
+2026-11-23T00:07:34Z [honest-2 mainnet] round 399: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:07:38Z [honest-2 mainnet] round 400: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:07:42Z [honest-2 mainnet] round 401: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:07:46Z [honest-2 mainnet] round 402: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:07:52Z [honest-2 mainnet] job 0xf89dc14b19344d71: finalized slot 15652800 root 0x88240edc3c4bc400f17dbd13123b7e18995c05e85a8e1b882b3ff1de9df5487e (attested slot 15652869, signature slot 15652871, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15652800 Open                                  applied        gas   2170022 block  322 + 25.5s 20a3da4e01569cabb0368ad87785baeeaa9f9585108bc9f2e2435598f80d9a22
+2026-11-23T00:08:18Z [honest-2 mainnet] mainnet fin 15652800 Open applied (exit None, gas 2173220, fee 17385760, block 322)
+2026-11-23T00:09:05Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15652800 (attested slot 15652869, signature slot 15652870), job 0x213c9c1966f8f6a6
+2026-11-23T00:09:05Z [honest-2 mainnet] job 0x213c9c1966f8f6a6 (finalized slot 15652800, 2 step(s) applied), open on this store, leaves it as job 0xf89dc14b19344d71 would (1 step(s) applied): joined
+2026-11-23T00:09:10Z [honest-2 mainnet] job 0x213c9c1966f8f6a6 (finalized slot 15652800, 2 step(s) applied), open on this store, leaves it as job 0xf89dc14b19344d71 would (1 step(s) applied): joined
+2026-11-23T00:09:14Z [honest-2 mainnet] round 416: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:09:18Z [honest-2 mainnet] round 417: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:09:22Z [honest-2 mainnet] round 418: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:09:26Z [honest-2 mainnet] round 419: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:09:36Z [honest-2 mainnet] job 0x3aa9588f4f135e48: finalized slot 15653408 root 0x5fc508988dbfeae1559777fb0cfa3df1ba51d27f9385db4036661851c7e338db (attested slot 15653473, signature slot 15653475, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15653408 Open                                  applied        gas   2170022 block  332 + 21.2s 45bc10ed07e969d3e6a5c11d65d3ee28a5da34dcb25440dae3fd57d42465e69a
+2026-11-23T00:09:58Z [honest-2 mainnet] mainnet fin 15653408 Open applied (exit None, gas 2173220, fee 17385760, block 332)
+2026-11-23T00:10:58Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15653408 (attested slot 15653473, signature slot 15653474), job 0x1d5d33c9d567fb25
+2026-11-23T00:10:58Z [honest-2 mainnet] job 0x1d5d33c9d567fb25 (finalized slot 15653408, 2 step(s) applied), open on this store, leaves it as job 0x3aa9588f4f135e48 would (1 step(s) applied): joined
+2026-11-23T00:11:02Z [honest-2 mainnet] job 0x1d5d33c9d567fb25 (finalized slot 15653408, 2 step(s) applied), open on this store, leaves it as job 0x3aa9588f4f135e48 would (1 step(s) applied): joined
+2026-11-23T00:11:06Z [honest-2 mainnet] job 0x1d5d33c9d567fb25 (finalized slot 15653408, 2 step(s) applied), open on this store, leaves it as job 0x3aa9588f4f135e48 would (1 step(s) applied): joined
+2026-11-23T00:11:12Z [honest-2 mainnet] job 0x1d5d33c9d567fb25 (finalized slot 15653408, 2 step(s) applied), open on this store, leaves it as job 0x3aa9588f4f135e48 would (1 step(s) applied): joined
+2026-11-23T00:11:16Z [honest-2 mainnet] job 0x1d5d33c9d567fb25 (finalized slot 15653408, 2 step(s) applied), open on this store, leaves it as job 0x3aa9588f4f135e48 would (1 step(s) applied): joined
+2026-11-23T00:11:23Z [honest-2 mainnet] round 439: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:11:27Z [honest-2 mainnet] round 440: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:11:32Z [honest-2 mainnet] round 441: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:11:38Z [honest-2 mainnet] job 0xe3f5a2fa79744e54: finalized slot 15654592 root 0x60da2f77c6af4e47b5329f6d19ecf0df93ede242d4a26c794244ce3b4a69aaa4 (attested slot 15654657, signature slot 15654659, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15654592 Open                                  applied        gas   2196537 block  344 + 19.1s 708005e8000e2052f8f384e9d232be51e2e70828ccb2729f201dfd968a48c64f
+2026-11-23T00:11:57Z [honest-2 mainnet] mainnet fin 15654592 Open applied (exit None, gas 2200095, fee 17600760, block 344)
+2026-11-23T00:12:37Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15654592 (attested slot 15654657, signature slot 15654658), job 0x57656943a1a6f078
+2026-11-23T00:12:37Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:12:41Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:12:45Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:12:50Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:12:54Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:12:58Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:13:02Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:13:07Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 1 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:13:13Z [honest-2 mainnet] not sent: job 0x57656943a1a6f078 (finalized slot 15654592, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0xe3f5a2fa79744e54 (finalized slot 15654592, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:13:32Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 2 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:13:36Z [honest-2 mainnet] job 0x57656943a1a6f078 (finalized slot 15654592, 2 step(s) applied), open on this store, leaves it as job 0xe3f5a2fa79744e54 would (1 step(s) applied): joined
+2026-11-23T00:13:42Z [honest-2 mainnet] round 465: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:13:47Z [honest-2 mainnet] round 466: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:13:52Z [honest-2 mainnet] round 467: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:14:17Z [honest-2 mainnet] job 0x8e0c6442ae8c24b7: finalized slot 15655808 root 0x726a74f3761b44d5514cdf99157192a6a7cad7c17e28827034ed00db235bd98f (attested slot 15655873, signature slot 15655875, 508 of 512 signers; advances; rotates the committees), served or confirmed by replay
+[updater] mainnet fin 15655808 Open                                  applied        gas   2252425 block  360 + 20.4s 7c18844c56ce7c4fd362076136e934f57cd11ced23949dc45f42eb767ec0a320
+2026-11-23T00:14:37Z [honest-2 mainnet] mainnet fin 15655808 Open applied (exit None, gas 2256778, fee 18054224, block 360)
+2026-11-23T00:14:41Z [honest-2 mainnet] job 0x8e0c6442ae8c24b7 (finalized slot 15655808) is open: its miller first
+[updater] mainnet fin 15655808 Miller                                applied        gas   3308028 block  363 + 23.5s 6b2e6cfcec5c9df008ee26dab7a4109ca1a36cac3a5ac5da826d1bd55285a761
+2026-11-23T00:15:05Z [honest-2 mainnet] mainnet fin 15655808 Miller applied (exit None, gas 3308469, fee 26467752, block 363)
+2026-11-23T00:15:09Z [honest-2 mainnet] job 0x8e0c6442ae8c24b7 (finalized slot 15655808) is open: its finish first
+[updater] mainnet fin 15655808 Finish                                applied        gas   3728137 block  365 + 16.2s 0e872cfb28dd1c3fb460b95279fcc31668ee3b0381302fa87005c3e1225b13b3
+2026-11-23T00:15:25Z [honest-2 mainnet] mainnet fin 15655808 Finish applied (exit None, gas 3728708, fee 29829664, block 365)
+2026-11-23T00:16:10Z [honest-2 mainnet] job 0x5e21e175f8ef6658: finalized slot 15654944 root 0x0f9fe57817f7dca99e588579ee93b345a2e1029ab8b8356f7afe9bb2c662465c (attested slot 15655016, signature slot 15655018, 509 of 512 signers; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15654944 Open                                  applied        gas   2237213 block  371 + 15.1s 87c0accebb80f4bb99e40ab715e16e9f0bf2506f1027d48b402b5e2625c3f8da
+2026-11-23T00:16:25Z [honest-2 mainnet] mainnet fin 15654944 Open applied (exit None, gas 2241231, fee 17929848, block 371)
+2026-11-23T00:17:19Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15654944 (attested slot 15655016, signature slot 15655017), job 0x2c2bc915ad45313d
+2026-11-23T00:17:19Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 1 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:17:23Z [honest-2 mainnet] not sent: job 0x2c2bc915ad45313d (finalized slot 15654944, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x5e21e175f8ef6658 (finalized slot 15654944, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:17:38Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 2 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:17:42Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 2 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:17:47Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 2 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:17:53Z [honest-2 mainnet] not sent: job 0x2c2bc915ad45313d (finalized slot 15654944, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x5e21e175f8ef6658 (finalized slot 15654944, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:18:07Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 3 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:12Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 3 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:17Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 3 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:22Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 3 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:26Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 3 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:30Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 3 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:34Z [honest-2 mainnet] not sent: job 0x2c2bc915ad45313d (finalized slot 15654944, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x5e21e175f8ef6658 (finalized slot 15654944, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:18:49Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:53Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:18:57Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:19:01Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:19:05Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:19:10Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:19:14Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:19:19Z [honest-2 mainnet] job 0x2c2bc915ad45313d (finalized slot 15654944, 4 step(s) applied), open on this store, leaves it as job 0x5e21e175f8ef6658 would (1 step(s) applied): joined
+2026-11-23T00:19:23Z [honest-2 mainnet] round 523: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:19:27Z [honest-2 mainnet] round 524: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:19:33Z [honest-2 mainnet] round 525: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:20:02Z [honest-2 mainnet] job 0x80465760b9caa0b4: finalized slot 15659392 root 0x1496c75514665d806d9a006eef36aa7c3cfc690ab5651ad897b0e5b4d46ab844 (attested slot 15659456, signature slot 15659458, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15659392 Open                                  applied        gas   2225486 block  395 + 30.3s 7b5dc1ea70c0b5ddfcd694103af8986824b4ca0346ce3e83ea2b128e0ecadb1c
+2026-11-23T00:20:32Z [honest-2 mainnet] mainnet fin 15659392 Open applied (exit None, gas 2229455, fee 17835640, block 395)
+2026-11-23T00:21:43Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15659392 (attested slot 15659456, signature slot 15659457), job 0x771193b5572540c5
+2026-11-23T00:21:43Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 1 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:21:47Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 1 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:21:57Z [honest-2 mainnet] not sent: job 0x771193b5572540c5 (finalized slot 15659392, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x80465760b9caa0b4 (finalized slot 15659392, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:22:10Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:15Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:20Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:24Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:29Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:35Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:40Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:45Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:50Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:54Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:22:59Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:23:18Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:23:25Z [honest-2 mainnet] job 0x771193b5572540c5 (finalized slot 15659392, 2 step(s) applied), open on this store, leaves it as job 0x80465760b9caa0b4 would (1 step(s) applied): joined
+2026-11-23T00:23:25Z [honest-2 mainnet] job 0x80465760b9caa0b4 (finalized slot 15659392) is open: its finish first
+[updater] mainnet fin 15659392 Finish                                refused   205 (NoJob) gas      6031 block  415 + 54.6s ce6c6f9a1fa50239ab743535bee6a7c399b1b2fa0210d69119ad1cc51fa9af4d
+2026-11-23T00:24:20Z [honest-2 mainnet] mainnet fin 15659392 Finish refused (exit Some(205), gas 6602, fee 52816, block 415): the program's exit 205: ce6c6f9a1fa50239ab743535bee6a7c399b1b2fa0210d69119ad1cc51fa9af4d nonce 80, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T00:24:50Z [honest-2 mainnet] job 0x9e5b1bab92de7e3c: finalized slot 15662400 root 0x4df808cf12ac200d4b3b3a38f906d40b0763997d4422e00a10189a6ebebdd143 (attested slot 15662464, signature slot 15662466, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15662400 Open                                  applied        gas   2224180 block  422 + 34.7s 038e27489277ae89d06e24d1193ba898c6b0a7d9e2bf3cd36e9a14e24f88ce40
+2026-11-23T00:25:25Z [honest-2 mainnet] mainnet fin 15662400 Open applied (exit None, gas 2228146, fee 17825168, block 422)
+2026-11-23T00:26:00Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15662400 (attested slot 15662464, signature slot 15662465), job 0x98b35a43e5cd4a19
+2026-11-23T00:26:00Z [honest-2 mainnet] job 0x98b35a43e5cd4a19 (finalized slot 15662400, 1 step(s) applied), open on this store, leaves it as job 0x9e5b1bab92de7e3c would (1 step(s) applied): joined
+2026-11-23T00:26:09Z [honest-2 mainnet] job 0x98b35a43e5cd4a19 (finalized slot 15662400, 1 step(s) applied), open on this store, leaves it as job 0x9e5b1bab92de7e3c would (1 step(s) applied): joined
+2026-11-23T00:26:15Z [honest-2 mainnet] job 0x98b35a43e5cd4a19 (finalized slot 15662400, 1 step(s) applied), open on this store, leaves it as job 0x9e5b1bab92de7e3c would (1 step(s) applied): joined
+2026-11-23T00:26:20Z [honest-2 mainnet] job 0x98b35a43e5cd4a19 (finalized slot 15662400, 1 step(s) applied), open on this store, leaves it as job 0x9e5b1bab92de7e3c would (1 step(s) applied): joined
+2026-11-23T00:26:38Z [honest-2 mainnet] not sent: job 0x98b35a43e5cd4a19 (finalized slot 15662400, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x9e5b1bab92de7e3c (finalized slot 15662400, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:27:23Z [honest-2 mainnet] job 0x98b35a43e5cd4a19 (finalized slot 15662400, 2 step(s) applied), open on this store, leaves it as job 0x9e5b1bab92de7e3c would (1 step(s) applied): joined
+2026-11-23T00:27:29Z [honest-2 mainnet] job 0x98b35a43e5cd4a19 (finalized slot 15662400, 2 step(s) applied), open on this store, leaves it as job 0x9e5b1bab92de7e3c would (1 step(s) applied): joined
+2026-11-23T00:27:40Z [honest-2 mainnet] job 0x98b35a43e5cd4a19 (finalized slot 15662400, 2 step(s) applied), open on this store, leaves it as job 0x9e5b1bab92de7e3c would (1 step(s) applied): joined
+2026-11-23T00:27:49Z [honest-2 mainnet] round 577: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:27:54Z [honest-2 mainnet] round 578: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:27:58Z [honest-2 mainnet] round 579: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:28:12Z [honest-2 mainnet] round 580: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:28:30Z [honest-2 mainnet] job 0xae9b2bc588861d5c: finalized slot 15663616 root 0x87db181139babf7a8ea8635eeaa6d3333f52f5a1344e4137708d52384f456d58 (attested slot 15663680, signature slot 15663682, 506 of 512 signers; advances; rotates the committees), served or confirmed by replay
+[updater] mainnet fin 15663616 Open                                  applied        gas   2305689 block  439 + 47.2s ad7ed0a966f51e26306bb661cacbab3cc6ae7b01ce5846dc0f9edb37acebe19a
+2026-11-23T00:29:17Z [honest-2 mainnet] mainnet fin 15663616 Open applied (exit None, gas 2310809, fee 18486472, block 439)
+2026-11-23T00:29:39Z [honest-2 mainnet] job 0xae9b2bc588861d5c (finalized slot 15663616) is open: its miller first
+[updater] mainnet fin 15663616 Miller                                applied        gas   3308028 block  445 + 57.8s af6a880f19fd370c90256f37f37d238f94caa02ae5ff2bef14bab04871caeed2
+2026-11-23T00:30:37Z [honest-2 mainnet] mainnet fin 15663616 Miller applied (exit None, gas 3308469, fee 26467752, block 445)
+2026-11-23T00:31:17Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15664192 (attested slot 15664263, signature slot 15664264), job 0x70ed40661c317626
+2026-11-23T00:31:17Z [honest-2 mainnet] job 0xae9b2bc588861d5c (finalized slot 15663616) is open: its finish first
+[updater] mainnet fin 15663616 Finish                                applied        gas   3728137 block  453 + 40.0s afc75f1210eba12113ae5c238a8a98c2a6a1bc23d6f30b1ef9f12dac559eef93
+2026-11-23T00:31:57Z [honest-2 mainnet] mainnet fin 15663616 Finish applied (exit None, gas 3728708, fee 29829664, block 453)
+2026-11-23T00:33:49Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15663232 (attested slot 15663315, signature slot 15663316), job 0x8452fb9f85929268
+2026-11-23T00:33:49Z [honest-2 mainnet] job 0x8452fb9f85929268 (finalized slot 15663232, 1 step(s) applied), open on this store, leaves it as job 0xbfce8444317ae578 would (0 step(s) applied): joined
+2026-11-23T00:33:58Z [honest-2 mainnet] job 0x8452fb9f85929268 (finalized slot 15663232, 1 step(s) applied), open on this store, leaves it as job 0xbfce8444317ae578 would (0 step(s) applied): joined
+2026-11-23T00:34:28Z [honest-2 mainnet] job 0x8452fb9f85929268 (finalized slot 15663232, 1 step(s) applied), open on this store, leaves it as job 0xbfce8444317ae578 would (0 step(s) applied): joined
+[updater] mainnet fin 15663232 Miller                                refused   81 (StepError::Phase) gas     22873 block  470 + 59.8s 16441a82b897a7e0c3afda3cb34f21e933a3632f3e802c82b246f12286b834c4
+2026-11-23T00:35:28Z [honest-2 mainnet] mainnet fin 15663232 Miller refused (exit Some(81), gas 23314, fee 186512, block 470): the program's exit 81: 16441a82b897a7e0c3afda3cb34f21e933a3632f3e802c82b246f12286b834c4 nonce 85, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T00:36:38Z [honest-2 mainnet] round 602: the sequencer and the follower disagree on the state of 2pviaZ3ba5s1hXW9JK2tCKYqyo1UyE7CmJqtRu1YmW6R@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:36:46Z [honest-2 mainnet] round 603: the sequencer and the follower disagree on the state of 2pviaZ3ba5s1hXW9JK2tCKYqyo1UyE7CmJqtRu1YmW6R@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:36:58Z [honest-2 mainnet] job 0x8452fb9f85929268 (finalized slot 15663232) is open: its adopt1 first
+[updater] mainnet fin 15663232 adopt 2/2                             applied        gas   3418169 block  484 + 38.8s 8ab072fddf3378152b3390f4d2c5cd98ceadd3533a7822f5cbc1efea86a855d5
+2026-11-23T00:37:37Z [honest-2 mainnet] mainnet fin 15663232 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 484)
+2026-11-23T00:59:27Z [honest-2 mainnet] job 0x8452fb9f85929268 (finalized slot 15663232) is open: its finish first
+[updater] mainnet fin 15663232 Finish                                refused   205 (NoJob) gas      6031 block  493 +242.3s 62753e1f2c45845e8bf500ae795ed31437556b9dc9262396d4df66d79d0aa485
+2026-11-23T01:03:29Z [honest-2 mainnet] mainnet fin 15663232 Finish refused (exit Some(205), gas 6537, fee 52296, block 493): the program's exit 205: 62753e1f2c45845e8bf500ae795ed31437556b9dc9262396d4df66d79d0aa485 nonce 87, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T01:03:40Z [honest-2 mainnet] job 0x296b3c5abf131b43: finalized slot 15672512 root 0x76b355f991b2bf9bb8c2c29256d19c3a97dee49b954ecc424a1e7c80f03e6f62 (attested slot 15672590, signature slot 15672592, 511 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] 0be9627cb060ec1f716861d34a2a4f599728473d8cd00c590bee4f79907379e4 moved from block 517 to block 495: the head was rewound
+[updater] mainnet fin 15672512 Open                                  applied        gas   2187850 block  495 +984.8s 0be9627cb060ec1f716861d34a2a4f599728473d8cd00c590bee4f79907379e4
+2026-11-23T01:20:06Z [honest-2 mainnet] mainnet fin 15672512 Open applied (exit None, gas 2191115, fee 17528920, block 495)
+2026-11-23T01:21:26Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15672512 (attested slot 15672590, signature slot 15672591), job 0x9fc591974e344f3e
+2026-11-23T01:21:27Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15672512 (attested slot 15672590, signature slot 15672592), job 0x296b3c5abf131b43
+2026-11-23T01:21:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 3 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:21:32Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 3 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:21:39Z [honest-2 mainnet] not sent: job 0x9fc591974e344f3e (finalized slot 15672512, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x296b3c5abf131b43 (finalized slot 15672512, 1 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T01:25:33Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:25:37Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:25:41Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:25:46Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:25:51Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:25:55Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:25:59Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:05Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:10Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:14Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:23Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:36Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:45Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:50Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:55Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:26:59Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:06Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:10Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:15Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:36Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:48Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:52Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:27:57Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:01Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:08Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:12Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:17Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:21Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:32Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:48Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:28:57Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:02Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:06Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:11Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:15Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:20Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:36Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:47Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:51Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:29:56Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:00Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:06Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:10Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:15Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:26Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:38Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:43Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:50Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:30:56Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:00Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:10Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:16Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:21Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:37Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:42Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:53Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:31:59Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:32:07Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:32:11Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:32:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:32:26Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:32:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:32:38Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:32:43Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:12Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:16Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:20Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:35Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:47Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:52Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:33:56Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:00Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:06Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:10Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:15Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:26Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:30Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:36Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:46Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:50Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:54Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:34:58Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:02Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:07Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:11Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:16Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:20Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:25Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:29Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:34Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:38Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:43Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:48Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:52Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:35:58Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:02Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:07Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:11Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:15Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:24Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:28Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:33Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:37Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:41Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:45Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:50Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:54Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:36:59Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:03Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:07Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:12Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:16Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:20Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:25Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:29Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:35Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:39Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:45Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:49Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:53Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:37:57Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:01Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:05Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:09Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:14Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:23Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:35Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:44Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:49Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:53Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:38:57Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:01Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:05Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:09Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:13Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:18Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:22Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:27Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:35Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:39Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:43Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:47Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:51Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:39:56Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:00Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:05Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:09Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:13Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:19Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:26Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:30Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:35Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:39Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:46Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:50Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:54Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:40:59Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:03Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:07Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:11Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:16Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:20Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:26Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:31Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:37Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:41Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:45Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:50Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:55Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:41:59Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:03Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:08Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:12Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:17Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:21Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:25Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:30Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:36Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:40Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:46Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:50Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:42:55Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:43:00Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:43:07Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:43:12Z [honest-2 mainnet] job 0x9fc591974e344f3e (finalized slot 15672512, 4 step(s) applied), open on this store, leaves it as job 0x296b3c5abf131b43 would (1 step(s) applied): joined
+2026-11-23T01:43:20Z [honest-2 mainnet] round 998: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T01:43:27Z [honest-2 mainnet] round 999: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T01:43:31Z [honest-2 mainnet] round 1000: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T01:43:37Z [honest-2 mainnet] job 0x4ca14d7cf651ed88: finalized slot 15682816 root 0x5ac5efad603912692d2a3a69459834316cf5ff9520b43a1cca870a1b879accb8 (attested slot 15682880, signature slot 15682882, 510 of 512 signers; advances; rotates the committees), served or confirmed by replay
+[updater] mainnet fin 15682816 Open                                  applied        gas   2198534 block  518 + 28.2s 72ae272b16d850a68ee1affea126ce7a6e04e3ab319d643084141ebfcf2bd809
+2026-11-23T01:44:06Z [honest-2 mainnet] mainnet fin 15682816 Open applied (exit None, gas 2202119, fee 17616952, block 518)
+2026-11-23T01:44:10Z [honest-2 mainnet] learned from another party's Open on chain: the update finalizing slot 15682816 (attested slot 15682880, signature slot 15682881), job 0x4720b6717bab4f7d
+2026-11-23T01:44:10Z [honest-2 mainnet] job 0x4720b6717bab4f7d (finalized slot 15682816, 1 step(s) applied), open on this store, leaves it as job 0x4ca14d7cf651ed88 would (1 step(s) applied): joined
+2026-11-23T01:44:10Z [honest-2 mainnet] job 0x4ca14d7cf651ed88 (finalized slot 15682816) is open: its miller first
+[updater] mainnet fin 15682816 Miller                                applied        gas   3308028 block  521 + 22.0s f5807ed9879973004d8a70d109ae2bfddcbbec92b537b9aa09152a8f9beade09
+2026-11-23T01:44:32Z [honest-2 mainnet] mainnet fin 15682816 Miller applied (exit None, gas 3308469, fee 26467752, block 521)
+2026-11-23T01:45:06Z [honest-2 mainnet] job 0x4720b6717bab4f7d (finalized slot 15682816) is open: its finish first
+[updater] mainnet fin 15682816 Finish                                applied        gas   3728137 block  527 +260.5s 95191cdfbe5eb45fabec7a1bf38b67b2f803ea2cd1f42ba998acf155490aa331
+2026-11-23T01:49:27Z [honest-2 mainnet] mainnet fin 15682816 Finish applied (exit None, gas 3728708, fee 29829664, block 527)
+2026-11-23T01:49:28Z [honest-2 mainnet] stopped at round 1008: {"chain":"mainnet","daemon":"honest-2","failed_rounds":0,"failing_sends":0,"finalized_slot":15672512,"held":[],"last_applied_utc":"2026-11-23T01:49:27Z","last_error":"the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF","last_failure":"","last_plan":"send mainnet fin 15682816 Finish","paused_until_round":0,"period":1913,"reasons":[],"round":1008,"rounds_without_progress":7,"sources_head_slot":15682816,"status":"ok","updated_utc":"2026-11-23T01:49:28Z"}

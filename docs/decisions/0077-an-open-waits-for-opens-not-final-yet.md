@@ -1,7 +1,7 @@
 # ADR 0077: An updater's `Open` waits for another party's `Open` in a block that is not final yet
 
 - **Date:** 23 December 2026
-- **Status:** accepted; built and tested in process; a run on a LEZ v0.4.1 sequencer under way
+- **Status:** accepted; built and tested, in process and in the runs of EVIDENCE row 361 on a LEZ v0.4.1 sequencer
 - **Requirements:** RFP-021 R.9
 
 ## Context

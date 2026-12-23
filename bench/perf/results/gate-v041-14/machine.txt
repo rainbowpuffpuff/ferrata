@@ -1,0 +1,10 @@
+date: 2026-11-23T03:56:24Z
+nproc --all: 20
+model name	: Intel(R) Core(TM) Ultra 7 265KF
+MemTotal:       131598596 kB
+load at the start: 80.15 61.90 65.02
+zone: LEZ v0.4.1 and a Logos Blockchain node 0.4.0, a block every 10 s; the sequencer's fee reserve on Bedrock 150 %
+bundle sha256 703ebe435f2c81ac37e4a641f6c816bb20ed4b84fffecc049ea89392c36d466d
+ferrata-updater sha256 c0fd5063c6bf6177ad07b1db59cb635706f73cc06cc356df2c946936a9639ee5
+GATE_ENTRIES=106 GATE_STEP=60 GATE_WINDOW=8 GATE_POLL=4 GATE_ADVERSARY=1 GATE_POLLS=4,4 GATE_COPIES=0 GATE_ADV_POLL=2 GATE_SWAP_KEYS=0 GATE_THIRD=0
+FAKETIME=-30d LD_PRELOAD=libfaketime.so.1 (libfaketime: every process's wall clock; monotonic clocks real: FAKETIME_DONT_FAKE_MONOTONIC=1)

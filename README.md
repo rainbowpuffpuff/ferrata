@@ -76,7 +76,7 @@ Limits:
 ## For reviewers: four links
 
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
-   requirements of RFP-021 and the 68 of RFP-022, **52 and 56 are shown** under our strict rule; 6 and 11 in part,
+   requirements of RFP-021 and the 68 of RFP-022, **54 and 56 are shown** under our strict rule; 4 and 11 in part,
    1 and 1 not yet, 0 and 0 wait on Logos (23 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
    the 166 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
@@ -227,7 +227,8 @@ The design notes specify these; there is no code for them here. In short; in ful
   can require, or anchoring to Ethereum's FFG finality: [docs/trust.md](docs/trust.md) §2.2, design only). Chains of
   EIP-2935 hops ([row 145](docs/EVIDENCE.md)) and the F.8 full-diff test ([row 152](docs/EVIDENCE.md)) are built.
 - **Rule (B):** the watchers' `monitor` reading attestations.
-- **Daemons:** the A3 gate's three daemons on a running sequencer. The relayer's, `monitor`'s and the attestor's
+- **Daemons:** the updater beside A3's adversary within our own limit on a running sequencer (honest refused / applied gas 0.53 against 0.10;
+  without the adversary it is met, [row 361](docs/EVIDENCE.md)). The relayer's, `monitor`'s and the attestor's
   modules reach LEZ through `lez_core` and Ethereum through `eth_rpc_module`, in one headless Logos Core beside a LEZ
   v0.4.1 zone we ran ([row 355](docs/EVIDENCE.md)).
 - **Logos modules:** Ethereum transactions through Logos Core's own modules beyond anvil and inside Basecamp (on anvil

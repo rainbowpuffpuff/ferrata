@@ -44,12 +44,12 @@ The design notes specify these; there is no code for them here:
   [`modules/results/verified-proxy-2026-11-14/`](../modules/results/verified-proxy-2026-11-14/README.md); not the bridge
   module's, the relayer's or the monitor's reads; the proxy serves no devnet and no `eth_getProof`, so storage proofs
   come unverified and the programs check them against a record; the private claim's private execution and proof are the LEZ wallet's: the module builds and checks
-  `ClaimPrivately`; the release's Groth16 wrap is the relayer's); the A3 gate's three daemons on a running
-  sequencer (`ferrata-updater` is built as a binary and as a Logos module that drives the same daemon with either
+  `ClaimPrivately`; the release's Groth16 wrap is the relayer's); A3's gate with its adversary within our own limit of
+  0.10 on a running sequencer (`ferrata-updater` is built as a binary and as a Logos module that drives the same daemon with either
   backend, `lez/updater/`, `modules/ferrata_updater_module`: the in-process LEZ chain, or a running LEZ sequencer
   through `lez/updater/sequencer/`'s library, which the module ran inside a headless Logos Core on a crown zone
-  following Sepolia, EVIDENCE row 104, and the binary for eight hours, row 99; the gate's three daemons run in
-  process, row 80);
+  following Sepolia, EVIDENCE row 104, and the binary for eight hours, row 99; the gate's
+  three daemons are within the limit in process, row 200, and past it on a sequencer, 0.5342, row 361);
 - the user's round trip on a LEZ sequencer through Logos Core's own modules: on a running LEZ sequencer and
   node (a devnet with the final programs, the vault on a local anvil) the private round trip has run through the
   `ferrata` tool's sequencer path and through the mini-app driving `ferrata_bridge_module` inside a headless

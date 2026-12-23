@@ -289,13 +289,13 @@ send-to-final time of a transaction (15.7 s over its 159 update transactions; P.
 the consuming transaction). An event in a block between two records' headers needs one EIP-2935 hop (about 223k
 execution gas more, P.1); LEZ ran a one-validator devnet with 10-s blocks. With the run's two outages included (the zone stopped when its
 Bedrock funds ran out) the median is 19.6 min and the p90 86.7 min. At a slower cadence the header wait grows: an
-operator updating once an hour adds up to 60 minutes to it (*derived*); deferral (R.10) adds a random share of the
-window: on a sequencer two daemons applied an update in 105 s (median; p90 106 s) without deferral, 126 s (p90 176 s)
+operator updating once an hour adds up to 60 minutes to it (*derived*); deferral (R.10) adds a daemon's
+wait for its turn. Before ADR 0078 (a random share of the window), on a sequencer, two daemons applied an update in 105 s (median; p90 106 s) without deferral, 126 s (p90 176 s)
 with a window of 8 rounds (nominally 32 s; rounds took 5.9–6.2 s) and 306 s (p90 576 s) with 30 rounds (nominally
 120 s; 4.6–4.8 s each), while the execution gas spent per revealed update fell from 16.0M to 8.1M and 4.6M, abandoned
 jobs and refused steps included (G5 revealed every 90 s, not 60, and 12 of its 17 updates were covered by a later
 update's job: much of the fall is updates skipped, not the window alone; [`perf-gate-sequencer.md`](../lez/results/perf-gate-sequencer.md); updates replayed
-81 to 122 times faster than the lab recorded them, about 40–60 times the design's hourly cadence, so jobs overlapped).
+81 to 122 times faster than the lab recorded them, about 40–60 times the design's hourly cadence, so jobs overlapped). Since ADR 0078 (window 8 blocks of 10 s; LEZ v0.4.1's own sequencer, [`perf-gate-sequencer-v041.md`](../lez/results/perf-gate-sequencer-v041.md)) two daemons applied an update in 102–150 s (medians of six runs of 106 updates, one a minute, less the chain's pauses).
 
 ### P.6 Off-chain compute
 

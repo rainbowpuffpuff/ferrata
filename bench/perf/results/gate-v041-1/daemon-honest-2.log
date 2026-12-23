@@ -1,0 +1,314 @@
+2026-11-22T23:18:13Z [sequencer] http://127.0.0.1:13042: head block 23, following to block 21 (final on Bedrock: true) in 16.3 s; payer 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh balance 19999915769568; records in <work>/v041-1/zone/gate/honest-2/state/ledger
+2026-11-22T23:18:13Z [honest-2 mainnet] instance 0x2fb72006428ae094f21dbbc4e15c0e22e02a927f93dcf92b22b63c1f8b6b707f of program 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF (checkpoint 0x4baa732e5dbdbe97932abcf62c7caccc1cba8e9c14118d153aea629e25a4abff); payer 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh; ledger sequencer
+2026-11-22T23:18:13Z [honest-2] /health and /metrics on http://127.0.0.1:9702
+[updater] mainnet Init                                               applied        gas    212965 block   29 + 26.5s 221a306e91f7f76199490df6a83558bde6a59b49121ae6049ca996244d7d0a1c
+2026-11-22T23:19:29Z [honest-2 mainnet] mainnet Init applied (exit None, gas 214906, fee 1719248, block 29)
+2026-11-22T23:20:22Z [honest-2 mainnet] round 26: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:20:26Z [honest-2 mainnet] round 27: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:20:31Z [honest-2 mainnet] round 28: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:20:35Z [honest-2 mainnet] round 29: the sequencer and the follower disagree on the state of 9byV9V3CbnrkiBS4S5MvcqfMXq2L6knCzAxt4fcdzXup@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+[updater] mainnet init adopt 2/2                                     applied        gas   3486600 block   40 + 20.4s f3abd7f68be550bc2ebf047a5aea1b38d0282fbccd0e46ccc7d6dedb5f3af7db
+2026-11-22T23:21:18Z [honest-2 mainnet] mainnet init adopt 2/2 applied (exit None, gas 3511752, fee 28094016, block 40)
+2026-11-22T23:21:47Z [honest-2 mainnet] job 0x996406f8ba2da632: finalized slot 15622144 root 0x7c279a5e7aee53514ad2ce373139ff36b50e26563ff53134e46cf57b57382433 (attested slot 15622208, signature slot 15622209, 511 of 512 signers; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15622144 Open                                  applied        gas   2184878 block   45 + 17.3s 831f761b679b76dd4bfc8d617cd2523f141b80b4adb7927aeaaf5be0874a4889
+2026-11-22T23:22:05Z [honest-2 mainnet] mainnet fin 15622144 Open applied (exit None, gas 2188156, fee 17505248, block 45)
+2026-11-22T23:22:17Z [honest-2 mainnet] job 0x996406f8ba2da632 (finalized slot 15622144) is open: its miller first
+[updater] mainnet fin 15622144 Miller                                applied        gas   3312355 block   48 + 19.6s cb0e5965d6c4caf710df03b13d724bb154053925d8a744b43b741137372d2d45
+2026-11-22T23:22:37Z [honest-2 mainnet] mainnet fin 15622144 Miller applied (exit None, gas 3312796, fee 26502368, block 48)
+2026-11-22T23:23:02Z [honest-2 mainnet] round 50: the sequencer and the follower disagree on the state of H8GYHuBS9TNjiJrnHjP3TCK1HMCohRCLWshEdA14ae9V@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:23:07Z [honest-2 mainnet] round 51: the sequencer and the follower disagree on the state of H8GYHuBS9TNjiJrnHjP3TCK1HMCohRCLWshEdA14ae9V@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:23:12Z [honest-2 mainnet] round 52: the sequencer and the follower disagree on the state of H8GYHuBS9TNjiJrnHjP3TCK1HMCohRCLWshEdA14ae9V@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:24:01Z [honest-2 mainnet] round 63: the sequencer and the follower disagree on the state of H8GYHuBS9TNjiJrnHjP3TCK1HMCohRCLWshEdA14ae9V@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:24:06Z [honest-2 mainnet] round 64: the sequencer and the follower disagree on the state of H8GYHuBS9TNjiJrnHjP3TCK1HMCohRCLWshEdA14ae9V@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:24:10Z [honest-2 mainnet] round 65: the sequencer and the follower disagree on the state of H8GYHuBS9TNjiJrnHjP3TCK1HMCohRCLWshEdA14ae9V@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:24:14Z [honest-2 mainnet] round 66: the sequencer and the follower disagree on the state of H8GYHuBS9TNjiJrnHjP3TCK1HMCohRCLWshEdA14ae9V@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:24:25Z [honest-2 mainnet] job 0x996406f8ba2da632 (finalized slot 15622144) is open: its finish first
+[updater] mainnet fin 15622144 Finish                                applied        gas   3698421 block   61 + 20.2s dae3b8080b1a474a20a9d3df6aa4636f69e386485ccb2b13def8d6d6c4549408
+2026-11-22T23:24:46Z [honest-2 mainnet] mainnet fin 15622144 Finish applied (exit None, gas 3698927, fee 29591416, block 61)
+2026-11-22T23:24:59Z [honest-2 mainnet] job 0x7b825a117d82e1eb: finalized slot 15629408 root 0x314184af7e07c0571afe85da966ae39fc81ef893416547e29a48cddd8415fce7 (attested slot 15629473, signature slot 15629474, 508 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15629408 Open                                  applied        gas   2249611 block   64 + 18.9s dcf8932259f7102b6e83947225e9e7da6e3d05bce8400fe69a959cbb3537e7e0
+2026-11-22T23:25:18Z [honest-2 mainnet] mainnet fin 15629408 Open applied (exit None, gas 2253947, fee 18031576, block 64)
+2026-11-22T23:26:18Z [honest-2 mainnet] job 0x7b825a117d82e1eb (finalized slot 15629408) is open: its miller first
+[updater] mainnet fin 15629408 Miller                                applied        gas   3308028 block   72 + 18.7s 11f28542b1e32c2d6b8bebfb0b0f24909132ef42b92c5c56777efc0149910215
+2026-11-22T23:26:37Z [honest-2 mainnet] mainnet fin 15629408 Miller applied (exit None, gas 3308469, fee 26467752, block 72)
+2026-11-22T23:27:06Z [honest-2 mainnet] job 0x7b825a117d82e1eb (finalized slot 15629408) is open: its finish first
+[updater] mainnet fin 15629408 Finish                                applied        gas   3728651 block   77 + 20.6s a6412b3cf10621a191279b30907efb13c63c45f83b143690e055b814179bd34f
+2026-11-22T23:27:26Z [honest-2 mainnet] mainnet fin 15629408 Finish applied (exit None, gas 3729222, fee 29833776, block 77)
+2026-11-22T23:28:03Z [honest-2 mainnet] round 99: the sequencer and the follower disagree on the state of BjMn38kdLVvfmJ33ubv9JnUwwEpFH8wnur2CfV1m4bQ9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:28:08Z [honest-2 mainnet] round 100: the sequencer and the follower disagree on the state of BjMn38kdLVvfmJ33ubv9JnUwwEpFH8wnur2CfV1m4bQ9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:28:12Z [honest-2 mainnet] round 101: the sequencer and the follower disagree on the state of BjMn38kdLVvfmJ33ubv9JnUwwEpFH8wnur2CfV1m4bQ9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:28:16Z [honest-2 mainnet] round 102: the sequencer and the follower disagree on the state of BjMn38kdLVvfmJ33ubv9JnUwwEpFH8wnur2CfV1m4bQ9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:28:32Z [honest-2 mainnet] round 105: the sequencer and the follower disagree on the state of BjMn38kdLVvfmJ33ubv9JnUwwEpFH8wnur2CfV1m4bQ9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:28:37Z [honest-2 mainnet] round 106: the sequencer and the follower disagree on the state of BjMn38kdLVvfmJ33ubv9JnUwwEpFH8wnur2CfV1m4bQ9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:28:41Z [honest-2 mainnet] round 107: the sequencer and the follower disagree on the state of BjMn38kdLVvfmJ33ubv9JnUwwEpFH8wnur2CfV1m4bQ9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+[updater] mainnet fin 15630592 Finish                                applied        gas   3728137 block   87 + 18.3s 98cf7ea8a3989f79515492fd80f3f11f8e856e915f67fd278ae5c02d7200cb92
+2026-11-22T23:29:06Z [honest-2 mainnet] mainnet fin 15630592 Finish applied (exit None, gas 3728708, fee 29829664, block 87)
+2026-11-22T23:29:23Z [honest-2 mainnet] round 112: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:29:28Z [honest-2 mainnet] round 113: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:29:32Z [honest-2 mainnet] round 114: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:29:52Z [honest-2 mainnet] round 118: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:29:57Z [honest-2 mainnet] round 119: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:30:01Z [honest-2 mainnet] round 120: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+[updater] mainnet fin 15630720 adopt 1/2                             refused   1 (code 1) gas    354350 block   97 + 24.0s 0a267a8575904dbcd42d486e54c667064807bee5a97efd677369df0649102084
+2026-11-22T23:30:51Z [honest-2 mainnet] mainnet fin 15630720 adopt 1/2 refused (exit Some(1), gas 379372, fee 3034976, block 97): the program's exit 1: 0a267a8575904dbcd42d486e54c667064807bee5a97efd677369df0649102084 nonce 28, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-22T23:31:02Z [honest-2 mainnet] round 127: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:31:07Z [honest-2 mainnet] round 128: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:31:11Z [honest-2 mainnet] round 129: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:31:15Z [honest-2 mainnet] round 130: the sequencer and the follower disagree on the state of 74JEyT3vPxa7NQTaSP2eTgKTVNcsxQdLeJsWsywJZYkp@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:31:21Z [honest-2 mainnet] job 0x8cdca538d5d98de0 (finalized slot 15630720) is open: its finish first
+[updater] mainnet fin 15630720 Finish                                applied        gas   3735641 block  103 + 23.9s f65afef79f6c77ecf799183ae51ddbe968d32bac5503026aacddbd5f96f4444f
+2026-11-22T23:31:44Z [honest-2 mainnet] mainnet fin 15630720 Finish applied (exit None, gas 3736212, fee 29889696, block 103)
+2026-11-22T23:32:11Z [honest-2 mainnet] round 137: the sequencer and the follower disagree on the state of HtJrHLEG5cUQFaxnmkmFW4FmmF3s8eiZFBkZJZeVc17z@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:32:15Z [honest-2 mainnet] round 138: the sequencer and the follower disagree on the state of HtJrHLEG5cUQFaxnmkmFW4FmmF3s8eiZFBkZJZeVc17z@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:32:21Z [honest-2 mainnet] round 139: the sequencer and the follower disagree on the state of HtJrHLEG5cUQFaxnmkmFW4FmmF3s8eiZFBkZJZeVc17z@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+[updater] mainnet fin 15632416 Miller                                applied        gas   3308028 block  111 + 19.2s 6399742747b9e19bc2dab00a31ac446abe1e7ab7019462b6f5e1a0cea4220915
+2026-11-22T23:33:05Z [honest-2 mainnet] mainnet fin 15632416 Miller applied (exit None, gas 3308469, fee 26467752, block 111)
+2026-11-22T23:33:12Z [honest-2 mainnet] round 145: the sequencer and the follower disagree on the state of HtJrHLEG5cUQFaxnmkmFW4FmmF3s8eiZFBkZJZeVc17z@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:33:16Z [honest-2 mainnet] round 146: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:33:21Z [honest-2 mainnet] round 147: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:33:36Z [honest-2 mainnet] job 0xe406359631802a9c: finalized slot 15632992 root 0xba917339c351210213ff3ed0a010bd1173cedc09a91ff64285852dfd8d188925 (attested slot 15633059, signature slot 15633060, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15632992 Open                                  refused   207 (JobExists) gas   2136695 block  116 + 22.7s f946890de30ca62acdada6ba3025c64383fab15a7d0ff66956552e253be3a95b
+2026-11-22T23:33:59Z [honest-2 mainnet] mainnet fin 15632992 Open refused (exit Some(207), gas 2139512, fee 17116096, block 116): the program's exit 207: f946890de30ca62acdada6ba3025c64383fab15a7d0ff66956552e253be3a95b nonce 31, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-22T23:34:03Z [honest-2 mainnet] job 0xe406359631802a9c (finalized slot 15632992) is open: its miller first
+[updater] mainnet fin 15632992 Miller                                applied        gas   3308028 block  119 + 22.6s 112905696acbaf6b0465b977b74fb797d5f960056fdefec39da091aab5f03df5
+2026-11-22T23:34:25Z [honest-2 mainnet] mainnet fin 15632992 Miller applied (exit None, gas 3308469, fee 26467752, block 119)
+2026-11-22T23:34:59Z [honest-2 mainnet] job 0xe406359631802a9c (finalized slot 15632992) is open: its finish first
+[updater] mainnet fin 15632992 Finish                                applied        gas   3728651 block  124 + 19.4s 2a954cdf744c0c279750a798d6384e515c5b7f3e3bb69eaf2573982da2e8f918
+2026-11-22T23:35:18Z [honest-2 mainnet] mainnet fin 15632992 Finish applied (exit None, gas 3729222, fee 29833776, block 124)
+2026-11-22T23:35:43Z [honest-2 mainnet] round 163: the sequencer and the follower disagree on the state of 2wteuKcRZnG3d9K2ARK5LUmrv6FS8tpEsV9V1LBvF8DZ@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:35:48Z [honest-2 mainnet] round 164: the sequencer and the follower disagree on the state of 2wteuKcRZnG3d9K2ARK5LUmrv6FS8tpEsV9V1LBvF8DZ@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:35:52Z [honest-2 mainnet] round 165: the sequencer and the follower disagree on the state of 2wteuKcRZnG3d9K2ARK5LUmrv6FS8tpEsV9V1LBvF8DZ@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:35:57Z [honest-2 mainnet] not sent: job 0x83a1e348b4676721 (finalized slot 15634208, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0x8cb5023ce0c484e6 (finalized slot 15634816, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-22T23:37:11Z [honest-2 mainnet] round 182: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:37:15Z [honest-2 mainnet] round 183: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:37:21Z [honest-2 mainnet] round 184: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:37:27Z [honest-2 mainnet] job 0x07ae8d258bfabb61: finalized slot 15635392 root 0x2f4a706ce473352cdae36c2489d51b73fb486e2572ebd11de363a9d0f5c6d822 (attested slot 15635465, signature slot 15635466, 512 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15635392 Open                                  applied        gas   2141533 block  139 + 18.5s 9629be0575b1b88e79e033deaa14f88332132ccc18b660a31931c93582116bb8
+2026-11-22T23:37:46Z [honest-2 mainnet] mainnet fin 15635392 Open applied (exit None, gas 2144333, fee 17154664, block 139)
+2026-11-22T23:38:02Z [honest-2 mainnet] job 0x07ae8d258bfabb61 (finalized slot 15635392) is open: its miller first
+[updater] mainnet fin 15635392 Miller                                applied        gas   3308028 block  143 + 23.0s f26f07e9299aded81f4b8abe8fa155458bd758c0a9b84f8a8e4ba94325c35302
+2026-11-22T23:38:25Z [honest-2 mainnet] mainnet fin 15635392 Miller applied (exit None, gas 3308469, fee 26467752, block 143)
+2026-11-22T23:39:07Z [honest-2 mainnet] job 0x07ae8d258bfabb61 (finalized slot 15635392) is open: its finish first
+[updater] mainnet fin 15635392 Finish                                applied        gas   3728651 block  149 + 18.7s 9885ef29789c6a0a0939358f9d4a1bba7698474eab328698abebdd8cdff50cf3
+2026-11-22T23:39:26Z [honest-2 mainnet] mainnet fin 15635392 Finish applied (exit None, gas 3729222, fee 29833776, block 149)
+2026-11-22T23:39:32Z [honest-2 mainnet] round 199: the sequencer and the follower disagree on the state of 3BYZ6s2y1oRda3gDUnW79QhpETzmPBHyCfjn9BMjDuk7@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:39:36Z [honest-2 mainnet] round 200: the sequencer and the follower disagree on the state of 3BYZ6s2y1oRda3gDUnW79QhpETzmPBHyCfjn9BMjDuk7@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:39:42Z [honest-2 mainnet] round 201: the sequencer and the follower disagree on the state of 3BYZ6s2y1oRda3gDUnW79QhpETzmPBHyCfjn9BMjDuk7@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:40:46Z [honest-2 mainnet] not sent: job 0x7a6348a2cec7b6c1 (finalized slot 15636608, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0x2edb4119968bff92 (finalized slot 15637216, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-22T23:41:23Z [honest-2 mainnet] round 223: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:41:28Z [honest-2 mainnet] round 224: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:41:32Z [honest-2 mainnet] round 225: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:41:36Z [honest-2 mainnet] round 226: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:41:52Z [honest-2 mainnet] round 229: the sequencer and the follower disagree on the state of 4z1epj1Z8hG7wXLfQ6psmUu4F8B6xXXCGCEYsMP9hZfD@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:41:56Z [honest-2 mainnet] not sent: job 0x6de3cbaab5810cad (finalized slot 15637792, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x48e23b5b7dda22ac (finalized slot 15638400, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-22T23:42:51Z [honest-2 mainnet] round 242: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:42:55Z [honest-2 mainnet] round 243: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:43:01Z [honest-2 mainnet] round 244: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:43:32Z [honest-2 mainnet] round 250: the sequencer and the follower disagree on the state of B2srtrbAvNMEKDUvHrGsLMPPy4nBr4GtY3GMY7Lmtqs6@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:43:36Z [honest-2 mainnet] round 251: the sequencer and the follower disagree on the state of B2srtrbAvNMEKDUvHrGsLMPPy4nBr4GtY3GMY7Lmtqs6@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:43:40Z [honest-2 mainnet] round 252: the sequencer and the follower disagree on the state of B2srtrbAvNMEKDUvHrGsLMPPy4nBr4GtY3GMY7Lmtqs6@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:43:58Z [honest-2 mainnet] not sent: job 0x90aa3f36b52dc42c (finalized slot 15638592, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0xf87e4cdd56279db5 (finalized slot 15639008, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-22T23:46:58Z [honest-2 mainnet] round 295: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:47:02Z [honest-2 mainnet] round 296: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:47:06Z [honest-2 mainnet] round 297: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:47:12Z [honest-2 mainnet] job 0xcb4e1feedd824217: finalized slot 15640800 root 0xce81cdc0381f4c4f0c8cb91b34591f60b97efa2de262ac52a2bd8e61f6d3ec78 (attested slot 15640865, signature slot 15640866, 506 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15640800 Open                                  applied        gas   2305710 block  198 + 25.4s 5e629042366834ac16f015cbde51d596ebe8e83b489c5ac01fdee40b7a493673
+2026-11-22T23:47:37Z [honest-2 mainnet] mainnet fin 15640800 Open applied (exit None, gas 2310834, fee 18486672, block 198)
+2026-11-22T23:47:51Z [honest-2 mainnet] round 301: the sequencer and the follower disagree on the state of 8NmnRmVUSvY3wXnj4VMQQ48ygyaTk7g2sHFBSU2s4MB2@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:47:55Z [honest-2 mainnet] round 302: the sequencer and the follower disagree on the state of 8NmnRmVUSvY3wXnj4VMQQ48ygyaTk7g2sHFBSU2s4MB2@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:48:01Z [honest-2 mainnet] round 303: the sequencer and the follower disagree on the state of 8NmnRmVUSvY3wXnj4VMQQ48ygyaTk7g2sHFBSU2s4MB2@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:48:23Z [honest-2 mainnet] round 308: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:48:27Z [honest-2 mainnet] round 309: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:48:31Z [honest-2 mainnet] round 310: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:48:35Z [honest-2 mainnet] round 311: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:49:05Z [honest-2 mainnet] job 0x37f3496d806ac563: finalized slot 15642016 root 0xda01ca28cc371cae2258c85f482979e45fc1e8e7242d8001118188dea9bf3c67 (attested slot 15642081, signature slot 15642082, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15642016 Open                                  applied        gas   2223478 block  209 + 20.9s 54eff1e5ef531ef4feb501c456e314ffc16ac66978cf23e97da5dda459673bce
+2026-11-22T23:49:26Z [honest-2 mainnet] mainnet fin 15642016 Open applied (exit None, gas 2227421, fee 17819368, block 209)
+2026-11-22T23:49:51Z [honest-2 mainnet] round 322: the sequencer and the follower disagree on the state of HUc7zEvACC6hgJJ7LLcK6TcyPDUwvFog5W4uQYrh3djJ@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:49:56Z [honest-2 mainnet] round 323: the sequencer and the follower disagree on the state of HUc7zEvACC6hgJJ7LLcK6TcyPDUwvFog5W4uQYrh3djJ@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:50:01Z [honest-2 mainnet] round 324: the sequencer and the follower disagree on the state of HUc7zEvACC6hgJJ7LLcK6TcyPDUwvFog5W4uQYrh3djJ@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:50:23Z [honest-2 mainnet] round 329: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:50:27Z [honest-2 mainnet] round 330: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:50:31Z [honest-2 mainnet] round 331: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:50:35Z [honest-2 mainnet] round 332: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:51:20Z [honest-2 mainnet] job 0x9c1c74e2d058cf31: finalized slot 15643200 root 0x4f8670116890a786f3fbfea3ee8301f31be21576005c10944ee4a1133026b805 (attested slot 15643266, signature slot 15643267, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15643200 Open                                  applied        gas   2224542 block  223 + 25.0s 78daa1540f706c5529423d7c45319ee81d7371eed07b480209487d42635ae84a
+2026-11-22T23:51:45Z [honest-2 mainnet] mainnet fin 15643200 Open applied (exit None, gas 2228512, fee 17828096, block 223)
+2026-11-22T23:51:52Z [honest-2 mainnet] round 343: the sequencer and the follower disagree on the state of CXcBdkgY68YS1Q6EWdSQ8dK5QgzwEQov1qGEudDQLqi9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:51:56Z [honest-2 mainnet] round 344: the sequencer and the follower disagree on the state of CXcBdkgY68YS1Q6EWdSQ8dK5QgzwEQov1qGEudDQLqi9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:52:01Z [honest-2 mainnet] round 345: the sequencer and the follower disagree on the state of CXcBdkgY68YS1Q6EWdSQ8dK5QgzwEQov1qGEudDQLqi9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:53:07Z [honest-2 mainnet] job 0x9c1c74e2d058cf31 (finalized slot 15643200) is open: its finish first
+[updater] mainnet fin 15643200 Finish                                refused   205 (NoJob) gas      6031 block  233 + 20.0s 7323408b855c6e712dedc82919234251dfadc9d255d655a8fe38f76e577701fa
+2026-11-22T23:53:27Z [honest-2 mainnet] mainnet fin 15643200 Finish refused (exit Some(205), gas 6602, fee 52816, block 233): the program's exit 205: 7323408b855c6e712dedc82919234251dfadc9d255d655a8fe38f76e577701fa nonce 40, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-22T23:53:58Z [honest-2 mainnet] job 0xd44d6e73ff5cdbbf: finalized slot 15644992 root 0x1c7c0e941681e483ea156c2c32d0dfc35799b760dbdcf76c6c3e672071b2429e (attested slot 15645057, signature slot 15645058, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15644992 Open                                  applied        gas   2222465 block  238 + 19.0s ee0a85cdcdd659ef3c69d6ef17544f0bee9405f96f88a02470b4e0374cb246a0
+2026-11-22T23:54:17Z [honest-2 mainnet] mainnet fin 15644992 Open applied (exit None, gas 2226427, fee 17811416, block 238)
+2026-11-22T23:54:38Z [honest-2 mainnet] job 0xd44d6e73ff5cdbbf (finalized slot 15644992) is open: its miller first
+[updater] mainnet fin 15644992 Miller                                applied        gas   3308028 block  242 + 20.0s ebe8f01a9e57cdc16fd613233fefbd25e2f4db1cc3ed7079dd3b79c21f700731
+2026-11-22T23:54:58Z [honest-2 mainnet] mainnet fin 15644992 Miller applied (exit None, gas 3308469, fee 26467752, block 242)
+2026-11-22T23:55:53Z [honest-2 mainnet] job 0xd44d6e73ff5cdbbf (finalized slot 15644992) is open: its finish first
+[updater] mainnet fin 15644992 Finish                                applied        gas   3728651 block  250 + 24.2s 3e08d69c0d1c647d2dac861fd6983e8ee50766c485c352e69ced86c6e6f9e408
+2026-11-22T23:56:18Z [honest-2 mainnet] mainnet fin 15644992 Finish applied (exit None, gas 3729222, fee 29833776, block 250)
+2026-11-22T23:57:02Z [honest-2 mainnet] round 395: the sequencer and the follower disagree on the state of GDL1KRbg7nVbXfKCzEHYSGEzGrCSpLapV6e8Hxsmn579@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:57:06Z [honest-2 mainnet] round 396: the sequencer and the follower disagree on the state of GDL1KRbg7nVbXfKCzEHYSGEzGrCSpLapV6e8Hxsmn579@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:57:10Z [honest-2 mainnet] round 397: the sequencer and the follower disagree on the state of GDL1KRbg7nVbXfKCzEHYSGEzGrCSpLapV6e8Hxsmn579@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:57:15Z [honest-2 mainnet] round 398: the sequencer and the follower disagree on the state of GDL1KRbg7nVbXfKCzEHYSGEzGrCSpLapV6e8Hxsmn579@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-22T23:57:55Z [honest-2 mainnet] not sent: job 0xb991f3d179e2e376 (finalized slot 15646720, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0x4da2198692002547 (finalized slot 15646816, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:00:13Z [honest-2 mainnet] round 437: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:00:17Z [honest-2 mainnet] round 438: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:00:21Z [honest-2 mainnet] round 439: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:00:25Z [honest-2 mainnet] round 440: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:00:43Z [honest-2 mainnet] round 444: the sequencer and the follower disagree on the state of 6qsgnuiKt4LVhYCihPjSWspdbVL9p4GmkEWoRQR4qyop@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:00:48Z [honest-2 mainnet] round 445: the sequencer and the follower disagree on the state of 6qsgnuiKt4LVhYCihPjSWspdbVL9p4GmkEWoRQR4qyop@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:00:52Z [honest-2 mainnet] round 446: the sequencer and the follower disagree on the state of 6qsgnuiKt4LVhYCihPjSWspdbVL9p4GmkEWoRQR4qyop@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:00:56Z [honest-2 mainnet] not sent: job 0x9f6e123673377641 (finalized slot 15648000, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x274987918e07a9af (finalized slot 15648608, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:01:32Z [honest-2 mainnet] round 455: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:01:37Z [honest-2 mainnet] round 456: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:01:41Z [honest-2 mainnet] round 457: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:01:55Z [honest-2 mainnet] job 0xebad30b29f3a3edd: finalized slot 15649216 root 0x6dca03597a5768ad0d0c80c4093ad2667e47020cd1db5fd0c5dea49296878d70 (attested slot 15649281, signature slot 15649282, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15649216 Open                                  applied        gas   2170324 block  286 + 22.8s 3df9755ede84857ed9ee69f2dd7ced6bf871017fe4604e8a373de0c79f6df454
+2026-11-23T00:02:18Z [honest-2 mainnet] mainnet fin 15649216 Open applied (exit None, gas 2173522, fee 17388176, block 286)
+2026-11-23T00:02:22Z [honest-2 mainnet] job 0xebad30b29f3a3edd (finalized slot 15649216) is open: its miller first
+[updater] mainnet fin 15649216 Miller                                applied        gas   3308028 block  289 + 23.2s 7eee9ec2039af088e00c06dac91069a2ba01889d7bcb8bf5abaf8248749d319e
+2026-11-23T00:02:45Z [honest-2 mainnet] mainnet fin 15649216 Miller applied (exit None, gas 3308469, fee 26467752, block 289)
+2026-11-23T00:03:06Z [honest-2 mainnet] job 0xebad30b29f3a3edd (finalized slot 15649216) is open: its finish first
+[updater] mainnet fin 15649216 Finish                                applied        gas   3728651 block  293 + 19.2s e9004dd0bfc47887b0a9946b034c7927bf6e578364220542ed3cf7f8e15be85a
+2026-11-23T00:03:25Z [honest-2 mainnet] mainnet fin 15649216 Finish applied (exit None, gas 3729222, fee 29833776, block 293)
+2026-11-23T00:03:29Z [honest-2 mainnet] job 0x4f6bb8df729daf26: finalized slot 15649792 root 0x62b951aa0d5cb66ec22fdc4e99978ae132e5617a524282b021172241adcb196d (attested slot 15649859, signature slot 15649860, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15649792 Open                                  refused   207 (JobExists) gas   2163626 block  295 + 16.6s 137031408d3a92a67c4b7205ed432d6d7562cdb3dd66498c7fa65a64de2d3e1a
+2026-11-23T00:03:46Z [honest-2 mainnet] mainnet fin 15649792 Open refused (exit Some(207), gas 2166817, fee 17334536, block 295): the program's exit 207: 137031408d3a92a67c4b7205ed432d6d7562cdb3dd66498c7fa65a64de2d3e1a nonce 47, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T00:04:37Z [honest-2 mainnet] job 0x4f6bb8df729daf26 (finalized slot 15649792) is open: its miller first
+[updater] mainnet fin 15649792 Miller                                applied        gas   3308028 block  302 + 19.5s 1e36667b3783c27f8a56ca1bba1344c49eded5377adc3070aca0c18a0e5634a7
+2026-11-23T00:04:57Z [honest-2 mainnet] mainnet fin 15649792 Miller applied (exit None, gas 3308469, fee 26467752, block 302)
+2026-11-23T00:05:42Z [honest-2 mainnet] round 489: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:05:46Z [honest-2 mainnet] round 490: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:05:50Z [honest-2 mainnet] round 491: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:05:54Z [honest-2 mainnet] round 492: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:06:13Z [honest-2 mainnet] round 496: the sequencer and the follower disagree on the state of A9EwGU6zePvuusyZYfmhTAB2dM89Tm35uGdmmJSEFuvv@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:06:17Z [honest-2 mainnet] round 497: the sequencer and the follower disagree on the state of A9EwGU6zePvuusyZYfmhTAB2dM89Tm35uGdmmJSEFuvv@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:06:21Z [honest-2 mainnet] round 498: the sequencer and the follower disagree on the state of A9EwGU6zePvuusyZYfmhTAB2dM89Tm35uGdmmJSEFuvv@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:07:01Z [honest-2 mainnet] not sent: job 0xfeccdf1db60e4861 (finalized slot 15651616, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0xc19d65c43c7dbd35 (finalized slot 15652192, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:08:13Z [honest-2 mainnet] round 523: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:08:18Z [honest-2 mainnet] round 524: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:08:22Z [honest-2 mainnet] round 525: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:08:27Z [honest-2 mainnet] job 0x213c9c1966f8f6a6: finalized slot 15652800 root 0x88240edc3c4bc400f17dbd13123b7e18995c05e85a8e1b882b3ff1de9df5487e (attested slot 15652869, signature slot 15652870, 511 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15652800 Open                                  applied        gas   2170022 block  325 + 17.6s d2490015f8474450373be8e8bf7142c9fe17cec8ef6167e054824a61e5f9b594
+2026-11-23T00:08:45Z [honest-2 mainnet] mainnet fin 15652800 Open applied (exit None, gas 2173220, fee 17385760, block 325)
+2026-11-23T00:09:06Z [honest-2 mainnet] job 0x213c9c1966f8f6a6 (finalized slot 15652800) is open: its miller first
+[updater] mainnet fin 15652800 Miller                                applied        gas   3308028 block  329 + 19.2s e2f84ee601fd8bac71a875e54fa9f49499b698db59319381606f6bf291ffc8d4
+2026-11-23T00:09:25Z [honest-2 mainnet] mainnet fin 15652800 Miller applied (exit None, gas 3308469, fee 26467752, block 329)
+2026-11-23T00:09:38Z [honest-2 mainnet] job 0x213c9c1966f8f6a6 (finalized slot 15652800) is open: its finish first
+[updater] mainnet fin 15652800 Finish                                applied        gas   3728651 block  332 + 19.9s 8239635e82330dd01f9389027ec329793cd5dacf2a3edd92cd7a9bc481fb5a99
+2026-11-23T00:09:57Z [honest-2 mainnet] mainnet fin 15652800 Finish applied (exit None, gas 3729222, fee 29833776, block 332)
+2026-11-23T00:10:58Z [honest-2 mainnet] job 0x9609f4852f0177fb: finalized slot 15654592 root 0x60da2f77c6af4e47b5329f6d19ecf0df93ede242d4a26c794244ce3b4a69aaa4 (attested slot 15654657, signature slot 15654658, 510 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15654592 Open                                  applied        gas   2196537 block  340 + 20.7s e49eb7006e203e6ab12b479e9341d04c25a2f601860e062065bb127b1cf71938
+2026-11-23T00:11:18Z [honest-2 mainnet] mainnet fin 15654592 Open applied (exit None, gas 2200095, fee 17600760, block 340)
+2026-11-23T00:11:32Z [honest-2 mainnet] round 551: the sequencer and the follower disagree on the state of 7ka9Xndn3RCf9a5Nr9asbTzxbmL7w1WcMuGbtCvRoip2@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:11:36Z [honest-2 mainnet] round 552: the sequencer and the follower disagree on the state of 7ka9Xndn3RCf9a5Nr9asbTzxbmL7w1WcMuGbtCvRoip2@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:11:40Z [honest-2 mainnet] round 553: the sequencer and the follower disagree on the state of 7ka9Xndn3RCf9a5Nr9asbTzxbmL7w1WcMuGbtCvRoip2@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:11:52Z [honest-2 mainnet] round 555: the sequencer and the follower disagree on the state of 7ka9Xndn3RCf9a5Nr9asbTzxbmL7w1WcMuGbtCvRoip2@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:11:57Z [honest-2 mainnet] round 556: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:12:01Z [honest-2 mainnet] round 557: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:12:06Z [honest-2 mainnet] job 0x157b852cd9aa0e5d: finalized slot 15654944 root 0x0f9fe57817f7dca99e588579ee93b345a2e1029ab8b8356f7afe9bb2c662465c (attested slot 15655016, signature slot 15655017, 509 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15654944 Open                                  applied        gas   2238771 block  347 + 18.6s 92e3a4cb6c370e50c2078ef4f4f2e7a25b9e7436d8a818b9338e0b6c39d1e03b
+2026-11-23T00:12:25Z [honest-2 mainnet] mainnet fin 15654944 Open applied (exit None, gas 2242789, fee 17942312, block 347)
+2026-11-23T00:12:29Z [honest-2 mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its miller first
+[updater] mainnet fin 15654944 Miller                                applied        gas   3312355 block  349 + 15.9s 5fd4ee4f51e933742b26a9b7137d873846d8f1139643daa674bd38fb37f1befa
+2026-11-23T00:12:45Z [honest-2 mainnet] mainnet fin 15654944 Miller applied (exit None, gas 3312796, fee 26502368, block 349)
+2026-11-23T00:13:07Z [honest-2 mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its adopt0 first
+[updater] mainnet fin 15654944 adopt 1/2                             applied        gas   3410975 block  353 + 18.7s 1dd91bc5ca3b077918f50c370e77af1de879fc459ad5b9a033de8e0fe600ff4d
+2026-11-23T00:13:25Z [honest-2 mainnet] mainnet fin 15654944 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 353)
+2026-11-23T00:13:29Z [honest-2 mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its adopt1 first
+[updater] mainnet fin 15654944 adopt 2/2                             applied        gas   3418169 block  355 + 15.7s 05158506fa1df52c74acc2982abffbb1289e164aba98912b671cf1a9b7f514a0
+2026-11-23T00:13:45Z [honest-2 mainnet] mainnet fin 15654944 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 355)
+2026-11-23T00:14:06Z [honest-2 mainnet] job 0x157b852cd9aa0e5d (finalized slot 15654944) is open: its finish first
+[updater] mainnet fin 15654944 Finish                                applied        gas   3737635 block  359 + 19.2s b281f8301b44e7b4fdf0ab2722d9be78da4216a6569d6ed24b8c7503bfbe91ef
+2026-11-23T00:14:25Z [honest-2 mainnet] mainnet fin 15654944 Finish applied (exit None, gas 3738206, fee 29905648, block 359)
+2026-11-23T00:14:32Z [honest-2 mainnet] round 571: the sequencer and the follower disagree on the state of 8QmgTKjiBTLHn7PeS2CKxECiTyncZ3n36zc1rgy14WAm@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:14:36Z [honest-2 mainnet] round 572: the sequencer and the follower disagree on the state of 8QmgTKjiBTLHn7PeS2CKxECiTyncZ3n36zc1rgy14WAm@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:14:41Z [honest-2 mainnet] round 573: the sequencer and the follower disagree on the state of 8QmgTKjiBTLHn7PeS2CKxECiTyncZ3n36zc1rgy14WAm@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:16:01Z [honest-2 mainnet] not sent: job 0x873bbaeb283d9440 (finalized slot 15655808, 2 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0x0db6dc265e8be219 (finalized slot 15656992, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:16:22Z [honest-2 mainnet] round 596: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:16:26Z [honest-2 mainnet] round 597: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:16:30Z [honest-2 mainnet] round 598: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:16:34Z [honest-2 mainnet] round 599: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:16:53Z [honest-2 mainnet] round 603: the sequencer and the follower disagree on the state of 5ciu5jKk3eEuS6UE5vxxivkkukra5j4JAa12KmUuviZ1@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:16:57Z [honest-2 mainnet] not sent: job 0x668a794c2bc34b82 (finalized slot 15656992, its account not readable now (a transaction of it not final yet)), open on this store, leads job 0x71e60a117561886d (finalized slot 15657600, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:18:23Z [honest-2 mainnet] round 624: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:18:27Z [honest-2 mainnet] round 625: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:18:31Z [honest-2 mainnet] round 626: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:18:35Z [honest-2 mainnet] round 627: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:18:55Z [honest-2 mainnet] job 0xc35fc98ff15a9987: finalized slot 15658816 root 0x08c98169037fc461d2cf45f886ba6cde51b6b362e6e9f4fd7eacbc377db5a98b (attested slot 15658881, signature slot 15658882, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15658816 Open                                  applied        gas   2224651 block  388 + 22.6s a76741b1b22a509f28365409760c85fc77a491d0894b6577ec46a0e43992561b
+2026-11-23T00:19:17Z [honest-2 mainnet] mainnet fin 15658816 Open applied (exit None, gas 2228619, fee 17828952, block 388)
+2026-11-23T00:19:39Z [honest-2 mainnet] job 0xc35fc98ff15a9987 (finalized slot 15658816) is open: its miller first
+[updater] mainnet fin 15658816 Miller                                applied        gas   3308028 block  392 + 18.8s 79ff3b28d306e1820645fcac1ef8b7143e13a17769a5233028516b289165b1e8
+2026-11-23T00:19:58Z [honest-2 mainnet] mainnet fin 15658816 Miller applied (exit None, gas 3308469, fee 26467752, block 392)
+2026-11-23T00:20:02Z [honest-2 mainnet] job 0xc35fc98ff15a9987 (finalized slot 15658816) is open: its finish first
+[updater] mainnet fin 15658816 Finish                                applied        gas   3728651 block  395 + 25.0s 384b247fe96778421382eb8afdbfa45c7711a5890e1767f5d53d649d896b5feb
+2026-11-23T00:20:27Z [honest-2 mainnet] mainnet fin 15658816 Finish applied (exit None, gas 3729222, fee 29833776, block 395)
+2026-11-23T00:20:42Z [honest-2 mainnet] round 640: the sequencer and the follower disagree on the state of 2LUbtNqSdRhmLQJ6BUskgRSvx2886Zm2gVNhbx2Htx4K@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:20:47Z [honest-2 mainnet] round 641: the sequencer and the follower disagree on the state of 2LUbtNqSdRhmLQJ6BUskgRSvx2886Zm2gVNhbx2Htx4K@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:20:51Z [honest-2 mainnet] round 642: the sequencer and the follower disagree on the state of 2LUbtNqSdRhmLQJ6BUskgRSvx2886Zm2gVNhbx2Htx4K@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:21:02Z [honest-2 mainnet] not sent: job 0xf3240fe70dc9aca5 (finalized slot 15659392, 1 step(s) applied, last moved 0 block(s) ago), open on this store, leads job 0x41ebba87912421f8 (finalized slot 15660000, 0 step(s) applied): waiting for it (at most 26 block(s) after it last moves)
+2026-11-23T00:23:08Z [honest-2 mainnet] round 668: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:23:13Z [honest-2 mainnet] round 669: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:23:17Z [honest-2 mainnet] round 670: the sequencer and the follower disagree on the state of Hzb48iGNtN3ckcg74ru5T1Red2hex7Fo17D3Te8VT1r9@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:23:40Z [honest-2 mainnet] job 0x21bfe645da6f26c8: finalized slot 15661216 root 0x431b33af8452e2d644377405e69d4f382182ab906f31461190ca24cb3401d70b (attested slot 15661281, signature slot 15661282, 509 of 512 signers; advances), served or confirmed by replay
+[updater] mainnet fin 15661216 Open                                  applied        gas   2224054 block  415 + 68.2s 80b547f6497e31555c66823030889b785b01bfd47a8e22df7cb9ceec127c62a3
+2026-11-23T00:24:48Z [honest-2 mainnet] mainnet fin 15661216 Open applied (exit None, gas 2228020, fee 17824160, block 415)
+2026-11-23T00:26:49Z [honest-2 mainnet] job 0x21bfe645da6f26c8 (finalized slot 15661216) is open: its miller first
+[updater] mainnet fin 15661216 Miller                                applied        gas   3308028 block  431 + 28.8s 1c37df350ee8c672be418ce71051ca21d04bdab136c58436be8254e8e14b56a8
+2026-11-23T00:27:18Z [honest-2 mainnet] mainnet fin 15661216 Miller applied (exit None, gas 3308469, fee 26467752, block 431)
+2026-11-23T00:28:57Z [honest-2 mainnet] job 0x21bfe645da6f26c8 (finalized slot 15661216) is open: its finish first
+[updater] mainnet fin 15661216 Finish                                applied        gas   3728651 block  440 + 90.1s fce0def8782d0e593126140b6bbd59d9b05d1af1ab822e74ba88fde7b695f394
+2026-11-23T00:30:27Z [honest-2 mainnet] mainnet fin 15661216 Finish applied (exit None, gas 3729222, fee 29833776, block 440)
+2026-11-23T00:30:58Z [honest-2 mainnet] job 0x7e7e2090ddc222f2: finalized slot 15665408 root 0x96df9511e4274b0b7f70858f4dbd9badfb228cf0001435486f97cadcfe545ebf (attested slot 15665474, signature slot 15665475, 509 of 512 signers; advances; rotates the committees), served or confirmed by replay
+[updater] mainnet fin 15665408 Open                                  refused   207 (JobExists) gas   2218196 block  450 + 46.8s 23068279fe4ffe15767ccb65c3a16af0e31f1609e322c864c0b5b2f4cbebc70f
+2026-11-23T00:31:46Z [honest-2 mainnet] mainnet fin 15665408 Open refused (exit Some(207), gas 2222162, fee 17777296, block 450): the program's exit 207: 23068279fe4ffe15767ccb65c3a16af0e31f1609e322c864c0b5b2f4cbebc70f nonce 64, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T00:32:15Z [honest-2 mainnet] job 0x7e7e2090ddc222f2 (finalized slot 15665408) is open: its miller first
+[updater] mainnet fin 15665408 Miller                                applied        gas   3308028 block  457 + 41.2s 10b73db664eeb5a4ca0815d0bd5ed62de0f79835cf395454f188df0d133bacc4
+2026-11-23T00:32:56Z [honest-2 mainnet] mainnet fin 15665408 Miller applied (exit None, gas 3308469, fee 26467752, block 457)
+2026-11-23T00:54:20Z [honest-2 mainnet] job 0x7e7e2090ddc222f2 (finalized slot 15665408) is open: its finish first
+[updater] mainnet fin 15665408 Finish                                applied        gas   3728137 block  463 + 48.4s 629d45382f3191eeab3feafe7f098ea38df8eb5a7296bec156ec58bfed5ff55e
+2026-11-23T00:55:09Z [honest-2 mainnet] mainnet fin 15665408 Finish applied (exit None, gas 3728708, fee 29829664, block 463)
+2026-11-23T00:55:37Z [honest-2 mainnet] job 0xc28550b481476a9e: finalized slot 15663232 root 0x5bd5c7450adb03520cb650f2e2cd3b336f90b5c394843a618326fbaae34a0273 (attested slot 15663315, signature slot 15663316, 511 of 512 signers; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15663232 Open                                  applied        gas   2184858 block  470 + 33.7s 0336a961290022f5025e38cf89f8d688c3a3b6ad51ed0dcfed970143189feea9
+2026-11-23T00:56:11Z [honest-2 mainnet] mainnet fin 15663232 Open applied (exit None, gas 2188136, fee 17505088, block 470)
+2026-11-23T00:57:16Z [honest-2 mainnet] round 823: the sequencer and the follower disagree on the state of BL2TB27E4kitE5ahmyy7tBeE18MJiu8AwhYFrNUuF9mN@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:57:27Z [honest-2 mainnet] round 824: the sequencer and the follower disagree on the state of BL2TB27E4kitE5ahmyy7tBeE18MJiu8AwhYFrNUuF9mN@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF
+2026-11-23T00:57:56Z [honest-2 mainnet] job 0xc28550b481476a9e (finalized slot 15663232) is open: its adopt0 first
+[updater] mainnet fin 15663232 adopt 1/2                             refused   1 (code 1) gas    354350 block  482 + 69.9s 27caa67828204410c7b79e1a16aae38ff0b87c1fb6ec472547c3b4f6ba51cf04
+2026-11-23T00:59:06Z [honest-2 mainnet] mainnet fin 15663232 adopt 1/2 refused (exit Some(1), gas 379372, fee 3034976, block 482): the program's exit 1: 27caa67828204410c7b79e1a16aae38ff0b87c1fb6ec472547c3b4f6ba51cf04 nonce 68, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T01:00:21Z [honest-2 mainnet] job 0xc28550b481476a9e (finalized slot 15663232) is open: its adopt1 first
+[updater] mainnet fin 15663232 adopt 2/2                             refused   84 (StepError::NoAdoption) gas    354622 block  493 + 54.3s 71872616b5a957491067f75f446e5bcab8a4c70a1fa8bc03b17299e14f61ff56
+2026-11-23T01:01:15Z [honest-2 mainnet] mainnet fin 15663232 adopt 2/2 refused (exit Some(84), gas 379644, fee 3037152, block 493): the program's exit 84: 71872616b5a957491067f75f446e5bcab8a4c70a1fa8bc03b17299e14f61ff56 nonce 69, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T01:03:10Z [honest-2 mainnet] job 0xc28550b481476a9e (finalized slot 15663232) is open: its finish first
+[updater] mainnet fin 15663232 Finish                                refused   205 (NoJob) gas      6031 block  504 + 25.6s 7b76c396dc79919d6912f12af8ab912e758dfd65a0bbb53ee437fe8aa59f684f
+2026-11-23T01:03:36Z [honest-2 mainnet] mainnet fin 15663232 Finish refused (exit Some(205), gas 6537, fee 52296, block 504): the program's exit 205: 7b76c396dc79919d6912f12af8ab912e758dfd65a0bbb53ee437fe8aa59f684f nonce 70, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T01:05:08Z [honest-2 mainnet] job 0x42c61618a25f0f55: finalized slot 15672512 root 0x76b355f991b2bf9bb8c2c29256d19c3a97dee49b954ecc424a1e7c80f03e6f62 (attested slot 15672590, signature slot 15672591, 511 of 512 signers; advances; rotates the committees; adopts the next committee), served or confirmed by replay
+[updater] mainnet fin 15672512 Open                                  refused   207 (JobExists) gas   2180383 block  514 + 41.4s 2b55f13123d691012aa5c2b52202dbce985ef9e1f2cbf47d463073f69cf4e59e
+2026-11-23T01:05:49Z [honest-2 mainnet] mainnet fin 15672512 Open refused (exit Some(207), gas 2183648, fee 17469184, block 514): the program's exit 207: 2b55f13123d691012aa5c2b52202dbce985ef9e1f2cbf47d463073f69cf4e59e nonce 71, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T01:06:01Z [honest-2 mainnet] job 0x42c61618a25f0f55 (finalized slot 15672512) is open: its miller first
+[updater] mainnet fin 15672512 Miller                                refused   81 (StepError::Phase) gas     22873 block  519 + 62.3s db27d5d4bfc4ea6f5ca75281565535da88740bce26e1cbb5f509563745d9a27b
+2026-11-23T01:07:05Z [honest-2 mainnet] mainnet fin 15672512 Miller refused (exit Some(81), gas 23314, fee 186512, block 519): the program's exit 81: db27d5d4bfc4ea6f5ca75281565535da88740bce26e1cbb5f509563745d9a27b nonce 72, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T01:07:36Z [honest-2 mainnet] job 0x42c61618a25f0f55 (finalized slot 15672512) is open: its adopt0 first
+[updater] mainnet fin 15672512 adopt 1/2                             applied        gas   3410975 block  527 + 50.2s 59166142b4e6155edac4fca91e6153376e26e3f390d336a7138f9cf89b7906df
+2026-11-23T01:08:26Z [honest-2 mainnet] mainnet fin 15672512 adopt 1/2 applied (exit None, gas 3435997, fee 27487976, block 527)
+2026-11-23T01:08:46Z [honest-2 mainnet] job 0x42c61618a25f0f55 (finalized slot 15672512) is open: its adopt1 first
+[updater] mainnet fin 15672512 adopt 2/2                             applied        gas   3418169 block  532 + 44.1s 967148b99aed23569ad3b8602048b8c6cca0678ebe4f5478caf1c407bc85fd06
+2026-11-23T01:09:30Z [honest-2 mainnet] mainnet fin 15672512 adopt 2/2 applied (exit None, gas 3443191, fee 27545528, block 532)
+2026-11-23T01:13:50Z [honest-2 mainnet] job 0x42c61618a25f0f55 (finalized slot 15672512) is open: its finish first
+[updater] 67ca54d6dc7f536ff3791127edf06a336f96405fa849f440eb5a2f16f7e8329f moved from block 561 to block 541: the head was rewound
+[updater] mainnet fin 15672512 Finish                                refused   205 (NoJob) gas      6031 block  541 +1021.1s 67ca54d6dc7f536ff3791127edf06a336f96405fa849f440eb5a2f16f7e8329f
+2026-11-23T01:30:51Z [honest-2 mainnet] mainnet fin 15672512 Finish refused (exit Some(205), gas 6602, fee 52816, block 541): the program's exit 205: 67ca54d6dc7f536ff3791127edf06a336f96405fa849f440eb5a2f16f7e8329f first included in block 561 of a head the sequencer rewound; nonce 75, gas limit 4800000, max fee 1000000000; the step was done or moot afterwards (another party's transaction came first)
+2026-11-23T01:30:57Z [honest-2 mainnet] job 0x4720b6717bab4f7d: finalized slot 15682816 root 0x5ac5efad603912692d2a3a69459834316cf5ff9520b43a1cca870a1b879accb8 (attested slot 15682880, signature slot 15682881, 510 of 512 signers; advances; rotates the committees), served or confirmed by replay
+[updater] mainnet fin 15682816 Open                                  applied        gas   2198534 block  545 + 40.1s dc34b03a10be365dd97be0d0333e6098e53534a9636df61c4dd46157fd1d37cf
+2026-11-23T01:31:37Z [honest-2 mainnet] mainnet fin 15682816 Open applied (exit None, gas 2202119, fee 17616952, block 545)
+2026-11-23T01:31:42Z [honest-2 mainnet] job 0x4720b6717bab4f7d (finalized slot 15682816) is open: its miller first
+[updater] mainnet fin 15682816 Miller                                applied        gas   3308028 block  549 + 37.9s 7b709198f35e03d49a5e5832e80e2ccd411705aa46cfb6953cde434cf252553c
+2026-11-23T01:32:20Z [honest-2 mainnet] mainnet fin 15682816 Miller applied (exit None, gas 3308469, fee 26467752, block 549)
+2026-11-23T01:33:14Z [honest-2 mainnet] job 0x4720b6717bab4f7d (finalized slot 15682816) is open: its finish first
+[updater] mainnet fin 15682816 Finish                                applied        gas   3728137 block  557 +261.9s a39b6b895513f5157be177a39593e59a6bb724006d9daca6d23dc8efacb6dd77
+2026-11-23T01:37:36Z [honest-2 mainnet] mainnet fin 15682816 Finish applied (exit None, gas 3728708, fee 29829664, block 557)
+2026-11-23T01:38:22Z [honest-2 mainnet] stopped at round 880: {"chain":"mainnet","daemon":"honest-2","failed_rounds":0,"failing_sends":0,"finalized_slot":15682816,"held":[],"last_applied_utc":"2026-11-23T01:37:36Z","last_error":"the sequencer and the follower disagree on the state of BL2TB27E4kitE5ahmyy7tBeE18MJiu8AwhYFrNUuF9mN@684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF","last_failure":"","last_plan":"deferred open","paused_until_round":0,"period":1914,"reasons":[],"round":880,"rounds_without_progress":9,"sources_head_slot":15682816,"status":"ok","updated_utc":"2026-11-23T01:38:22Z"}

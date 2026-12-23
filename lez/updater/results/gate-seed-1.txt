@@ -1,0 +1,17 @@
+gate	rounds	1115	seed	1	adversary	true	salt	
+mainnet	updates applied	108	jobs (with Init)	109	finalized slot	15684000
+sepolia	updates applied	138	jobs (with Init)	139	finalized slot	11608192
+honest-1	applied tx	195	refused tx	50	gas applied	588770911	gas refused	39315455	fee	5024690928	deferrals	1364
+honest-2	applied tx	190	refused tx	44	gas applied	587440935	gas refused	38917356	fee	5010866328	deferrals	1375
+adversary	applied tx	455	refused tx	78	gas applied	1432540464	gas refused	68976611	fee	12012136600	deferrals	0
+honest refused gas / applied gas	0.0665	(gate <= 0.10)
+honest-1 share of honest fees	0.5007	honest-2	0.4993	(gate 0.35-0.65 each)
+updates	246	adversary junk Opens	486	ledger transactions	1498
+join or wait	honest-1 rounds waited	0	joined	0	waits ended by a stall or the cap	0	honest-2 rounds waited	0	joined	0	waits ended by a stall or the cap	0
+jobs	completed	248	abandoned (applied steps, never completed, overtaken)	0	of them opened by an honest updater	0	opened in the block of the job that overtook it	0	with their Open alone applied	0
+honest-1	execution and storage gas in completed jobs	588770911	in abandoned jobs	0	on refused steps	39315455
+honest-2	execution and storage gas in completed jobs	587440935	in abandoned jobs	0	on refused steps	38917356
+adversary (refused: its junk Opens too)	execution and storage gas in completed jobs	1432540464	in abandoned jobs	0	on refused steps	271675734
+unfinished jobs (in flight at the end)	0	gas	0
+honest gas in abandoned jobs / in completed jobs	0.0000
+latency (rounds from the first round a finality update is served to the round whose block leaves the instance at least as fresh, inclusive)	covered	196	of	196	median	4.0	p90	9

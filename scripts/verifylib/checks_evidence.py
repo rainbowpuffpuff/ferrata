@@ -199,7 +199,9 @@ def evidence_rows_integ(ctx):
 
 GATE_100 = "lez/results/perf-gate-sequencer-100.md"
 GATE_JOIN = "lez/results/perf-gate-sequencer-join.md"
-GATE_OVERLAP = "lez/updater/results/gate-overlap.txt"
+GATE_OVERLAP = "lez/updater/results/before-adr-0078/gate-overlap.txt"
+GATE_V041 = "lez/results/perf-gate-sequencer-v041.md"
+GATE_OVERLAP_NOW, GATE_COPIES_NOW = "lez/updater/results/gate-overlap.txt", "lez/updater/results/gate-copies.txt"
 F13_FEES, F13_FEES_B1 = "e2e/both-halves/results/f13/fees.md", "e2e/both-halves/results/fees.md"
 F13_RT_STEPS, F13_PROOFS = "e2e/runs/f13-roundtrip-1/run/steps.tsv", "lez/results/f13/prove-bridge.md"
 # The F.13 row states ADR 0048's records (this tree's program); rows 277-278 keep ADR 0046's.
@@ -225,6 +227,19 @@ def _gate_runs(text: str) -> dict:
     return runs
 
 
+def _gate_v041(text: str) -> list:
+    """The header's table of the LEZ v0.4.1 gate record, a setting a row, each figure before and after ADR 0078
+    (test_perf_records.py holds the table to the runs' journals)."""
+    rows = []
+    for line in text.splitlines():
+        c = [x.strip() for x in line.strip("|").split("|")]
+        if line.startswith("| ") and len(c) == 8 and re.fullmatch(r"v041-\d+, v041-\d+", c[1]):
+            both = lambda x: tuple(x.split(" → "))
+            rows.append({"setting": c[0], "r9": both(c[2]), "share": both(c[3]), "latency": tuple(x.split(" / ")[0] for x in both(c[4])),
+                         "all": both(c[5]), "abandoned": both(c[6]), "again": both(c[7])})
+    return rows
+
+
 def _overlap(text: str) -> dict:
     """gate-overlap.txt: each gate's honest gas besides the completed jobs' over theirs, by its join-or-wait setting."""
     out = {}
@@ -244,11 +259,12 @@ def _span(values: list, unit: str = "") -> str:
     return f"{lo}{unit}" if lo == hi else f"{lo}–{hi}{unit}"
 
 
-@check(id="evidence-rows-final", family="docs", mode="offline", evidence=(275, 276, 277, 278, 279, 280, 281),
+@check(id="evidence-rows-final", family="docs", mode="offline", evidence=(275, 276, 277, 278, 279, 280, 281, 361),
        rows=("RFP-021 R.9", "RFP-021 R.10", "RFP-022 F.7", "RFP-022 F.13"),
-       title="EVIDENCE rows 275-281 and RFP-021 R.9, R.10, RFP-022 F.7, F.13: the figures listed below, as the records give them",
+       title="EVIDENCE rows 275-281, 361 and RFP-021 R.9, R.10, RFP-022 F.7, F.13: the figures listed below, as the records give them",
        what="the gate runs' A3 ratios, fee shares, abandoned jobs, gas over the completed jobs' and latency medians "
-            "(rows 275, 276; R.9, R.10), the in-process overlap gates (row 276, R.9), F.13's anonymity sets, round "
+            "(rows 275, 276; on LEZ v0.4.1, before and after ADR 0078, row 361, R.9, R.10), the in-process overlap "
+            "and copies gates (row 276, R.9), F.13's anonymity sets, round "
             "trip steps and proving times (rows 277, 278; F.13), F.7's ERC-20 payments, rotation threshold, replays "
             "refused and proving times (rows 279, 280; F.7), and the tests row 281 names. LIMIT (review r2 M-C1): only "
             "these; the rows' other figures (e.g. steps applied and refused per run, abandoned jobs' gas, the F.13 "
@@ -256,10 +272,10 @@ def _span(values: list, unit: str = "") -> str:
             "sha256) are held by no check of these documents: the f7-*, f13-* and perf-records checks hold the runs' "
             "own records, not these rows",
        against="the gate records' generated sections (test_perf_records.py holds them to the runs' journals), "
-               "gate-overlap.txt (CI's recorded.rs), the F.13 both-halves tables and round trip steps, the real-proof "
+               "gate-overlap.txt and gate-copies.txt (CI's recorded.rs), the F.13 both-halves tables and round trip steps, the real-proof "
                "record, the F.7 runs' vault checks and checkpoint attestor records (f7-* re-derive them), and the test "
                "sources",
-       inputs=(EVIDENCE_DOC, STATUS_DOC, GATE_100, GATE_JOIN, GATE_OVERLAP, F13_FEES, F13_FEES_B1, F13_RT_STEPS,
+       inputs=(EVIDENCE_DOC, STATUS_DOC, GATE_100, GATE_JOIN, GATE_OVERLAP, GATE_V041, GATE_OVERLAP_NOW, GATE_COPIES_NOW, F13_FEES, F13_FEES_B1, F13_RT_STEPS,
                F13_PROOFS, F13L_FEES, F13L_RT_STEPS, F13L_PROOFS, f"{F7_ERC20}/vault-checks.json", f"{F7_ROTATION}/checkpoint/attestor.json",
                f"{F7_ROTATION}/vault-checks.json", f"{F7_ERC20}/prover/done", f"{F7_ROTATION}/prover/done",
                "cli/wallet/src/deployed.rs", "cli/src/lez.rs", "e2e/runs/rc3-roundtrip-b1/run/steps.tsv",
@@ -297,25 +313,52 @@ def evidence_rows_final(ctx):
             pct = lambda v: f"{100 * v:.1f}%"
             _states(problems, "EVIDENCE row 276", _evidence_row(evidence, 276),
                     (f"{pct(with_policy)} with the policy, {pct(without)} without",))
-            _states(problems, "RFP-021 R.9", _status_row(status, "RFP-021", "R.9"),
-                    (f"{pct(with_policy)} of the completed jobs' gas besides", f"{pct(without)} without the policy"))
-        _states(problems, "RFP-021 R.9", _status_row(status, "RFP-021", "R.9"), (
-            f"A3's ratio {b[0]['ratio']} and {b[1]['ratio']}", f"{b[0]['abandoned']} and {b[1]['abandoned']} jobs abandoned",
-            f"all gas {b[0]['all']} and {b[1]['all']} times", f"all gas {_span([r['all'] for r in a])} times",
-            f"A3's ratio {_span([r['ratio'] for r in a])}", "275, 276"))
         if sum(int(r["abandoned"]) for r in a) != 1:
-            problems.append("RFP-021 R.9 says one job abandoned in four runs; the records say otherwise")
-        w8 = [before["gate-g6"], after["gate-g8"], after["gate-g10"]]
-        w30 = [before["gate-g7"], after["gate-g9"], after["gate-g11"]]
+            problems.append("EVIDENCE row 276: more than one job abandoned in its four runs")
+        lines.append(f"rows 275-276: A3's ratio {f(b + a, 'ratio')}, honest-1's share {f(b + a, 'share')}, abandoned "
+                     f"{f(b + a, 'abandoned')} ({GATE_100}, {GATE_JOIN}, {GATE_OVERLAP})")
+
+    # Row 361; R.9, R.10: the runs on LEZ v0.4.1, before and after ADR 0078
+    runs = _gate_v041(read(GATE_V041))
+    if len(runs) != 7 or any(len(r[k]) != 2 for r in runs for k in r if k != "setting") or "adversary" not in runs[6]["setting"]:
+        problems.append(f"{GATE_V041}: the header's table did not parse: {runs}")
+    else:
+        six, was, now = runs[:6], 0, 1
+        f = lambda key, i: " / ".join(r[key][i] for r in six)
+        span = lambda key, i: _span([r[key][i] for r in six])
+        jobs = lambda i: tuple(sum(int(r["again"][i].split(" of ")[j]) for r in six) for j in (0, 1))
+        lost = lambda i: sum(int(r["abandoned"][i]) for r in six)
+        secs = lambda i: _span([int(r["latency"][i]) for r in six]) + " s"
+        again, was_again = "{} of {}".format(*jobs(now)), "{} of {}".format(*jobs(was))
+        rc1 = re.search(r"the build of ADR 0049 took (\d+) to (\d+) s in the median", " ".join(read(GATE_V041).split("\n## Run", 1)[0].split()))
+        rc1 = f"{rc1.group(1)}–{rc1.group(2)} s" if rc1 else "?"  # LEZ v0.4.0-rc1: no pauses there
+        _states(problems, "EVIDENCE row 361", _evidence_row(evidence, 361), (
+            f"honest refused / applied gas {f('r9', now)}", f"honest-1's share of the fees {f('share', now)}",
+            f"{again} jobs finished by the daemon that finished the one before", f"{lost(now)} jobs abandoned",
+            f"all gas {span('all', now)} times the completed jobs'", f"Before it: {f('r9', was)}; {f('share', was)}",
+            f"; {was_again}; {lost(was)} abandoned; {span('all', was)}; {secs(was)}", f"without pauses: {rc1})",
+            f"latency median less the chain's pauses {secs(now)}.", f"{runs[6]['r9'][was]} before and {runs[6]['r9'][now]} after"))
+        word = {0: "no jobs", 1: "one job", 2: "two jobs", 3: "three jobs"}.get(lost(now), f"{lost(now)} jobs")
+        _states(problems, "RFP-021 R.9", _status_row(status, "RFP-021", "R.9"), (
+            f"honest refused gas / applied gas {span('r9', now)}", f"{word} abandoned, all gas {span('all', now)} times",
+            f"the same settings: {span('r9', was)}, {lost(was)} abandoned, {span('all', was)} times", f"to {runs[6]['r9'][now]}, past", "361"))
+        # the gates with join or wait and the chain's `Open`s read; not honest-1 alone, nor the one without the learning
+        on = [[v for k, v in _overlap(read(rel)).items() if k.startswith("None") and "alone" not in k and "no Opens" not in k]
+              for rel in (GATE_OVERLAP_NOW, GATE_COPIES_NOW)]
+        if [len(x) for x in on] != [1, 1]:
+            problems.append(f"{GATE_OVERLAP_NOW}, {GATE_COPIES_NOW}: not one gate each with join or wait ({on})")
+        else:
+            _states(problems, "RFP-021 R.9", _status_row(status, "RFP-021", "R.9"), (
+                f"{100 * on[0][0]:.2f}% of the completed jobs' gas besides, and {100 * on[1][0]:.2f}% where",))
+        fast, slow = six[1]["share"], six[2]["share"]
         _states(problems, "RFP-021 R.10", _status_row(status, "RFP-021", "R.10"), (
-            f"{b[0]['share']} and {b[1]['share']} without join or wait", f"{_span([r['share'] for r in a])} with it",
-            f"latency median {_span([r['latency'] for r in w8], ' s')} at window 8",
-            f"{_span([r['latency'] for r in w30], ' s')} at window 30",
-            f"({_span([r['share'] for r in b + a])};", "275, 276"))
-        if not all(float(r["share"]) > 0.5 for r in b + a):
-            problems.append("RFP-021 R.10 says honest-1 paid more than half in all six runs; the records say otherwise")
-        lines.append(f"rows 275-276, RFP-021 R.9, R.10: A3's ratio {f(b + a, 'ratio')}, honest-1's share "
-                     f"{f(b + a, 'share')}, abandoned {f(b + a, 'abandoned')} ({GATE_100}, {GATE_JOIN}, {GATE_OVERLAP})")
+            f"honest-1's share of the honest fees {span('share', now)}", f"it paid {fast[now]}, and with the polls swapped {slow[now]}",
+            f"(before ADR 0078 {fast[was]} and {slow[was]})", f"{again} jobs finished by the daemon that finished the one before ({was_again} before)",
+            f"latency median {secs(now)} at window 8, less the chain's pauses ({secs(was)} before, and {rc1} on",
+            "361"))
+        if not all(0.35 <= float(r["share"][now]) <= 0.65 and float(r["r9"][now]) <= 0.10 for r in six):
+            problems.append("RFP-021 R.9, R.10 are shown on A3's limits; a run of the record is past one")
+        lines.append(f"row 361, RFP-021 R.9, R.10: refused / applied {f('r9', now)}, honest-1's share {f('share', now)} ({GATE_V041})")
 
     # Rows 277, 278; F.13
     def set_before(rel):

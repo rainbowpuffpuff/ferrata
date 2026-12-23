@@ -1,0 +1,48 @@
+{
+ "revealed": 106,
+ "last": 106,
+ "per_port": {
+  "9601": {
+   "bootstrap": {
+    "requests": 1,
+    "bytes": 25875
+   },
+   "finality_update": {
+    "requests": 1732,
+    "bytes": 3983684
+   },
+   "updates": {
+    "requests": 1740,
+    "bytes": 55719832
+   }
+  },
+  "9603": {
+   "bootstrap": {
+    "requests": 1,
+    "bytes": 25875
+   },
+   "finality_update": {
+    "requests": 564,
+    "bytes": 1297403
+   },
+   "updates": {
+    "requests": 572,
+    "bytes": 18231323
+   }
+  },
+  "9602": {
+   "bootstrap": {
+    "requests": 1,
+    "bytes": 25875
+   },
+   "finality_update": {
+    "requests": 836,
+    "bytes": 1922684
+   },
+   "updates": {
+    "requests": 844,
+    "bytes": 25229426
+   }
+  }
+ }
+}

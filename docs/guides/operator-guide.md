@@ -323,61 +323,93 @@ two-hour cadence (§2).
   the sequencer, 9 of 9, [`perf-gate-sequencer.md`](../../lez/results/perf-gate-sequencer.md))
   ([`attestation.md`](../design/attestation.md) §4.4, codes as renumbered: 207 `JOB_EXISTS`, 52
   `NotNewer`, 205 `NO_JOB`).
-- **Deferral.** Each daemon waits a random share of a window `W`, re-checks the chain, then sends. The
-  design note gives the duplicate probability as `1 − (1 − Δ/W)^n` for block interval Δ and `n` daemons
-  ([`attestation.md`](../design/attestation.md) §9). `ferrata-updater` counts `W` in blocks, so `Δ/W` is `1/W`; with
-  LEZ's 10-s blocks ([`lez/lab/README.md`](../../lez/lab/README.md)) a window of `W` blocks is `W × 10` s:
+- **The strategy: whoever paid last goes last**
+  ([ADR 0078](../decisions/0078-the-updater-that-paid-last-goes-last.md), since 23 December 2026). A daemon sends a step
+  only once its turn in a window of `W` blocks (`policy.defer_window`, 8 unless set) has come, and reads the chain again
+  just before it sends:
 
-  | `W` | mean added latency of one step (about `W/2`) | `n` = 2 | 3 | 5 | 10 |
-  |---:|---:|---:|---:|---:|---:|
-  | 60 s | 30 s | 0.306 | 0.421 | 0.598 | 0.838 |
-  | 120 s | 60 s | 0.160 | 0.230 | 0.353 | 0.581 |
-  | 300 s | 150 s | 0.066 | 0.097 | 0.156 | 0.288 |
-  | 600 s | 300 s | 0.033 | 0.049 | 0.081 | 0.155 |
-  | 1,800 s | 900 s | 0.011 | 0.017 | 0.027 | 0.054 |
+  | Step | Who | Wait at `W` = 8 |
+  |---|---|---|
+  | `Open` | a daemon that did not finish the last job | 0–4 blocks |
+  | `Open` | the daemon that finished the last job | 6 or 7 blocks |
+  | a later step of a job | the daemon that sent the job's last step | none |
+  | a later step of a job | any other daemon | 6 or 7 blocks |
 
-  Derived by arithmetic from that formula. A duplicate costs the 2.2M step above.
-  `ferrata-updater` defers per step rather than per update: each (job, step) waits
-  `H(key, job, step) mod W` blocks (an `Open`, and a step of a job the daemon does not carry, counted from where a step
-  of that kind was first found due on the instance's state), `key` the daemon's own (so the wait differs per daemon and
-  per step), reads the job's account just before sending, and an updater continues the open job of the update it chose.
-  **The clock is the LEZ chain's height** ([ADR 0049](../decisions/0049-updater-turns-on-the-chains-height.md), since
-  27 November 2026): the newest block the daemon's reads reflect (the sequencer backend: its follower's last block, final
-  on Bedrock), the same for every operator reading the chain, and one no operator can bring sooner. A step falls due
-  when a block applies the previous step (or, for an `Open`, when an update is served, between two blocks), and a turn
-  is counted from the block after the daemon's previous reading (at most one block before its reading), so two daemons
-  polling at least once a block find a step a block made due at the same height and reach their turns at the heights
-  their draws give, however often each polls. An `Open` that falls due when an update is served is counted from the
-  block the daemon had read if it polls again before the next block, and from the next block if not: a daemon polling
-  once a block starts that count a block later than one polling several times a block about half the time, a bias
-  against the slower poller that no test or run here measures apart. Polling more often only notices a turn sooner,
-  within the
-  blocks between two readings: an operator polling less often than once a block notices some turns up to its poll
-  interval late, and counts a turn from the block after its previous reading (at most one block back), which can be
-  before the step fell due: reading every 1.5 blocks the two about cancel, reading every third block it notices late
-  more often than it gains and pays less (in process 0.329 against 0.671). An operator whose beacon sources serve a new
-  update sooner finds its `Open` due sooner, by as many blocks as they lead (not measured here: in every run below one
-  replay served both daemons at once). Before this, the window counted each daemon's own polling rounds, so an operator polling more often waited
-  fewer seconds and sent first more often (a daemon that never deferred, polling
-  every 2 s against 4, applied 93 of 99 steps: run G2 below). In process (`lez/updater/results/gate-polls.txt`, CI's
-  `recorded.rs`), honest updaters reading the chain three times and once a block pay 0.533 and 0.467 of the honest fees
-  (counted in rounds, as before: 0.847 and 0.153); one reading every 1.5 blocks against one reading twice a block pays
-  0.549 (the slower, here), one reading every third block 0.329; A3's whole gate with its adversary and the honest pair
-  reading once and three times a block meets A3's limits.
-  What still counts rounds is the failure handling (a step held after a refusal, the breaker, a demoted source), which
-  decides nothing between daemons whose steps land. Operators should poll at least once a block (`poll_secs` at most
-  the chain's block interval); the example configuration's 12 s, a beacon slot, is a little slower than LEZ's 10-s
-  blocks. The reads are of final blocks, and a newer block still stops a send: a step it holds has changed the account
-  the sequencer serves, which then no longer matches the one read, and before an `Open` the updater looks in the newer
-  blocks for another party's ([ADR 0077](../decisions/0077-an-open-waits-for-opens-not-final-yet.md)). So two daemons
-  collide only when both send into one block. It does not open a job, or send a step of one, while another job open on
-  the instance's store leads it (join or wait, below).
-- **The strategy's effect, measured on a running LEZ v0.4.0-rc1 sequencer** (21 and 26 November 2026;
-  [`perf-gate-sequencer.md`](../../lez/results/perf-gate-sequencer.md) for G2–G5,
+  So two daemons carry one job each in turn, each paying for the whole of it, and one takes over what the other leaves.
+  The instance counts its jobs, and a daemon's wait in the first row comes from how many others have finished since its own
+  last one. No two daemons share that number, so no two of them open a job in the same block; one with no job of its own
+  among the last five (`W/2 + 1`) draws its wait instead. A daemon that finished the last 8 jobs itself takes itself for
+  alone and opens at 0–4 blocks.
+- **How to set the window.** A longer one costs latency; one too short for the number of daemons lets two of them open one
+  job in the same block, which costs the loser 2.2M gas. By simulation of the rule
+  (`python3 -I bench/perf/turn_ties.py`), for `n` daemons that read every block:
+
+  | `W`, blocks | mean wait of the first `Open`, blocks, `n` = 2 / 3 / 5 / 10 | two or more in that block, `n` = 2 | 3 | 5 | 10 |
+  |---:|---|---:|---:|---:|---:|
+  | 8 | 2.0 / 1.1 / 0.4 / 0.1 | 0 | 0.01 | 0.21 | 0.65 |
+  | 12 | 3.0 / 2.0 / 0.8 / 0.2 | 0 | < 0.01 | 0.08 | 0.46 |
+  | 20 | 5.0 / 4.0 / 2.1 / 0.5 | 0 | < 0.01 | < 0.01 | 0.21 |
+  | 40 | 10.0 / 9.0 / 7.0 / 2.4 | 0 | 0 | < 0.01 | 0.01 |
+
+  Keep the default with up to three daemons; with more, set at least 4 blocks per operator. A block is 10 s on LEZ
+  ([`lez/lab/README.md`](../../lez/lab/README.md)).
+- **The clock is the LEZ chain's height** ([ADR 0049](../decisions/0049-updater-turns-on-the-chains-height.md)): the
+  newest block the daemon's reads reflect (the sequencer backend: its follower's last block, final on Bedrock), the same
+  for every operator reading the chain, and one no operator can bring sooner. A turn counts from the block after the
+  daemon's previous reading, at most one block before the reading that found the step due (an `Open`, and a step of a job
+  the daemon does not carry, from where a step of that kind was first found due on the instance's state). So polling more
+  often only notices a turn sooner, within the blocks between two readings, and between two daemons that does not move the
+  cost: in process (`lez/updater/results/gate-polls.txt`, CI's `recorded.rs`) honest updaters reading the chain three
+  times and once a block pay 0.485 and 0.515 of the honest fees, one reading every 1.5 blocks against one reading twice a block
+  0.493, one reading every third block 0.500 (0.329 before ADR 0078). Still poll at least once a block (`poll_secs` at
+  most the chain's block interval): a turn noticed late is an update applied late. An operator whose beacon sources serve
+  a new update sooner finds its `Open` due sooner, by as many blocks as they lead (not measured: one replay served both
+  daemons in every run below). The failure handling counts rounds, not blocks (a step held after a refusal, the breaker, a
+  demoted source); it decides nothing between daemons whose steps land.
+- **Join or wait** (`policy.join_wait_rounds`; [ADR 0047](../decisions/0047-updater-join-or-wait.md),
+  [`lez/updater/README.md`](../../lez/updater/README.md) item 7). Just before sending a step, the updater reads which
+  jobs are open on the instance's store, of the updates it was served or read from other parties' `Open`s on chain. A job
+  leads another when the chain holds more of its steps (so any open job leads an `Open`), at as many when its update is
+  newer. A leading copy of its own update (the same finalized header and adoption) it joins, sending that job's next step;
+  another leading job it waits for while the steps of jobs of its kind keep growing within `join_wait_rounds` blocks
+  (default `2 × defer_window + 10`), and on one state of the instance at most three times that. So a party that opens jobs
+  delays it a bounded time (85 blocks on a state at the defaults, with the turn that restarts when a wait ends). The
+  reads are of final blocks; a step in a newer block still stops a send, as it has changed the account the sequencer
+  serves, and before an `Open` the updater looks in the newer blocks for another party's
+  ([ADR 0077](../decisions/0077-an-open-waits-for-opens-not-final-yet.md)): two daemons collide only when both send into
+  one block. In process, with an update every 6 blocks and each step read back three blocks later, two updaters spend
+  0.06% of the completed jobs' gas besides with it, 7.5% without it (8 jobs
+  abandoned; [`gate-overlap.txt`](../../lez/updater/results/gate-overlap.txt)); with the two served different copies of
+  every update, 0.06% with the copies learned from the chain, 31.3% without
+  ([`gate-copies.txt`](../../lez/updater/results/gate-copies.txt)).
+- **The strategy's effect on gas, cost and latency, measured on a running LEZ v0.4.1 sequencer** (23 December 2026;
+  [`perf-gate-sequencer-v041.md`](../../lez/results/perf-gate-sequencer-v041.md), `bash bench/perf/gate-v041.sh`): two
+  honest daemons on 106 recorded mainnet updates, one every 60 s, window 8 blocks of 10 s, both polling every 4 s unless
+  the row says otherwise; one run a row. Latency: from an update's appearance to the first `Finish`, final on Bedrock,
+  that leaves the instance at least as fresh. Gas: all execution gas, abandoned jobs and refused steps included.
+
+  | run | latency median / p90 | execution gas per revealed update | all gas / completed jobs' | refused / applied (A3: at most 0.10) | honest-1's share of the honest fees (A3: 0.35–0.65) |
+  |---|---:|---:|---:|---:|---:|
+  | the default | 110 / 170 s | 6.9M | 1.000 | 0.0000 | 0.500 |
+  | honest-1 every 2 s, honest-2 every 6 s | 123 / 180 s | 6.4M | 1.000 | 0.0000 | 0.483 |
+  | honest-1 every 6 s, honest-2 every 2 s | 132 / 182 s | 6.4M | 1.001 | 0.0005 | 0.493 |
+  | both every 12 s | 150 / 230 s | 5.4M | 1.000 | 0.0000 | 0.467 |
+  | the payers swapped | 105 / 161 s | 6.9M | 1.000 | 0.0000 | 0.494 |
+  | honest-2 served copies | 102 / 161 s | 6.9M | 1.000 | 0.0000 | 0.490 |
+  | with A3's adversary | 82 / 130 s | 9.7M | 1.119 | 0.5342 | 0.558 |
+
+  The latencies leave out the chain's own pauses (none in these runs; a sequencer whose fee reserve on Bedrock is too
+  small stops for up to 20 minutes: the record). Whatever their polls, the two pay about half each, none of the 406 jobs
+  in the six runs finished by the one that finished the job before, and the refused gas is 0.0000–0.0005 of the applied
+  gas without the adversary; before ADR 0078 the same settings gave the daemon polling every 2 s against 6 s 0.672 of
+  the fees, refused gas of up to 0.0463 and latency medians of 222–319 s (145–165 s on LEZ v0.4.0-rc1, whose zones did
+  not pause: the table after next). **Three daemons** polling every 2, 4 and 6 s paid 0.319, 0.378 and 0.303, at 0.0255
+  refused / applied and a latency median of 112 s. **A3's adversary** sends every step the moment it is due and pays for
+  it: the honest daemons then race it for the steps left, and the ratio passes A3's limit.
+- **Earlier builds of the updater**, on a LEZ v0.4.0-rc1 sequencer. First each step waited a share of `W` polling rounds
+  (21 and 26 November 2026; [`perf-gate-sequencer.md`](../../lez/results/perf-gate-sequencer.md) for G2–G5,
   [`perf-gate-sequencer-100.md`](../../lez/results/perf-gate-sequencer-100.md) for G6 and G7,
-  `bash bench/perf/gate-sequencer.sh`): two honest daemons following recorded mainnet updates, configured to poll every 4 s, the window `W` in rounds. Latency: a
-  revealed finality update to the first `Finish`, final on Bedrock, that leaves the instance at least as fresh. Gas:
-  all execution gas, abandoned jobs (opened, then overtaken by another job) and refused steps included.
+  [`perf-gate-sequencer-join.md`](../../lez/results/perf-gate-sequencer-join.md) for G8–G11, with join or wait):
 
   | run | `W` (rounds; measured s per round) | reveal step | latency median / p90 | updates covered: own job / a later one | execution gas per revealed update | total / completed-job gas | honest waste: refused and abandoned / completed | A3's ratio: refused / applied | honest-1's fee share |
   |---|---|---:|---|---|---:|---:|---:|---:|---:|
@@ -392,7 +424,17 @@ two-hour cadence (§2).
   | G10: 106 updates, join or wait | 8 (5.8–6.1 s) | 60 s | 105 / 157 s | 65 / 31 | 7.7M | 1.088 | 0.088 | 0.0853 | 0.541 |
   | G11: 106 updates, join or wait | 30 (4.6–4.7 s) | 60 s | 326 / 595 s | 21 / 75 | 3.2M | 1.036 | 0.036 | 0.0358 | 0.577 |
 
-  With the turns on the chain's height (ADR 0049; 27 November 2026, one build, commit `860be342`;
+  A longer window costs latency and saves gas: fewer races, and intermediate updates skipped (a later update's job
+  covers them). G6 and G7 compare windows 8 and 30 at one reveal step over 106 updates each (A3's gate asks 100;
+  each run on its own box's build of the same sources): the median latency grows from 105 to 275 s, the execution gas
+  per revealed update falls from 8.9M to 4.1M, and both meet A3's two limits without its adversarial daemon (refused /
+  applied at most 0.10; each honest daemon's share 0.35–0.65). Caveats: G5's 90-s reveal step against 60 s confounds its
+  comparison with G3 and G4, and G2–G5 hold 11 to 42 jobs. Without join or wait most of the waste was abandoned jobs
+  (G6: 127.0M abandoned against 85.3M refused; G7: 72.7M against 13.7M): a daemon that lost a race opened a job for the
+  next update on the store the winner was about to change (`bench/perf/gate_abandoned.py`). With it one job was abandoned
+  in four runs.
+
+  Then each step waited a share of `W` blocks of the chain (ADR 0049; 27 November 2026, commit `860be342`;
   [`perf-gate-sequencer-r910.md`](../../lez/results/perf-gate-sequencer-r910.md)): window 8 blocks of 10 s, 106 updates
   revealed every 60 s, both honest daemons polling every 4 s unless the run says otherwise.
 
@@ -404,71 +446,19 @@ two-hour cadence (§2).
   | G25: the default | 60 s | 165 / 285 s | 41 / 55 | 5.2M | 1.059 | 0.059 | 0.0550 | 0.577 |
   | G26: the default | 60 s | 145 / 255 s | 44 / 52 | 5.4M | 1.048 | 0.048 | 0.0484 | 0.583 |
 
-  Polling every 2 s against 6 s (G22: 3.8 and, on average, 1.35 reads a block) left honest-1's share where equal polls
-  put it (G25, G26), in one run per setting with the fast poll on honest-1 (not swapped): honest-1 paid more than half
-  in each run where one replay served both daemons and no adversary ran (these, G6–G11), the same instance, updates and
-  keys repeating largely the same draws; with copies (G23) 0.498, beside the adversary (G24) 0.497. No run here reads
-  less often than once a block or at the example's 12 s. The latency at window 8 is longer than G10's (105 / 157 s), a
-  turn being a 10-s block rather than a round of about 6 s. With copies (G23) every abandoned job was left at its
-  `Open`,
-  opened before the other's `Open` was in a final block: 5 in the same block, 1 ambiguous, and 4 (0.017 of the completed
-  jobs' gas) once the other's block was published, which that build did not read (it does since ADR 0077); A3's ratio there counts refused steps only, and the duplicates show as abandoned gas (0.042). A3's
-  adversary (G24), never deferring and polling every 2 s, sent almost every step, and the honest daemons' few sends lost
-  their races: A3's ratio 0.9529, outside its limit.
-
-  A longer window costs latency and saves gas: fewer races, and intermediate updates skipped (a later update's job
-  covers them). G6 and G7 compare windows 8 and 30 at one reveal step over 106 updates each (A3's gate asks 100;
-  each run on its own box's build of the same sources): the median latency grows from 105 to 275 s, the execution gas
-  per revealed update falls from 8.9M to 4.1M, and both meet A3's two limits without its adversarial daemon (refused /
-  applied at most 0.10; each honest daemon's share 0.35–0.65). Caveats: the replay reveals updates 81 to 122 times
-  faster than the lab recorded them (one about every two hours, its session schedule), about 40–60 times the design's
-  hourly cadence, so jobs overlap more than in operation; G5's 90-s reveal step against
-  60 s confounds its comparison with G3 and G4, and G2–G5 hold 11 to 42 jobs, under A3's planned 100 updates. Most of
-  the waste at window 1 (G4: 111.1M abandoned against 50.0M refused) is abandoned jobs, at window 8 (G3) about half
-  (17.4M against 18.0M), and at 106 updates most of it at both windows (G6: 127.0M abandoned against 85.3M refused; G7:
-  72.7M against 13.7M): a daemon that lost a race opens a job for the next update on the store the winner is about to change. In
-  each of those abandoned jobs, the later of the two `Open`s was sent after the block of the earlier one was published
-  ([`perf-gate-sequencer-join.md`](../../lez/results/perf-gate-sequencer-join.md), `bench/perf/gate_abandoned.py`).
-- **Join or wait** (`policy.join_wait_rounds`, built since; [ADR 0047](../decisions/0047-updater-join-or-wait.md),
-  [`lez/updater/README.md`](../../lez/updater/README.md) item 7). Just before sending a step, the updater reads which jobs
-  of the updates it was served, or read from other parties' `Open`s on chain (ADR 0049), are open on the instance's
-  store. A job leads another when the chain holds more of its
-  steps (so any open job leads an `Open`), at as many when its update is newer. A leading copy of its own update (the
-  same finalized header and adoption) it joins, sending that job's next step; another leading job it waits for while the
-  steps of jobs of its kind keep growing within `join_wait_rounds` turns (blocks of the chain since ADR 0049; rounds on a
-  backend that gives no height; default `2 × defer_window + 10`); on one state of the instance it stops waiting three
-  times that after its first wait there, so join or wait adds at most 85 turns on a state at the defaults (with the turn that restarts when a wait ends), and a party that opens jobs delays it a
-  bounded time.
-  Two builds of it reran G6 and G7 on the sequencer, each built once for both windows
-  ([`perf-gate-sequencer-join.md`](../../lez/results/perf-gate-sequencer-join.md)): G8 and G9 the first (commit
-  `b9377f5f`: at as many steps the older update led, a failed read of another job ended the round, a wait that ended
-  did not restart the turn), G10 and G11 the final one (commit `39a87ce4`). In the four runs one job was abandoned (in
-  G10 two daemons opened the jobs of two updates in one block, neither able to read the other's; the one behind was not
-  continued, abandoned with its `Open` alone; 76, 30, 76 and 30 completed), every refused step shared its block with the
-  same step of the same job, applied, and all gas was 1.077, 1.022, 1.088 and 1.036 times the completed jobs' (A3's ratio 0.0770, 0.0222, 0.0853
-  and 0.0358; execution gas per revealed update 7.7M, 3.2M, 7.7M and 3.2M). Latency at window 8 was as
-  before (median 106 and 105 s against 105), at window 30 longer (341 and 326 s against 275): a daemon waits for
-  the other's job instead of racing a newer update. The job's opener now carries it and pays for it, so the fee share
-  varies more from run to run: honest-1's share 0.530, 0.617, 0.541 and 0.577 (A3: 0.35–0.65); at window 30 honest-1
-  opened 20 of the 29 jobs in G9 and 16 of 29 in G11 (G9's skew has no cause found). Each figure is one run. In process,
-  with updates revealed every 6 rounds, the gas two updaters spend besides the completed jobs' is 3.8% of theirs with
-  it (refused duplicates only) and 33.3% without it (29 jobs abandoned); one updater alone spends none besides
-  ([`lez/updater/results/gate-overlap.txt`](../../lez/updater/results/gate-overlap.txt)). A job's account is found by
-  its id, which hashes the whole update, `signature_slot` included, which the signature does not cover, and beacon
-  nodes serve different finality updates for one checkpoint: so each round the updater also reads the instance's
-  applied `Open`s from the chain and rebuilds the update each carries (ADR 0049), and finds the job another party opened
-  for a copy its own sources never served, joining it. In process, with one updater's sources serving every update
-  re-dated by a slot (`lez/updater/results/gate-copies.txt`), the gas besides the completed jobs' is held to A3's 10%
-  with it, against more without it; two copies' jobs opened in one block leave the one that does not lead with its
-  `Open` alone (`lez/updater/tests/copies.rs`).
-- **The acceptance run (measured, dev mode).** Two honest `ferrata-updater`s and one adversarial
-  updater, on the lab's 58 recorded updates (14 mainnet, 44 Sepolia; not the 100 planned: all that was recorded then), each round a block settled in a shuffled order, `W` = 8 rounds: every update
-  applied once; the honest updaters' gas on refused steps was **0.057–0.087** of their gas on applied
-  steps (gate ≤ 0.10) and their shares of the honest fees **0.39–0.47** and **0.53–0.61** (gate
-  0.35–0.65 each), in seven runs (four orders of the blocks' transactions, three other draws of the
-  deferral waits); the adversary raced a third of the due steps and sent 110 junk `Open`s at its own
-  cost; without it, 0.0284 and 0.48 / 0.52 (12 November, and the same on the merged tree of 13 November)
-  ([`lez/updater/README.md`](../../lez/updater/README.md)). On the grown record, 246 updates (108 mainnet, 138 Sepolia), the default run applies each once, refused gas 0.0752 of applied, shares 0.4841 / 0.5159, 1,101 rounds (`lez/updater/results/gate.txt`, written by CI's `lez/updater/tests/recorded.rs`).
+  The same build on LEZ v0.4.1 (runs 1 to 7 of the record above) left honest-1 with 0.440 to 0.672 of the honest fees,
+  the faster poller paying more both ways round: the reason for ADR 0078.
+- **The acceptance run (measured in process, dev mode).** Two honest `ferrata-updater`s and one adversarial updater,
+  each round a block settled in a shuffled order, `W` = 8. The adversary races a third of the due steps and sends junk
+  `Open`s, at its own cost. On the grown record, 246 updates (108 mainnet, 138 Sepolia), every update is applied once;
+  the honest updaters' gas on refused steps is **0.0663** of their gas on applied steps (gate ≤ 0.10) and their shares
+  of the honest fees **0.4769** and **0.5231** (gate 0.35–0.65 each), in 1,018 rounds (`lez/updater/results/gate.txt`,
+  written by CI's `lez/updater/tests/recorded.rs`). In six other draws (three orders of the blocks' transactions,
+  three of the daemons' waits) 0.0472–0.0802 and 0.4613–0.5027 for honest-1; without the adversary 0.0000 and 0.4991.
+  Before ADR 0078: 0.0752 and 0.4841 / 0.5159 in 1,101 rounds, and on the 58 updates recorded by 12 November (14
+  mainnet, 44 Sepolia; not the 100 planned) **0.057–0.087**, with shares of **0.39–0.47** and **0.53–0.61**, in seven
+  runs (four orders, three other draws), and 0.0284 and 0.48 / 0.52 without the adversary
+  ([`lez/updater/README.md`](../../lez/updater/README.md)).
 - **Joining another party's open job** is built in `ferrata-updater` (it reads the job's phase on
   chain and sends its next step), for the job of the update it chose and for a copy of it that leads (join or wait,
   above). **Not built**: clean-up of jobs whose final step fails (they stay, unapplied)

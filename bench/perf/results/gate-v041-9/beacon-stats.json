@@ -1,0 +1,34 @@
+{
+ "revealed": 106,
+ "last": 106,
+ "per_port": {
+  "9602": {
+   "bootstrap": {
+    "requests": 1,
+    "bytes": 25875
+   },
+   "finality_update": {
+    "requests": 486,
+    "bytes": 1117532
+   },
+   "updates": {
+    "requests": 494,
+    "bytes": 15496087
+   }
+  },
+  "9601": {
+   "bootstrap": {
+    "requests": 1,
+    "bytes": 25875
+   },
+   "finality_update": {
+    "requests": 1625,
+    "bytes": 3738056
+   },
+   "updates": {
+    "requests": 1633,
+    "bytes": 52200272
+   }
+  }
+ }
+}

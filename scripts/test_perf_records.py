@@ -903,36 +903,39 @@ class TestGateJoin(unittest.TestCase):
             self.assertEqual(guide.count(row), 1, row)
 
 
-class TestGateR910(unittest.TestCase):
-    """`lez/results/perf-gate-sequencer-r910.md` (RFP-021 R.9 and R.10 with the turns on the chain's height, ADR 0049):
-    a hand-written header, then `bench/perf/summarize_gate.py`'s output on the five runs, then
-    `bench/perf/gate_abandoned.py`'s, byte for byte. The runs are the ones the header describes, all on one build
-    (each `machine.txt`, `done.txt`, `reveals.tsv`, the daemons' configurations): `gate-g22` honest daemons polling
-    every 2 s and 6 s, `gate-g23` honest-2 served copies of every update (its signature slot moved by one), `gate-g24`
-    A3's adversary beside the two honest daemons, `gate-g25` and `gate-g26` the default. A3's two figures and limits,
-    the steps applied twice, every honest refused step's twin, the abandoned jobs, the turn clock (each daemon's last
-    `/metrics`) and the updates learned from the chain are recomputed here from the raw files."""
+class GateRecord:
+    """What the tests of a sequencer record with the turns on the chain's height share (`TestGateR910`, `TestGateV041`):
+    the record is a hand-written header, then `bench/perf/summarize_gate.py`'s output on its runs, then
+    `bench/perf/gate_abandoned.py`'s, byte for byte, and A3's figures, the steps applied twice, every honest refused
+    step's twin, the turn clock and the updates learned from the chain are recomputed from the runs' raw files.
+    `RUNS`, `DOC`, `TITLE`, `SETTINGS`, `FAKETIME`; `BUILDS`: a commit and the runs made on its build; `COPIES` and
+    `ADVERSARY`: the runs with copies and those with A3's adversary; `WHAT`: a run's words in the operator guide's
+    table, `HEADER_WHAT` those the record's header has in place of them."""
 
-    RUNS = ("gate-g22", "gate-g23", "gate-g24", "gate-g25", "gate-g26")
-    DOC = "lez/results/perf-gate-sequencer-r910.md"
-    BUILD = "860be342"
-    SETTINGS = {
-        "gate-g22": "GATE_ADVERSARY=0 GATE_POLLS=2,6 GATE_COPIES=0 GATE_ADV_POLL=2",
-        "gate-g23": "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=1 GATE_ADV_POLL=2",
-        "gate-g24": "GATE_ADVERSARY=1 GATE_POLLS=4,4 GATE_COPIES=0 GATE_ADV_POLL=2",
-        "gate-g25": "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=0 GATE_ADV_POLL=2",
-        "gate-g26": "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=0 GATE_ADV_POLL=2",
-    }
+    HEADER_WHAT = {}
+    #: runs in which one honest daemon paid more than A3's 65% of the honest fees, as the header states
+    SHARE_PAST_A3 = ()
+    #: per run, the honest refused steps whose applied twin came in the block before theirs (both sent before it)
+    TWINS_A_BLOCK_BEFORE = {}
+    #: per run, the revealed finality updates the instance had not reached when the run ended
+    NOT_COVERED = {}
+    AT_THE_LIMIT = ()  # runs stopped by their time limit, not by the last update
+    POLL = {}
+    #: whether `bench/perf/gate_pauses.py`'s output closes the record
+    PAUSES = False
+    #: further runs of the record, with other daemons than the two honest ones; the subclass checks them
+    ALSO = ()
 
     @classmethod
     def setUpClass(cls):
-        dirs = [f"bench/perf/results/{name}" for name in cls.RUNS]
+        dirs = [f"bench/perf/results/{name}" for name in cls.RUNS + cls.ALSO]
         run = lambda script, ds: subprocess.run([sys.executable, "-I", script, *ds], cwd=ROOT, capture_output=True,
                                                 encoding="utf-8", check=True).stdout
         cls.out = run("bench/perf/summarize_gate.py", dirs)
         cls.abandoned_out = run("bench/perf/gate_abandoned.py", dirs)
+        cls.pauses_out = "\n" + run("bench/perf/gate_pauses.py", dirs) if cls.PAUSES else ""
         cls.doc = rd(cls.DOC)
-        tail = cls.out + cls.abandoned_out
+        tail = cls.out + cls.abandoned_out + cls.pauses_out
         head = cls.doc[: len(cls.doc) - len(tail)] if cls.doc.endswith(tail) else ""
         cls.header = " ".join(head.split())
         sys.path.insert(0, str(ROOT / "bench" / "perf"))
@@ -940,8 +943,8 @@ class TestGateR910(unittest.TestCase):
         import io
         import summarize_gate
         with contextlib.redirect_stdout(io.StringIO()):
-            cls.keys = {name: summarize_gate.summarize(ROOT / d) for name, d in zip(cls.RUNS, dirs)}
-        cls.journals = {name: cls.journal(name) for name in cls.RUNS}
+            cls.keys = {name: summarize_gate.summarize(ROOT / d) for name, d in zip(cls.RUNS + cls.ALSO, dirs)}
+        cls.journals = {name: cls.journal(name) for name in cls.RUNS + cls.ALSO}
 
     def has(self, needle, count=1):
         n = self.header.count(needle)
@@ -971,36 +974,39 @@ class TestGateR910(unittest.TestCase):
         return int(re.search(rf"^ferrata_updater_{key}\{{[^}}]*\}} (\d+)$", m, re.M).group(1))
 
     def test_the_record_is_its_header_then_the_generators_output(self):
-        self.assertTrue(self.out.startswith("## Run `gate-g22`"))
-        self.assertTrue(self.abandoned_out.startswith("### Abandoned jobs of `gate-g22`"))
-        self.assertTrue(self.doc.endswith(self.out + self.abandoned_out))
-        self.assertTrue(self.header.startswith("# RFP-021 R.9 and R.10 with the turns on the chain's height"))
+        self.assertTrue(self.out.startswith(f"## Run `{self.RUNS[0]}`"))
+        self.assertTrue(self.abandoned_out.startswith(f"### Abandoned jobs of `{self.RUNS[0]}`"))
+        self.assertTrue(self.doc.endswith(self.out + self.abandoned_out + self.pauses_out))
+        self.assertTrue(self.header.startswith(self.TITLE))
         self.assertNotIn("## Run", self.header)
 
     def test_the_runs_are_the_ones_described(self):
         for name in self.RUNS:
             run = f"bench/perf/results/{name}"
             machine = rd(f"{run}/machine.txt")
-            self.assertIn(f"\nGATE_ENTRIES=106 GATE_STEP=60 GATE_WINDOW=8 GATE_POLL=4 {self.SETTINGS[name]}\n", machine)
-            self.assertIn("\nFAKETIME=-5d ", machine)
+            self.assertIn(f"\nGATE_ENTRIES=106 GATE_STEP=60 GATE_WINDOW=8 GATE_POLL={self.POLL.get(name, 4)} {self.SETTINGS[name]}\n",
+                          machine)
+            self.assertIn(f"\nFAKETIME={self.FAKETIME} ", machine)
             self.assertIn("FAKETIME_DONT_FAKE_MONOTONIC=1)", machine)
-            self.assertEqual(rd(f"{run}/done.txt"), "done=1\n")
+            self.assertEqual(rd(f"{run}/done.txt"), f"done={int(name not in self.AT_THE_LIMIT)}\n")
             kinds = [line.split("\t")[2] for line in rd(f"{run}/reveals.tsv").splitlines()[1:]]
             self.assertEqual((len(kinds), kinds.count("finality"), kinds.count("period")), (106, 96, 10))
-            want = ["honest-1", "honest-2"] + (["adversary"] if name == "gate-g24" else [])
+            want = ["honest-1", "honest-2"] + (["adversary"] if name in self.ADVERSARY else [])
             self.assertEqual(self.daemons(name), sorted(want))
             self.assertIn(f"updater sha256 {self.sha(name)};", rd(f"{run}/hook.log"))
-        shas = {self.sha(n) for n in self.RUNS}
-        self.assertEqual(len(shas), 1, "one build for the five runs")
-        self.has(f"(commit `{self.BUILD}`, updater sha256 `{shas.pop()[:8]}…`)")
-        polls = {d: re.search(r"poll_secs = (\d+)", rd(f"bench/perf/results/gate-g22/updater-{d}.toml")).group(1)
-                 for d in ("honest-1", "honest-2")}
-        self.assertEqual(polls, {"honest-1": "2", "honest-2": "6"})
-        adv = rd("bench/perf/results/gate-g24/updater-adversary.toml")
-        for line in ("defer_window = 1", "join_wait_rounds = 0", "poll_secs = 2"):
-            self.assertIn(f"\n{line}\n", adv)
-        for d in ("honest-1", "honest-2"):
-            self.assertNotIn("join_wait_rounds", rd(f"bench/perf/results/gate-g24/updater-{d}.toml"))
+            polls = [re.search(r"poll_secs = (\d+)", rd(f"{run}/updater-{d}.toml")).group(1) for d in ("honest-1", "honest-2")]
+            self.assertIn(f"GATE_POLLS={','.join(polls)} ", self.SETTINGS[name])
+        self.assertEqual(sorted(n for runs in self.BUILDS.values() for n in runs), sorted(self.RUNS))
+        for commit, runs in self.BUILDS.items():
+            shas = {self.sha(n) for n in runs}
+            self.assertEqual(len(shas), 1, f"one build for {runs}")
+            self.has(f"(commit `{commit}`, updater sha256 `{shas.pop()[:8]}…`)")
+        for name in self.ADVERSARY:
+            adv = rd(f"bench/perf/results/{name}/updater-adversary.toml")
+            for line in ("defer_window = 1", "join_wait_rounds = 0", "poll_secs = 2"):
+                self.assertIn(f"\n{line}\n", adv)
+            for d in ("honest-1", "honest-2"):
+                self.assertNotIn("join_wait_rounds", rd(f"bench/perf/results/{name}/updater-{d}.toml"))
 
     def test_the_reveals_are_the_recorded_updates_and_the_copies(self):
         import beacon_replay
@@ -1030,11 +1036,17 @@ class TestGateR910(unittest.TestCase):
             self.assertEqual(len(done), len(set(done)), f"{name}: a step applied twice")
             twins = {(r["job"], r["step"], r["block"]) for r in rows if r["status"] == "applied"}
             finishes = {(r["job"], r["block"]) for r in rows if r["status"] == "applied" and r["step"] == "finish"}
+            settled = {(r["job"], r["step"], r["block"]): r["t"] for r in rows if r["status"] == "applied"}
+            before = 0
             for r in (r for r in honest if r["status"] == "refused"):
                 if (r["job"], r["step"], r["block"]) in twins:
                     continue
+                if settled.get((r["job"], r["step"], r["block"] - 1), 0) >= r["t"]:
+                    before += 1
+                    continue
                 self.assertEqual((r["step"], r["exit"]), ("finish", "82"), f"{name}: a refused step without its twin: {r}")
                 self.assertTrue(any(b == r["block"] and j != r["job"] for j, b in finishes), r)
+            self.assertEqual(before, self.TWINS_A_BLOCK_BEFORE.get(name, 0), name)
 
     def test_the_turns_counted_the_chains_height(self):
         for name in self.RUNS:
@@ -1051,50 +1063,274 @@ class TestGateR910(unittest.TestCase):
         return len(ids), sum(1 for j in ids if j not in own)
 
     def test_the_copies_were_learned_from_the_chain(self):
-        learned = {d: self.metric("gate-g23", d, "updates_from_chain_total") for d in ("honest-1", "honest-2")}
-        for d in ("honest-1", "honest-2"):
-            n, other = self.learned_from("gate-g23", d)
-            self.assertEqual(n, learned[d], f"{d}: the log's lines against the metric")
-            self.assertGreater(other, 0, d)
-        for name in ("gate-g22", "gate-g24", "gate-g25", "gate-g26"):
+        for name in self.RUNS:
             for d in ("honest-1", "honest-2"):
-                self.assertEqual(self.metric(name, d, "updates_from_chain_total"), 0, f"{name} {d}: one replay, one copy")
+                learned = self.metric(name, d, "updates_from_chain_total")
+                if name not in self.COPIES:
+                    self.assertEqual(learned, 0, f"{name} {d}: one replay, one copy")
+                    continue
+                n, other = self.learned_from(name, d)
+                self.assertEqual(n, learned, f"{name} {d}: the log's lines against the metric")
+                self.assertGreater(other, 0, f"{name} {d}")
 
     def test_the_headers_figures(self):
         """Each figure the header states, rebuilt here from the records (summarize_gate's keys, the journals, the last
         `/metrics`), with A3's two limits asserted on the journals' own figures."""
-        what = {"gate-g22": "honest-1 polling every 2 s, honest-2 every 6 s", "gate-g23": "honest-2 served copies",
-                "gate-g24": "with A3's adversary", "gate-g25": "the default", "gate-g26": "the default"}
         for name in self.RUNS:
             k = self.keys[name]
-            if name == "gate-g24":
-                # A3's adversary on a sequencer: the honest daemons' ratio is outside A3's limit, as the header states.
+            if name in self.ADVERSARY and self.ADVERSARY_PAST_A3:
                 self.assertGreater(k["r9"], 0.10, name)
             else:
                 self.assertLessEqual(k["r9"], 0.10, name)
-            self.assertTrue(0.35 <= k["share"] <= 0.65, f"{name}: {k['share']:.3f}")
-            self.has(f"`{name}` ({what[name]}) **{k['r9']:.4f}** and honest-1's share **{k['share']:.3f}**")
+            self.assertEqual(0.35 <= k["share"] <= 0.65, name not in self.SHARE_PAST_A3, f"{name}: {k['share']:.3f}")
+            what = self.HEADER_WHAT.get(name, self.WHAT[name])
+            self.has(f"`{name}` ({what}) **{k['r9']:.4f}** and honest-1's share **{k['share']:.3f}**")
             self.has(f"`{name}` {k['lat_med']:.0f} / {k['lat_p90']:.0f} s ({k['own'] + k['later']} of 96 covered)")
-            self.assertEqual(k["own"] + k["later"], 96, name)
+            self.assertEqual(k["own"] + k["later"], 96 - self.NOT_COVERED.get(name, 0), name)
             self.has(f"`{name}` {k['mult']:.3f} ({k['abandoned']} job(s) abandoned)")
             opens = [sum(1 for r in self.journals[name] if r["daemon"] == d and r["step"] == "open" and r["status"] == "applied")
                      for d in ("honest-1", "honest-2")]
             self.has(f"`{name}` {opens[0]} / {opens[1]}")
-        (l1, o1), (l2, o2) = self.learned_from("gate-g23", "honest-1"), self.learned_from("gate-g23", "honest-2")
-        self.has(f"in `gate-g23` honest-1 read {l1} updates from `Open`s on chain, {o1} of them honest-2's, and honest-2 "
-                 f"{l2}, {o2} of them honest-1's (the others its own `Open`s of jobs it had left, forgotten and read back)")
+        for name in self.COPIES:
+            (l1, o1), (l2, o2) = self.learned_from(name, "honest-1"), self.learned_from(name, "honest-2")
+            self.has(f"in `{name}` honest-1 read {l1} updates from `Open`s on chain, {o1} of them honest-2's, and honest-2 "
+                     f"{l2}, {o2} of them honest-1's")
 
     def test_the_operator_guides_rows(self):
         guide = rd("docs/guides/operator-guide.md")
-        what = {"gate-g22": "honest-1 every 2 s, honest-2 every 6 s", "gate-g23": "honest-2 served copies",
-                "gate-g24": "with A3's adversary", "gate-g25": "the default", "gate-g26": "the default"}
         for name in self.RUNS:
             k = self.keys[name]
             gas = f"{k['total_gas'] / k['revealed'] / 1e6:.1f}M"
-            row = (f"| {name[5:].upper()}: {what[name]} | {k['reveal_step']:.0f} s | {k['lat_med']:.0f} / "
+            row = (f"| {name[5:].upper()}: {self.WHAT[name]} | {k['reveal_step']:.0f} s | {k['lat_med']:.0f} / "
                    f"{k['lat_p90']:.0f} s | {k['own']} / {k['later']} | {gas} | {k['mult']:.3f} | {k['waste']:.3f} | "
                    f"{k['r9']:.4f} | {k['share']:.3f} |")
             self.assertEqual(guide.count(row), 1, row)
+
+
+class TestGateR910(GateRecord, unittest.TestCase):
+    """`lez/results/perf-gate-sequencer-r910.md` (RFP-021 R.9 and R.10 with the turns on the chain's height, ADR 0049):
+    a hand-written header, then `bench/perf/summarize_gate.py`'s output on the five runs, then
+    `bench/perf/gate_abandoned.py`'s, byte for byte. The runs are the ones the header describes, all on one build
+    (each `machine.txt`, `done.txt`, `reveals.tsv`, the daemons' configurations): `gate-g22` honest daemons polling
+    every 2 s and 6 s, `gate-g23` honest-2 served copies of every update (its signature slot moved by one), `gate-g24`
+    A3's adversary beside the two honest daemons, `gate-g25` and `gate-g26` the default. A3's two figures and limits,
+    the steps applied twice, every honest refused step's twin, the abandoned jobs, the turn clock (each daemon's last
+    `/metrics`) and the updates learned from the chain are recomputed here from the raw files."""
+
+    RUNS = ("gate-g22", "gate-g23", "gate-g24", "gate-g25", "gate-g26")
+    DOC = "lez/results/perf-gate-sequencer-r910.md"
+    TITLE = "# RFP-021 R.9 and R.10 with the turns on the chain's height"
+    COPIES, ADVERSARY = ("gate-g23",), ("gate-g24",)
+    #: on a sequencer the honest daemons' ratio beside A3's adversary is outside A3's limit, as the header states
+    ADVERSARY_PAST_A3 = True
+    BUILDS, FAKETIME = {"860be342": RUNS}, "-5d"
+    SETTINGS = {
+        "gate-g22": "GATE_ADVERSARY=0 GATE_POLLS=2,6 GATE_COPIES=0 GATE_ADV_POLL=2",
+        "gate-g23": "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=1 GATE_ADV_POLL=2",
+        "gate-g24": "GATE_ADVERSARY=1 GATE_POLLS=4,4 GATE_COPIES=0 GATE_ADV_POLL=2",
+        "gate-g25": "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=0 GATE_ADV_POLL=2",
+        "gate-g26": "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=0 GATE_ADV_POLL=2",
+    }
+    WHAT = {"gate-g22": "honest-1 every 2 s, honest-2 every 6 s", "gate-g23": "honest-2 served copies",
+            "gate-g24": "with A3's adversary", "gate-g25": "the default", "gate-g26": "the default"}
+    HEADER_WHAT = {"gate-g22": "honest-1 polling every 2 s, honest-2 every 6 s"}
+
+
+class TestGateV041(GateRecord, unittest.TestCase):
+    """`lez/results/perf-gate-sequencer-v041.md` (RFP-021 R.9 and R.10 on LEZ v0.4.1): fifteen runs, each on a zone of
+    its own (`bench/perf/gate-v041.sh`), the same seven settings with two builds of the updater: `gate-v041-1` to `-7`
+    with every step's wait drawn from the whole window (ADR 0049), `gate-v041-8` to `-14` with the turns of ADR 0078. The
+    settings: the default; the polls 2 s and 6 s, and the same swapped; both every 12 s (the example configuration's);
+    the default with the two daemons' payers swapped; with copies; with A3's adversary. `gate-v041-15`: three honest
+    daemons, with the turns of ADR 0078."""
+
+    KINDS = (("the default", "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=0", 0),
+             ("honest-1 every 2 s, honest-2 every 6 s", "GATE_ADVERSARY=0 GATE_POLLS=2,6 GATE_COPIES=0", 0),
+             ("honest-1 every 6 s, honest-2 every 2 s", "GATE_ADVERSARY=0 GATE_POLLS=6,2 GATE_COPIES=0", 0),
+             ("both every 12 s", "GATE_ADVERSARY=0 GATE_POLLS=12,12 GATE_COPIES=0", 0),
+             ("the payers swapped", "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=0", 1),
+             ("honest-2 served copies", "GATE_ADVERSARY=0 GATE_POLLS=4,4 GATE_COPIES=1", 0),
+             ("with A3's adversary", "GATE_ADVERSARY=1 GATE_POLLS=4,4 GATE_COPIES=0", 0))
+    BEFORE, AFTER = (tuple(f"gate-v041-{i}" for i in r) for r in (range(1, 8), range(8, 15)))
+    RUNS = BEFORE + AFTER
+    WHAT = {n: k[0] for n, k in zip(RUNS, KINDS * 2)}
+    SETTINGS = {n: f"{k[1]} GATE_ADV_POLL=2 GATE_SWAP_KEYS={k[2]}" + (" GATE_THIRD=0" if i >= 7 else "")
+                for i, (n, k) in enumerate(zip(RUNS, KINDS * 2))}
+    POLL = {"gate-v041-11": 12}  # GATE_POLL: the daemons' polls are GATE_POLLS'; it sets how long the hook waits at the end
+    THREE, THREE_POLLS = "gate-v041-15", (2, 4, 6)
+    ALSO = (THREE,)
+    DOC = "lez/results/perf-gate-sequencer-v041.md"
+    PAUSES = True
+    TITLE = "# RFP-021 R.9 and R.10 on LEZ v0.4.1"
+    COPIES, ADVERSARY, ADVERSARY_PAST_A3 = ("gate-v041-6", "gate-v041-13"), ("gate-v041-7", "gate-v041-14"), True
+    BUILDS, FAKETIME = {"71780ccad": BEFORE, "3401d47f0": AFTER}, "-30d"
+    SHARE_PAST_A3, TWINS_A_BLOCK_BEFORE, NOT_COVERED = ("gate-v041-2",), {"gate-v041-3": 1}, {"gate-v041-4": 18}
+    AT_THE_LIMIT = ("gate-v041-4", "gate-v041-6")
+
+    @classmethod
+    def table(cls, keys, journals):
+        """The header's table: a setting a row, each figure before and after ADR 0078 (also what writes it)."""
+        import gate_pauses
+
+        def again(run):
+            done = sorted((r["block"], r["daemon"]) for r in journals[run] if r["step"] == "finish" and r["status"] == "applied")
+            return f"{sum(a[1] == b[1] for a, b in zip(done, done[1:]))} of {len(done)}"
+
+        rows = ["| setting | runs | refused / applied gas (at most 0.10) | honest-1's share of the fees (0.35 to 0.65) | "
+                "latency less the chain's pauses, median / p90 | all gas / completed jobs' | jobs abandoned | "
+                "jobs finished by the daemon that finished the one before |", "|---|---|---|---|---|---|---|---|"]
+        for kind, before, after in zip(cls.KINDS, cls.BEFORE, cls.AFTER):
+            ks, ps = [keys[r] for r in (before, after)], [gate_pauses.analyse(ROOT / "bench/perf/results" / r) for r in (before, after)]
+            both = lambda f: " → ".join(f(k) for k in ks)
+            rows.append(f"| {kind[0]} | {before[5:]}, {after[5:]} | {both(lambda k: format(k['r9'], '.4f'))} | "
+                        f"{both(lambda k: format(k['share'], '.3f'))} | "
+                        f"{' → '.join(format(p['net_med'], '.0f') + ' / ' + format(p['net_p90'], '.0f') + ' s' for p in ps)} | "
+                        f"{both(lambda k: format(k['mult'], '.3f'))} | {both(lambda k: str(k['abandoned']))} | {again(before)} → {again(after)} |")
+        return rows
+
+    @classmethod
+    def three(cls, keys, journals):
+        """The run with three daemons in figures: what each paid, who finished each job, the `Open`s refused."""
+        rows = journals[cls.THREE]
+        fees = {d: sum(r["fee"] for r in rows if r["daemon"] == d) for d in cls.daemons(cls.THREE)}
+        order = [d for _, d in sorted((r["block"], r["daemon"]) for r in rows if r["step"] == "finish" and r["status"] == "applied")]
+        opens = [r["block"] for r in rows if r["step"] == "open" and r["status"] == "refused"]
+        return dict(shares=[fees[d] / sum(fees.values()) for d in sorted(fees)], jobs=len(order), refused_opens=len(opens),
+                    again=sum(a == b for a, b in zip(order, order[1:])),
+                    threes=sum(len(set(order[i:i + 3])) == 3 for i in range(len(order) - 2)), of=len(order) - 2)
+
+    @classmethod
+    def statements(cls, keys, journals):
+        """The header's sentences with figures of several runs, or of the run with three daemons (also what writes them)."""
+        import gate_pauses
+        import gzip
+        results = ROOT / "bench/perf/results"
+        p = {r: gate_pauses.analyse(results / r) for r in cls.RUNS + cls.ALSO}
+        rewound = {r: gzip.decompress((results / r / "sequencer.log.gz").read_bytes()).decode(errors="replace").count("Head rewound")
+                   for r in cls.RUNS + cls.ALSO}
+        load = [float(re.search(r"^load at the start: ([\d.]+)", rd(f"bench/perf/results/{r}/machine.txt"), re.M).group(1))
+                for r in cls.RUNS + cls.ALSO]
+
+        def still(runs):
+            mins = [p[r]["still"] / 60 for r in runs]
+            if not sum(p[r]["pauses"] + rewound[r] for r in runs):
+                return "no pause of more than 60 s, and the sequencer never took its head back"
+            return (f"{sum(p[r]['pauses'] for r in runs)} pauses of more than 60 s, {min(mins):.0f} to {max(mins):.0f} min a run, the "
+                    f"longest {max(p[r]['longest'] for r in runs) / 60:.0f} min, and {sum(rewound[r] for r in runs)} times the "
+                    f"sequencer took its head back")
+
+        def minutes(run):
+            clock = [int(h) * 60 + int(m) + int(s) / 60 for h, m, s in re.findall(r"^\[(\d\d):(\d\d):(\d\d)\]", rd(f"bench/perf/results/{run}/hook.log"), re.M)]
+            return (clock[-1] - clock[0]) % 1440
+
+        took = [minutes(r) for r in cls.AFTER + cls.ALSO]
+        k, q, t = keys[cls.THREE], p[cls.THREE], cls.three(keys, journals)
+        a, b = (cls.ADVERSARY[0], cls.ADVERSARY[1])
+        six = cls.AFTER[:6]
+        jobs = {}  # (run, job) -> [fees of its applied steps, a period update's or not, who finished it]
+        for r in six:
+            for x in journals[r]:
+                if x["status"] == "applied" and not x["step"].startswith("init"):
+                    j = jobs.setdefault((r, x["job"]), [0, False, None])
+                    j[0] += x["fee"]
+                    j[1] |= x["step"].startswith("adopt")
+                    j[2] = x["daemon"] if x["step"] == "finish" else j[2]
+        cost = {kind: statistics.mean(f for f, period, who in jobs.values() if who and period == kind) for kind in (True, False)}
+        far = max(six, key=lambda r: abs(keys[r]["share"] - 0.5))
+        periods = [who for (r, _), (_, period, who) in jobs.items() if r == far and period and who]
+        rc1 = [gate_pauses.analyse(results / f"gate-g{n}") for n in (22, 25, 26)]
+        assert not any(x["pauses"] for x in rc1)
+        return {
+            "left": f"a period update's job costs {cost[True] / cost[False]:.2f} times a finality update's, and in `{far}`, the run furthest "
+                    f"from one half, honest-2 finished {periods.count('honest-2')} of the {len(periods)} period updates",
+            "rc1": f"the build of ADR 0049 took {min(x['net_med'] for x in rc1):.0f} to {max(x['net_med'] for x in rc1):.0f} s in the median and "
+                   f"{min(x['net_p90'] for x in rc1):.0f} to {max(x['net_p90'] for x in rc1):.0f} s at p90",
+            "load": f"load {min(load):.0f} to {max(load):.0f} at the runs' starts",
+            "pauses": f"Runs 1 to 7, with the default of 12 %: {still(cls.BEFORE)}. Runs 8 to 15, with 150 %: {still(cls.AFTER + cls.ALSO)}.",
+            "ends": f"Runs 8 to 15 ended by themselves, {min(took):.0f} to {max(took):.0f} minutes after their start.",
+            "adversary": f"`{a}` {keys[a]['r9']:.4f}, `{b}` {keys[b]['r9']:.4f}",
+            "three": f"refused / applied gas **{k['r9']:.4f}**, {t['refused_opens']} `Open`s refused; shares of the fees "
+                     f"**{t['shares'][0]:.3f}**, **{t['shares'][1]:.3f}** and **{t['shares'][2]:.3f}** (a third each would be 0.333); "
+                     f"{t['jobs']} jobs, {k['abandoned']} abandoned, {t['again']} finished by the daemon that finished the one before, "
+                     f"and {t['threes']} of the {t['of']} runs of three jobs in a row finished by three different daemons; latency less the "
+                     f"pauses {q['net_med']:.0f} s in the median and {q['net_p90']:.0f} s at p90, {k['own'] + k['later']} of 96 updates covered",
+        }
+
+    def test_the_headers_sentences(self):
+        for s in self.statements(self.keys, self.journals).values():
+            self.has(s)
+
+    def test_three_daemons(self):
+        """Three honest daemons of the same build on one zone: A3's ratio kept, no daemon left with much more or much less
+        than a third of the fees, nobody pays for two jobs in a row, nothing left uncovered, no step applied twice."""
+        name = self.THREE
+        run = f"bench/perf/results/{name}"
+        machine = rd(f"{run}/machine.txt")
+        self.assertIn("\nGATE_ENTRIES=106 GATE_STEP=60 GATE_WINDOW=8 GATE_POLL=4 GATE_ADVERSARY=0 GATE_POLLS=2,4 GATE_COPIES=0 "
+                      "GATE_ADV_POLL=2 GATE_SWAP_KEYS=0 GATE_THIRD=6\n", machine)
+        self.assertEqual((self.sha(name), rd(f"{run}/done.txt")), (self.sha(self.AFTER[0]), "done=1\n"))
+        daemons = ["honest-1", "honest-2", "honest-3"]
+        self.assertEqual(self.daemons(name), daemons)
+        polls = tuple(int(re.search(r"poll_secs = (\d+)", rd(f"{run}/updater-{d}.toml")).group(1)) for d in daemons)
+        self.assertEqual(polls, self.THREE_POLLS)
+        payers = {re.search(r"; payer (\w+) balance", rd(f"{run}/daemon-{d}.log")).group(1) for d in daemons}
+        self.assertEqual(len(payers), 3)
+        k, t = self.keys[name], self.three(self.keys, self.journals)
+        self.assertLessEqual(k["r9"], 0.10)
+        self.assertTrue(all(0.35 * 2 / 3 <= x <= 0.65 * 2 / 3 for x in t["shares"]), t["shares"])  # A3's band, for three
+        self.assertEqual((t["again"], k["twice"], k["own"] + k["later"]), (0, 0, 96))
+
+    def test_the_guides_window_table(self):
+        """The guide's table of windows is what `bench/perf/turn_ties.py` prints (the updater's turns, simulated)."""
+        out = subprocess.run([sys.executable, "-I", "bench/perf/turn_ties.py"], cwd=ROOT, capture_output=True, encoding="utf-8",
+                             check=True).stdout.splitlines()
+        guide = [line.strip() for line in rd("docs/guides/operator-guide.md").splitlines()]
+        self.assertEqual(guide.count(out[0]), 1)
+        self.assertEqual(guide[guide.index(out[0]):][:len(out)], out)
+
+    def test_the_headers_figures(self):
+        """The header's table is these records'; with ADR 0078 every run is within A3's limits (but for the adversary's
+        ratio) and nothing is left uncovered."""
+        table = self.table(self.keys, self.journals)
+        self.assertEqual([line for line in self.doc.splitlines() if line.startswith("|")][:len(table)], table)
+        for name in self.RUNS:
+            k = self.keys[name]
+            if name in self.AFTER:
+                self.assertTrue(0.35 <= k["share"] <= 0.65, f"{name}: {k['share']:.3f}")
+            self.assertEqual(k["r9"] <= 0.10, name not in self.ADVERSARY or not self.ADVERSARY_PAST_A3, f"{name}: {k['r9']:.4f}")
+            self.assertEqual(k["own"] + k["later"], 96 - self.NOT_COVERED.get(name, 0), name)
+        for name in self.COPIES:
+            (l1, o1), (l2, o2) = self.learned_from(name, "honest-1"), self.learned_from(name, "honest-2")
+            self.has(f"in `{name}` honest-1 read {l1} updates from `Open`s on chain, {o1} of them honest-2's, and honest-2 "
+                     f"{l2}, {o2} of them honest-1's")
+
+    def test_the_operator_guides_rows(self):
+        """The guide's table shows the runs of the updater as it is."""
+        import gate_pauses
+        guide = rd("docs/guides/operator-guide.md")
+        for name in self.AFTER:
+            k, p = self.keys[name], gate_pauses.analyse(ROOT / "bench/perf/results" / name)
+            row = (f"| {self.WHAT[name]} | {p['net_med']:.0f} / {p['net_p90']:.0f} s | {k['total_gas'] / k['revealed'] / 1e6:.1f}M | "
+                   f"{k['mult']:.3f} | {k['r9']:.4f} | {k['share']:.3f} |")
+            self.assertEqual(guide.count(row), 1, row)
+
+    def test_the_zone_and_the_payers(self):
+        """Every run on LEZ v0.4.1 with a node, from one bundle; the two payers the same in every run, swapped in one."""
+        bundles, payers = set(), {}
+        for name in self.RUNS + self.ALSO:
+            machine = rd(f"bench/perf/results/{name}/machine.txt")
+            reserve = "" if name in self.BEFORE else "; the sequencer's fee reserve on Bedrock 150 %"  # LEZ's default, 12 %, before
+            self.assertIn(f"\nzone: LEZ v0.4.1 and a Logos Blockchain node 0.4.0, a block every 10 s{reserve}\n", machine)
+            bundles.add(re.search(r"^bundle sha256 ([0-9a-f]{64})$", machine, re.M).group(1))
+        for name in self.RUNS:
+            payers[name] = tuple(re.search(r"; payer (\w+) balance", rd(f"bench/perf/results/{name}/daemon-{d}.log")).group(1)
+                                 for d in ("honest-1", "honest-2"))
+        self.assertEqual(len(bundles), 1)
+        first, second = payers["gate-v041-1"]
+        self.assertNotEqual(first, second)
+        for name in self.RUNS:
+            swapped = "GATE_SWAP_KEYS=1" in self.SETTINGS[name]
+            self.assertEqual(payers[name], (second, first) if swapped else (first, second), name)
 
 
 def g(n):

@@ -302,10 +302,12 @@ class EvidenceRowsFinal(TamperCase):
             ("docs/EVIDENCE.md", "A3's ratio 0.0770 / 0.0222 / 0.0853 / 0.0358", "A3's ratio 0.0770 / 0.0222 / 0.0835 / 0.0358",
              "EVIDENCE row 276"),
             ("docs/EVIDENCE.md", "honest-1's fee share 0.522 / 0.521", "honest-1's fee share 0.522 / 0.512", "EVIDENCE row 275"),
-            ("docs/requirements-status.md", "but 23 and 15 jobs abandoned", "but 24 and 15 jobs abandoned", "RFP-021 R.9"),
-            ("docs/requirements-status.md", "all gas 1.022–1.088 times", "all gas 1.022–1.089 times", "RFP-021 R.9"),
-            ("docs/requirements-status.md", "0.530–0.617 with it", "0.530–0.618 with it", "RFP-021 R.10"),
-            ("docs/requirements-status.md", "275–341 s at window 30", "275–342 s at window 30", "RFP-021 R.10"),
+            ("docs/requirements-status.md", "honest refused gas / applied gas 0.0000–0.0005", "honest refused gas / applied gas 0.0000–0.0006", "RFP-021 R.9"),
+            ("docs/requirements-status.md", "abandoned, all gas 1.000–1.001", "abandoned, all gas 1.000–1.002", "RFP-021 R.9"),
+            ("docs/requirements-status.md", "with the polls swapped 0.493", "with the polls swapped 0.494", "RFP-021 R.10"),
+            ("docs/requirements-status.md", "latency median 102–150", "latency median 102–151", "RFP-021 R.10"),
+            ("docs/EVIDENCE.md", "honest-1's share of the fees 0.500 / 0.483 / 0.493 / 0.467 / 0.494 / 0.490",
+             "honest-1's share of the fees 0.500 / 0.483 / 0.493 / 0.467 / 0.494 / 0.491", "EVIDENCE row 361"),
             ("docs/requirements-status.md", "(6 and 6; 3 and 3 before ADR 0046)", "(6 and 5; 3 and 3 before ADR 0046)",
              "RFP-022 F.13"),
             ("docs/requirements-status.md", "298.2 s and 252.1 s", "298.2 s and 225.1 s", "RFP-022 F.13"),
@@ -326,7 +328,11 @@ class EvidenceRowsFinal(TamperCase):
 
     def test_a_record_altered(self):
         """The records, not the documents: an overlap gate, a payment and a test renamed each fail the documents."""
-        t = overlay({"lez/updater/results/gate-overlap.txt": sub("\t0.0383\t(20771459", "\t0.0483\t(20771459")})
+        t = overlay({"lez/updater/results/before-adr-0078/gate-overlap.txt": sub("\t0.0383\t(20771459", "\t0.0483\t(20771459")})
+        self.assertFails("evidence-rows-final", t, "EVIDENCE row 276")
+        t = overlay({"lez/results/perf-gate-sequencer-v041.md": sub("| 0.672 → 0.483 |", "| 0.672 → 0.484 |")})
+        self.assertFails("evidence-rows-final", t, "RFP-021 R.10")
+        t = overlay({"lez/updater/results/gate-copies.txt": sub("\t0.0006\t(359022 /", "\t0.0007\t(359022 /")})
         self.assertFails("evidence-rows-final", t, "RFP-021 R.9")
         t = overlay({"e2e/runs/zone-bridge-rc3-erc20/vault-checks.json": sub('"paidWei": "99900000"', '"paidWei": "99800000"', 2)})
         self.assertFails("evidence-rows-final", t, "RFP-022 F.7")

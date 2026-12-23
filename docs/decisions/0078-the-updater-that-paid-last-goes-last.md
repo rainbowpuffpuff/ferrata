@@ -1,7 +1,7 @@
 # ADR 0078: The updater that finished the last job lets the others open the next, and a job's opener goes on with it at once
 
 - **Date:** 23 December 2026
-- **Status:** accepted; built and tested in process; runs on a LEZ v0.4.1 sequencer under way
+- **Status:** accepted; built and tested, in process and on a LEZ v0.4.1 sequencer (EVIDENCE row 361)
 - **Requirements:** RFP-021 R.9, R.10
 - **Amends:** ADR 0011 and ADR 0049 (how long a step waits; what the wait is counted in and from stays theirs)
 

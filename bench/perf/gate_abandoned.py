@@ -15,7 +15,9 @@ hashes the update). In the runs before `GATE_COPIES` both daemons are served the
 
 Times: a transaction's send time is its settlement time (the journal, to the second) less the time from send to
 settlement its daemon logged (`[updater] ... + 11.6s <hash>`); a block's publication and finality times are the
-sequencer's log lines `Publishing block N` and `Channel update: ... finalized A..=B` (to the second; every process of a
+sequencer's log lines `Publishing block N` and `Channel update: ... finalized A..=B` (LEZ v0.4.1's: `Block created
+block_id=N`, from which its head holds the block, and `Channel update ... finalized=A..=B`; a block its `Head rewound`
+took back counts from when it was made again) (to the second; every process of a
 run runs under one libfaketime offset; the send time is known to within about a second above it, so the sequencer's
 second is compared with a one-second margin each way). The later `Open` of a pair is classed:
   same block    both `Open`s in one block, and no other job open on that store published before them;
@@ -51,6 +53,29 @@ def g(n):
     return f"{int(round(n)):,}"
 
 
+def zone_times(run):
+    """(publication, finality) time of each block, by height, from the run's sequencer log: LEZ v0.4.0-rc1's lines
+    (`[TIME INFO  target] ...`) or v0.4.1's (`TIME  INFO target: ... key=value`)."""
+    published, final = {}, {}
+    seq = Path(run) / "sequencer.log.gz"
+    if not seq.exists():
+        return published, final
+    for line in gzip.decompress(seq.read_bytes()).decode("utf-8", "replace").splitlines():
+        m = re.match(r"\[(\S+Z) INFO\s+sequencer_core\] Publishing block (\d+) ", line)
+        m = m or re.match(r"(\S+?)(?:\.\d+)?Z\s+INFO sequencer_executor_actor::actor: Block created block_id=(\d+) ", line)
+        if m:
+            published.setdefault(int(m.group(2)), unix(m.group(1).rstrip("Z") + "Z"))
+        m = re.match(r"\[(\S+Z) INFO\s+sequencer_core::logging\] Channel update: .*finalized (\d+)\.\.=(\d+)", line)
+        m = m or re.match(r"(\S+?)(?:\.\d+)?Z\s+INFO sequencer_core::logging: Channel update .*finalized=(\d+)\.\.=(\d+)", line)
+        if m:
+            for b in range(int(m.group(2)), int(m.group(3)) + 1):
+                final.setdefault(b, unix(m.group(1).rstrip("Z") + "Z"))
+        m = re.match(r"\S+Z\s+WARN sequencer_core::logging: Head rewound before=\d+ after=(\d+) ", line)
+        if m:
+            published = {b: t for b, t in published.items() if b <= int(m.group(1))}
+    return published, final
+
+
 def load(run):
     run = Path(run)
     names = sorted(p.name[len("state-"):] for p in run.glob("state-*") if p.is_dir())
@@ -75,17 +100,7 @@ def load(run):
             settled = unix(f[10])
             rows.append(dict(daemon=n, step=f[1], job=f[2], slot=int(f[3]), status=f[4], gas=int(f[6] or 0),
                              block=int(f[9]), sent=settled - delay[h] if h in delay else None, label=f[11]))
-    published, final = {}, {}
-    seq = run / "sequencer.log.gz"
-    if seq.exists():
-        for line in gzip.decompress(seq.read_bytes()).decode("utf-8", "replace").splitlines():
-            m = re.match(r"\[(\S+Z) INFO\s+sequencer_core\] Publishing block (\d+) ", line)
-            if m:
-                published.setdefault(int(m.group(2)), unix(m.group(1)))
-            m = re.match(r"\[(\S+Z) INFO\s+sequencer_core::logging\] Channel update: .*finalized (\d+)\.\.=(\d+)", line)
-            if m:
-                for b in range(int(m.group(2)), int(m.group(3)) + 1):
-                    final.setdefault(b, unix(m.group(1)))
+    published, final = zone_times(run)
     return rows, published, final
 
 

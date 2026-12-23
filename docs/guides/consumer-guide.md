@@ -640,8 +640,8 @@ built") and the README's "Specified but not built" ([`docs/not-built.md`](../not
   the attestation module's reads and sends go through it: EVIDENCE row 197), verified Ethereum reads beyond the
   attestation module's, `verify_checkpoint` as an API of Logos Core's Ethereum module (its beacon checks run through
   `beacon_api_module`, its execution check through `verified_proxy_module`; the upstream method is drafted, not
-  opened), a published catalog; the attestation side's monitor against public providers; the A3 gate's three
-  updaters on a running sequencer (the updater is built as a binary and as a module, each with the in-process chain
+  opened), a published catalog; the attestation side's monitor against public providers; A3's gate with its
+  adversary within our own limit on a running sequencer (EVIDENCE row 361; the updater is built as a binary and as a module, each with the in-process chain
   and a running sequencer as backends, rows 97, 99, 104).
 
 Built since the first draft of 11 November, with their evidence: successors, the root id and the
