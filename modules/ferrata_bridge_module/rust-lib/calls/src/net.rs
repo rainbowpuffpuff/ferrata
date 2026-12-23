@@ -4267,6 +4267,27 @@ pub(crate) mod tests {
             fake::calls("send_generic_private_transaction_with_accounts")
         }
 
+        /// lez_core's transaction too is applied or reverted as its block says: what the call writes is there both times.
+        #[test]
+        fn a_private_call_is_applied_or_reverted_as_its_block_says() {
+            use base64::Engine as _;
+            let _s = crate::jobs::tests::serial();
+            for applied in [false, true] {
+                let net = stand_in_lez([0; 32], 0, Duration::ZERO);
+                let sent = zone::tests::encode_tx(&zone::tests::tx(zone::tests::By::Private, zone::tests::burn(zone::tests::CID, &zone::tests::note(1))));
+                let name = hex(&lezkey::sha256(&[&sent[1..]]));
+                open_with(&net, false, deployment_image, FakeLez { tx_hash: name.clone(), ..held(&net) }, true);
+                *net.receipt.lock().unwrap() = Some(applied);
+                seal_block(&mut net.blocks.lock().unwrap(), &base64::engine::general_purpose::STANDARD.encode(&sent), applied);
+                let out = confirm(prepare_claim().unwrap()["pending_id"].as_str().unwrap()).unwrap();
+                assert_eq!((&out["tx_hash"], &out["block"]), (&json!(name.trim_start_matches("0x")), &json!(6)), "{out}");
+                assert_eq!((&out["settled"], &out["reverted"]), (&json!(applied), &json!(!applied)), "{out}");
+                assert_eq!(out["what"].as_str().unwrap().contains("reverted there"), !applied, "{out}");
+                assert!(out["lez"]["applied_per"].as_str().unwrap().contains("its block says"), "{out}");
+            }
+            done();
+        }
+
         #[test]
         fn a_private_call_is_approved_then_proven_and_sent_by_lez_core() {
             let _s = crate::jobs::tests::serial();
