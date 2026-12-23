@@ -1735,12 +1735,8 @@ impl Daemon {
             if let Some((burns, covered)) =
                 relayer::checkpoint_needed(history.burns.len() as u64, &accepted, live.len())
             {
-                std::fs::write(
-                    &path,
-                    serde_json::to_vec_pretty(
-                        &json!({ "burns": burns, "accepted": covered, "finalState": v.final_state }),
-                    )?,
-                )?;
+                let ask = json!({ "burns": burns, "accepted": covered, "finalState": v.final_state });
+                write_atomic(&path, &serde_json::to_vec_pretty(&ask)?)?;
                 log(&s, "checkpoint-needed", json!({ "burns": burns, "accepted": covered }));
             } else if path.exists() {
                 std::fs::remove_file(&path)?;
@@ -1810,7 +1806,7 @@ impl Daemon {
             std::fs::remove_file(&inflight)?;
         }
         let ask = json!({ "newState": c.newState, "burnRoot": c.burnRoot, "burnCount": c.burnCount, "tipId": c.tipId,
-                          "tipHash": c.tipHash, "beaconIndex": index, "nonce": nonce });
+                          "tipHash": c.tipHash, "beaconIndex": index, "nonce": nonce, "finalState": v.final_state });
         write_atomic(&self.state.join(NEEDS_FINALIZATION), &serde_json::to_vec_pretty(&ask)?)?;
         log(&s, "finalization-needed", ask);
         Ok(true)

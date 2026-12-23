@@ -6,11 +6,13 @@
 //! `ferrata-attestor-calls` crate (`calls/`), which runs and is tested without the scaffold.
 //! `start` runs the attestor's loop in a thread of the module (the daemon a sequencer runs beside its
 //! node); `status` reads it; `stop`, or the host unloading the module, ends it. With `lez` `lez_core` the loop reads
-//! the operator's LEZ node through Logos Core's `lez_core` module (the call installed below).
+//! the operator's LEZ node through Logos Core's `lez_core` module (the call installed below). `collector_start` runs a
+//! second loop, the collector of a rule (A) vault: it answers what `ferrata_relayer_module` asks for with the
+//! checkpoint program's input.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use ferrata_attestor_calls::Daemon;
+use ferrata_attestor_calls::{Collector, Daemon};
 
 /// The module's methods. The trait's name is the module's name in PascalCase.
 pub trait FerrataAttestorModule: Send + 'static {
@@ -57,6 +59,16 @@ pub trait FerrataAttestorModule: Send + 'static {
     /// `lez_core`, as JSON.
     fn stop(&mut self) -> String;
 
+    /// Start rule (A)'s collector: the relayer's requests answered with the checkpoint program's input, a job in its
+    /// inbox (LEZ v0.4.x builds); replies at once. JSON in and out.
+    fn collector_start(&mut self, request: String) -> String;
+
+    /// The collector's rounds, what each did, and the last job it made, as JSON.
+    fn collector_status(&mut self) -> String;
+
+    /// Stop the collector after the round in hand; replies at once, `collector_status` gives the end, as JSON.
+    fn collector_stop(&mut self) -> String;
+
     /// Called once the module is wired to the host.
     fn on_context_ready(&mut self, _ctx: &RustModuleContext) {}
 }
@@ -86,6 +98,7 @@ fn module_call(
 #[derive(Default)]
 struct FerrataAttestor {
     daemon: std::sync::Mutex<Option<Daemon>>,
+    collector: std::sync::Mutex<Option<Collector>>,
 }
 
 /// A panic must not cross into the host: report it as JSON instead.
@@ -98,6 +111,11 @@ fn guarded(method: &str, f: impl FnOnce() -> String) -> String {
 impl FerrataAttestor {
     fn with_daemon(&self, f: impl FnOnce(&mut Option<Daemon>) -> String) -> String {
         let mut slot = self.daemon.lock().unwrap_or_else(|p| p.into_inner());
+        f(&mut slot)
+    }
+
+    fn with_collector(&self, f: impl FnOnce(&mut Option<Collector>) -> String) -> String {
+        let mut slot = self.collector.lock().unwrap_or_else(|p| p.into_inner());
         f(&mut slot)
     }
 }
@@ -185,22 +203,66 @@ impl FerrataAttestorModule for FerrataAttestor {
             })
         })
     }
+
+    fn collector_start(&mut self, request: String) -> String {
+        guarded("collector_start", || {
+            self.with_collector(|slot| {
+                if slot.as_ref().is_some_and(Collector::running) {
+                    return serde_json::json!({ "verdict": "refused", "error": "the collector is running: stop it first" })
+                        .to_string();
+                }
+                match Collector::start(&request) {
+                    Ok(c) => {
+                        let status = c.status();
+                        *slot = Some(c);
+                        serde_json::json!({ "verdict": "started",
+                            "status": serde_json::from_str::<serde_json::Value>(&status).unwrap_or_default() })
+                        .to_string()
+                    }
+                    Err(reply) => reply,
+                }
+            })
+        })
+    }
+
+    fn collector_status(&mut self) -> String {
+        guarded("collector_status", || {
+            self.with_collector(|slot| match slot {
+                Some(c) => c.status(),
+                None => serde_json::json!({ "verdict": "ok", "running": false, "rounds": 0 }).to_string(),
+            })
+        })
+    }
+
+    fn collector_stop(&mut self) -> String {
+        guarded("collector_stop", || {
+            self.with_collector(|slot| match slot {
+                Some(c) => c.stop(),
+                None => serde_json::json!({ "verdict": "ok", "running": false, "rounds": 0 }).to_string(),
+            })
+        })
+    }
 }
 
-/// Asked before the host unloads the module: the loop stops first, after the round in hand. Its end is awaited on
+/// Asked before the host unloads the module: its loops stop first, after the round in hand. Their end is awaited on
 /// another thread, then reported with `unload_finished` (`Asynchronous`, within the host's grace period): the round
 /// may call `lez_core`, and that call is served on the thread that asks here.
 impl logos_rust_sdk::AboutToUnload for FerrataAttestor {
     fn about_to_unload(&self) -> logos_rust_sdk::Shutdown {
-        let handle = catch_unwind(AssertUnwindSafe(|| {
-            let mut slot = self.daemon.lock().unwrap_or_else(|p| p.into_inner());
-            slot.as_mut().and_then(Daemon::stop_for_unload)
+        let handles = catch_unwind(AssertUnwindSafe(|| {
+            let mut daemon = self.daemon.lock().unwrap_or_else(|p| p.into_inner());
+            let mut collector = self.collector.lock().unwrap_or_else(|p| p.into_inner());
+            let daemon = daemon.as_mut().and_then(Daemon::stop_for_unload);
+            daemon.into_iter().chain(collector.as_mut().and_then(Collector::stop_for_unload)).collect::<Vec<_>>()
         }))
-        .ok()
-        .flatten();
-        let Some(h) = handle else { return logos_rust_sdk::Shutdown::Synchronous };
+        .unwrap_or_default();
+        if handles.is_empty() {
+            return logos_rust_sdk::Shutdown::Synchronous;
+        }
         let waiter = std::thread::Builder::new().name("ferrata-attestor-unload".into()).spawn(move || {
-            let _ = h.join();
+            for h in handles {
+                let _ = h.join();
+            }
             logos_rust_sdk::unload_finished();
         });
         match waiter {
