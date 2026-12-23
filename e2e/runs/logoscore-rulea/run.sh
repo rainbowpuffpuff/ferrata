@@ -10,8 +10,10 @@
 #   B  before the block that finalised it: the wait is over, beacon 0 is recorded and its Echo is on LEZ; the collector
 #      builds the second input, the relayer proves, wraps and finalises; then the two releases of that day are paid
 # LEZ and its Bedrock channel are read as they stood then (view.py: the node's kept answers, the blocks from a synced
-# Logos Blockchain node of ours and from LEZ's public RPC). So each input can be compared byte for byte with the one the
-# public vault's own proof was made from (inputSha256 in testnet041-return-1/proofs/{cand,final}/checkpoint-a.json).
+# Logos Blockchain node of ours and from LEZ's public RPC). So each input can be compared with the one the public vault's
+# own proof was made from (testnet041-return-1/proofs/{cand,final}/checkpoint-a.json): the second must be the same byte for
+# byte (inputSha256); the first must hold the same blocks, burns and signers, cut at the newest block they support (that day
+# the operator named the tip: the block of the last burn, four blocks earlier).
 # The relayer's Ethereum account is the public run's address, impersonated on the copies: its key is not here.
 #
 #   e2e/runs/logoscore-rulea/run.sh OUT WORK
@@ -32,6 +34,7 @@ FIRST="$REPO/e2e/runs/testnet041-return-1/proofs"; BR="$REPO/e2e/runs/testnet041
 VAULT=0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112; FROM=12365517; CHAIN=11155111
 RELAYER=0x727d18759b2F120e228275D00a9690450E896cfD
 BLOCK_A=12370067; BLOCK_B=12373793      # one before the public candidate's block, one before the public finalisation's
+PENDING_B=23245                         # the first block LEZ's RPC still served as pending at the public finalisation (view.py)
 P_VIEW_A=19801; P_VIEW_B=19802; P_A=19811; P_B=19812
 NEW=$(jq -r .newState "$FIRST/cand/checkpoint-a.json"); GENESIS=$(jq -r .genesisState "$BR/params-A.json")
 BRIDGE=$(jq -r .bridge.header "$BR/identity.json"); T0=$(jq -r .tip.id "$BR/identity.json")
@@ -92,29 +95,29 @@ fork() {   # fork NAME PORT BLOCK: a private copy of Sepolia at BLOCK, the relay
   [ "$(cast block-number --rpc-url "http://127.0.0.1:$2")" = "$3" ] || die "anvil $1: $(tail -n 3 "$WORK/anvil-$1.log")"
   cast rpc anvil_impersonateAccount "$RELAYER" --rpc-url "http://127.0.0.1:$2" > /dev/null || die "anvil_impersonateAccount"
 }
-view() {   # view NAME PORT NODE_VIEW HEAD
-  python3 -I "$HERE/view.py" "$2" "$3" "$4" --node "$NODE" --lez "$LEZ" --bridge "$BRIDGE" --first $(( T0 + 1 )) --log "$OUT/view-$1.log" 2> "$WORK/view-$1.err" &
+view() {   # view NAME PORT NODE_VIEW HEAD [PENDING_FROM]
+  python3 -I "$HERE/view.py" "$2" "$3" "$4" --node "$NODE" --lez "$LEZ" --bridge "$BRIDGE" --first $(( T0 + 1 )) ${5:+--pending-from "$5"} --log "$OUT/view-$1.log" 2> "$WORK/view-$1.err" &
   PIDS+=($!)
   for _ in $(seq 50); do curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$2/node/chain/fork" 2>/dev/null && return; sleep 0.2; done
   die "view.py $1: $(tail -n 3 "$WORK/view-$1.err")"
 }
-relayer() {   # relayer NAME ETH_PORT VIEW_PORT
+relayer() {   # relayer NAME ETH_PORT VIEW_PORT (--prove-nice 0: Logos Core and its children run at nice 10 already)
   SEEN=0; : > "$OUT/relayer-$1.jsonl"; mkdir -p "$WORK/relayer-$1/inbox"
   local args=(--eth-rpc "http://127.0.0.1:$2" --chain-id $CHAIN --vault $VAULT --from-block $FROM --state "$WORK/relayer-$1"
     --unlocked $RELAYER --lez-devnet "http://127.0.0.1:$3/devnet" --bridge-account "$BRIDGE" --lez-account "0x$(printf '%064d' 1)"
-    --checkpoint-program "$CHECKPOINT_PROGRAM" --r0vm "$R0VM" --prove-threads "$THREADS" --wrap-command "$WRAP"
+    --checkpoint-program "$CHECKPOINT_PROGRAM" --r0vm "$R0VM" --prove-threads "$THREADS" --prove-nice 0 --wrap-command "$WRAP"
     run --inbox "$WORK/relayer-$1/inbox" --poll-secs 5)
   call ferrata_relayer_module start "$(jq -c -n --args '{args: $ARGS.positional}' -- "${args[@]}")" || die "the relayer's start: $LAST"
-  [ "$(jq -r .verdict <<< "$LAST")" = ok ] || die "the relayer's start: $LAST"
+  [ "$(jq -r .verdict <<< "$LAST")" = started ] || die "the relayer's start: $LAST"
 }
 collector() {   # collector NAME VIEW_PORT
   call ferrata_attestor_module collector_start "$(jq -c -n --arg s "$WORK/relayer-$1" --arg w "$WORK/collector" --arg v "http://127.0.0.1:$2" \
     --arg p "$BR/params-A.json" --arg i "$BR/identity.json" --arg r "$RELAYER" \
     '{relayer_state: $s, work_dir: $w, node: ($v + "/node"), lez: ($v + "/lez"), params_file: $p, identity_file: $i, prover: $r, poll_secs: 5}')" \
     || die "collector_start: $LAST"
-  [ "$(jq -r .verdict <<< "$LAST")" = ok ] || die "collector_start: $LAST"
+  [ "$(jq -r .verdict <<< "$LAST")" = started ] || die "collector_start: $LAST"
 }
-# built NAME RECORDED: waits for the collector's job and compares its input with the public run's.
+# built NAME RECORDED OUTPUT: waits for the collector's job, keeps its description and compares it with the public run's.
 built() {
   local end=$(( $(date +%s) + 1800 ))
   while :; do
@@ -126,9 +129,11 @@ built() {
   done
   jq . <<< "$ST" > "$OUT/collector-$1.json"
   JOB="$(jq -c .last_job <<< "$ST")"
-  [ "$(jq -r .inputSha256 <<< "$JOB")" = "$(jq -r .inputSha256 "$2")" ] || die "the input is not the public run's: $JOB"
-  [ "$(jq -r .inputBytes <<< "$JOB")" = "$(jq -r .inputBytes "$2")" ] || die "the input's size: $JOB"
+  cp "$WORK/collector/$(jq -r .job <<< "$JOB").meta" "$OUT/$3" || die "no description of the input"
+  [ "$(jq -S "$SAME" "$OUT/$3")" = "$(jq -S "$SAME" "$2")" ] || die "not the public run's blocks, burns or signers: $JOB"
 }
+# What both inputs share with the public run's, whatever their tip.
+SAME='{blocks, burnCount, burnRoot, configTipHash, forkDigest, journalN, journalT, keySetHash, lezConfigId, parentState, prover, support, inputBytes, native}'
 v() { local port="$1"; shift; cast call $VAULT "$@" --rpc-url "http://127.0.0.1:$port"; }
 stop_daemons() {   # stop_daemons NAME
   call ferrata_attestor_module collector_stop || die "collector_stop: $LAST"
@@ -164,30 +169,33 @@ relayer A $P_A $P_VIEW_A; collector A $P_VIEW_A
 await A 900 '.event == "checkpoint-needed"' "checkpoint-needed"
 ok "the vault's final state is its genesis state; the relayer: $(jq -c '{burns, accepted}' <<< "$HIT") (needs-checkpoint.json)"
 begin "A: the collector builds the checkpoint's input"
-built A "$FIRST/cand/checkpoint-a.json"
-ok "$(jq -r '"\(.job): LEZ block \(.tipId), \(.burnCount) burns, \(.inputBytes) bytes, sha256 \(.inputSha256)"' <<< "$JOB"): the public run's input, byte for byte"
+built A "$FIRST/cand/checkpoint-a.json" candidate-input.json
+CAND="$(jq -r .newState "$OUT/candidate-input.json")"
+[ "$(jq -r .tipId "$OUT/candidate-input.json")" -ge "$(jq -r .tipId "$FIRST/cand/checkpoint-a.json")" ] || die "an older tip than the public run's: $JOB"
+ok "$(jq -r '"\(.job): \(.blocks.count) blocks, \(.burnCount) burns, \(.inputBytes) bytes, sha256 \(.inputSha256)"' <<< "$JOB"): the public run's blocks, burns and signers; tip $(jq -r .tipId <<< "$JOB"), the public run's $(jq -r .tipId "$FIRST/cand/checkpoint-a.json")"
 begin "A: the relayer proves it, wraps it and submits the candidate"
 await A 14400 '.event == "job-done" and .result.kind == "candidate"' "candidate"
-[ "$(jq -r .result.newState <<< "$HIT")" = "$NEW" ] || die "another state: $HIT"
-[ "$(v $P_A 'candidates(bytes32)(bytes32)' "$NEW")" != "0x$(printf '%064d' 0)" ] || die "the vault has no such candidate"
+[ "$(jq -r .result.newState <<< "$HIT")" = "$CAND" ] || die "another state: $HIT"
+[ "$(v $P_A 'candidates(bytes32)(bytes32)' "$CAND")" != "0x$(printf '%064d' 0)" ] || die "the vault has no such candidate"
 TXA="$(jq -r .result.tx <<< "$HIT")"
 cast receipt "$TXA" --json --rpc-url "http://127.0.0.1:$P_A" | jq -c '{transactionHash, blockNumber, status, from, to, gasUsed}' > "$OUT/candidate-receipt.json"
 cast tx "$TXA" input --rpc-url "http://127.0.0.1:$P_A" > "$OUT/candidate-calldata.hex"
 [ "$(jq -r .status "$OUT/candidate-receipt.json")" = 0x1 ] || die "the transaction: $(cat "$OUT/candidate-receipt.json")"
 A_DONE="$HIT"
-ok "$(jq -r '.result | "proof \(.proveSecs | floor) s, wrap \(.wrapSecs | floor) s, gas \(.gasUsed)"' <<< "$HIT"); the vault holds the candidate $NEW"
+ok "$(jq -r '.result | "proof \(.proveSecs | floor) s, wrap \(.wrapSecs | floor) s, gas \(.gasUsed)"' <<< "$HIT"); the vault holds the candidate $CAND"
 stop_daemons A
 
 # ---- B: the finalisation and the two releases ------------------------------------------------------------------------
 begin "B: a private copy of Sepolia at block $BLOCK_B; the two daemons again"
-fork B $P_B $BLOCK_B; view B $P_VIEW_B "$FIRST/final/node-view.json" "$(jq -r .blocks.to "$FIRST/final/checkpoint-a.json")"
+fork B $P_B $BLOCK_B; view B $P_VIEW_B "$FIRST/final/node-view.json" "$(jq -r .blocks.to "$FIRST/final/checkpoint-a.json")" $PENDING_B
 [ "$(v $P_B 'finalState()(bytes32)')" = "$GENESIS" ] || die "the vault's final state is not its genesis state"
 relayer B $P_B $P_VIEW_B; collector B $P_VIEW_B
 await B 900 '.event == "finalization-needed"' "finalization-needed"
 [ "$(jq -r .nonce <<< "$HIT")" = "$(jq -r .echoNonce "$FIRST/final/checkpoint-a.json")" ] || die "another beacon: $HIT"
 ok "the public candidate's wait is over, beacon $(jq -r .beaconIndex <<< "$HIT") recorded, its Echo on LEZ (needs-finalization.json)"
 begin "B: the collector builds the second input"
-built B "$FIRST/final/checkpoint-a.json"
+built B "$FIRST/final/checkpoint-a.json" finalize-input.json
+[ "$(jq -r .inputSha256 <<< "$JOB")" = "$(jq -r .inputSha256 "$FIRST/final/checkpoint-a.json")" ] || die "the input is not the public run's: $JOB"
 ok "$(jq -r '"\(.job): \(.inputBytes) bytes, sha256 \(.inputSha256)"' <<< "$JOB"): the public run's input, byte for byte"
 begin "B: the relayer proves it, wraps it and finalises"
 await B 14400 '.event == "job-done" and .result.kind == "finalized"' "finalisation"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""view.py PORT NODE_VIEW LEZ_HEAD --node URL --lez URL --bridge HEX --first BLOCK [--log FILE]: the public testnet as it stood at
-one moment.
+"""view.py PORT NODE_VIEW LEZ_HEAD --node URL --lez URL --bridge HEX --first BLOCK [--pending-from BLOCK] [--log FILE]: the public
+testnet as it stood at one moment.
 
 Read only, on 127.0.0.1:PORT. The collector and the relayer of run.sh look at two public chains through it, so that they see
 what the first return trip's operator saw (e2e/runs/testnet041-return-1), not what has happened since:
@@ -10,7 +10,9 @@ what the first return trip's operator saw (e2e/runs/testnet041-return-1), not wh
               block, the channel's configuration);
               /cryptarchia/blocks_range goes to --node, a synced node of ours, for slots up to that tip.
   /lez        the LEZ zone's JSON-RPC: getLastBlockId is LEZ_HEAD; getBlockRange goes to --lez (LEZ's public RPC), at
-              most two requests a second, refused above LEZ_HEAD. No other method is answered.
+              most two requests a second, refused above LEZ_HEAD. No other method is answered. A block's last byte is its
+              status, which no hash covers. That day the RPC served the blocks from --pending-from on as pending (0); they
+              have become final (2) since, and are served here with the 0 they had.
   /devnet     what `ferrata-relayer --lez-devnet` asks a zone: zone.applied, the bridge program's calls in the blocks
               from --first up to LEZ_HEAD, decoded from the bytes --lez served (scripts/verifylib/lez040.py).
               A send is refused.
@@ -32,11 +34,12 @@ from verifylib import lez040  # noqa: E402
 args = sys.argv[1:]
 if len(args) < 3:
     sys.exit(__doc__)
-opt = {k: args[args.index(k) + 1] for k in ("--node", "--lez", "--bridge", "--log", "--first") if k in args}
+opt = {k: args[args.index(k) + 1] for k in ("--node", "--lez", "--bridge", "--log", "--first", "--pending-from") if k in args}
 PORT, VIEW, HEAD = int(args[0]), json.loads(Path(args[1]).read_text()), int(args[2])
 NODE, LEZ = opt["--node"].rstrip("/"), opt["--lez"]
 BRIDGE = bytes.fromhex(opt["--bridge"].removeprefix("0x"))
 FIRST = int(opt["--first"])
+PENDING = int(opt.get("--pending-from", HEAD + 1))
 KEPT = {"/chain/fork": {"fork_digest": VIEW["forkDigest"]}, "/cryptarchia/info": VIEW["cryptarchiaInfo"], "/time/info": VIEW["timeInfo"]}
 TIP = VIEW["cryptarchiaInfo"]["cryptarchia_info"]["slot"]
 lock, paced, last = threading.Lock(), threading.Lock(), [0.0]
@@ -71,7 +74,8 @@ def lez_range(a, b):
             note(f"lez getBlockRange {a}..{b}: refused by the public RPC: {str(reply.get('error'))[:160]}")
             return reply
         for k, x in enumerate(reply["result"]):
-            blocks[a + k] = x
+            raw = base64.b64decode(x)
+            blocks[a + k] = base64.b64encode(raw[:-1] + b"\0").decode() if a + k >= PENDING else x
         note(f"lez getBlockRange {a}..{b}: {len(reply['result'])} blocks from the public RPC")
     else:
         note(f"lez getBlockRange {a}..{b}: from memory")
@@ -172,5 +176,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    note(f"start 127.0.0.1:{PORT}: node tip slot {TIP}, LEZ blocks {FIRST}..{HEAD}")
+    note(f"start 127.0.0.1:{PORT}: node tip slot {TIP}, LEZ blocks {FIRST}..{HEAD}, pending from {PENDING}")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
