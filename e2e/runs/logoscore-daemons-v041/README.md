@@ -131,8 +131,10 @@ asked `lez_core` for the tier's tip and, from the second round on, for the tip i
 saved answers: `lez_core-getBlockById-12.json`, `-10.json`, `lez_core-getLastFinalizedBlockId.json`, in
 [`attestor-2/run/attestor/round-answers/`](attestor-2/run/attestor/round-answers/)). Of `getBlockById`'s answer it
 takes the block's id, hash and `bedrock_status`; it signs only if the id is the one asked, the status is `Finalized`
-and the hash is the one LEZ v0.4.1's own code computes for the inscribed block (ADR 0075 says what that hash commits
-to).
+and the hash equals the inscribed block's hash by LEZ v0.4.1's rule (`HashableBlockData::compute_hash`, computed by
+`checkpoint-core` as the rule (B) guest computes it; ADR 0075 says what it commits to). The hash `lez_core` reports is
+the one LEZ's own code gave the block: the producing sequencer made it and the follower recomputed it before applying
+the block. So each signed tip also checked `checkpoint-core`'s hash against LEZ's on that block.
 
 **K.** `sockets.py --children` sampled the module host processes and their children (137 samples;
 [`attestor-2/run/core/sockets-summary.json`](attestor-2/run/core/sockets-summary.json)): `ferrata_attestor_module`'s

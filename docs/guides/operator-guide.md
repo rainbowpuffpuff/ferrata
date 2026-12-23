@@ -216,8 +216,9 @@ logosctl call ferrata_attestor_module stop
 - `start.json` is `{"deployment_file", "cert_file", "att_key_file", "node": "http://127.0.0.1:NODE-API-PORT", "lez":
   "lez_core", "work_dir", "publish_dir", "state_file", "poll_secs": 10, "keep_rounds": 1000, "slot_from": SLOT}`. With
   `"lez": "lez_core"` each round asks `lez_core` for its node's newest block (`getLastFinalizedBlockId`) and for each
-  block it checks (`getBlockById`). A block counts as final only when `lez_core` reports it `Finalized` and its hash equals the hash
-  LEZ's own code gives for the block the inscription carries; another id, another hash, a lower status, an empty or
+  block it checks (`getBlockById`). A block counts as final only when `lez_core` reports it `Finalized` and its hash
+  equals the hash of the block the inscription carries, by LEZ's rule (`HashableBlockData::compute_hash`, as the
+  checkpoint guest computes it); another id, another hash, a lower status, an empty or
   refused answer: nothing is signed ([ADR 0075](../decisions/0075-daemons-reach-the-chains-through-logos-core-modules.md)).
 - Like the other two, `start` and `stop` reply at once (`"waits":false`, then `"stopping":true`): poll `status` until
   it shows `"running":false`. The one-shot `attest` does not take `lez_core`; only the loop reads through it.
