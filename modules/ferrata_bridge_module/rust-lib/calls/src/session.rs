@@ -2266,22 +2266,19 @@ impl Chain {
         let config_state = inputs["config_state"].as_str().filter(|h| h.len() > 2).ok_or("the bridge has no configuration on LEZ yet")?.to_string();
         let mut req = json!({ "action": action, "program": self.s["program"], "config_id": self.s["config_id"], "params": p,
                               "config_state": config_state });
-        // Who signs: first the role holder the configuration names (the module's own reading of its state).
+        // Who signs: first the role holder the configuration names (the module's own reading of its state). A `Tick` is
+        // anyone's: no signer, nothing held for approval.
         let probe = { let mut r = req.clone(); r["signer"] = json!(format!("0x{}", "00".repeat(32))); crate::admin::admin_of(&r)? };
-        let signer = match params["signer"].as_str() {
-            Some("user") => self.account("public", 0)?,
-            Some(a) => a.to_string(),
-            None => match &probe["role_holder"] {
-                Value::String(h) => h.clone(),
-                Value::Array(m) if m.len() == 1 => m[0].as_str().unwrap_or_default().to_string(),
-                other => return Err(format!("the configuration's {} is not one key ({other}): sign it with the role's own wallet", probe["role"])),
-            },
-        };
-        req["signer"] = json!(signer);
+        let signer = lez_signer(&probe, params["signer"].as_str(), || self.account("public", 0))?;
+        if let Some(s) = &signer {
+            req["signer"] = json!(s);
+        }
         let built = crate::admin::admin_of(&req)?;
         if built["signer_holds_role"] == false && params["unchecked"] != true {
-            return Err(format!("refused before sending: {signer} is not the configuration's {} ({})", built["role"], built["role_holder"]));
+            return Err(format!("refused before sending: {} is not the configuration's {} ({})",
+                               signer.as_deref().unwrap_or("?"), built["role"], built["role_holder"]));
         }
+        let signer = signer.unwrap_or_else(|| "none (anyone's call)".to_string());
         let what = format!("{} (admin view){}", built["what"].as_str().unwrap_or("LEZ admin"),
                            if action == "lez_sunset" { ": ends this configuration for good (irreversible)" } else { "" });
         if built["role"] != "anyone" {
@@ -2322,6 +2319,24 @@ impl Chain {
         }
         Ok(out)
     }
+}
+
+/// Who signs a LEZ admin message (`admin_lez`): nobody for anyone's call (`Tick`, role `anyone`: the gate's own PDA is
+/// its root); else `given` (`"user"`: the wallet's first public account, from `user`), else the one role holder the
+/// configuration names (`probe`: `admin_of`'s reply for a zero signer).
+fn lez_signer(probe: &Value, given: Option<&str>, user: impl FnOnce() -> Result<String, String>) -> Result<Option<String>, String> {
+    if probe["role"] == "anyone" {
+        return Ok(None);
+    }
+    Ok(Some(match given {
+        Some("user") => user()?,
+        Some(a) => a.to_string(),
+        None => match &probe["role_holder"] {
+            Value::String(h) => h.clone(),
+            Value::Array(m) if m.len() == 1 => m[0].as_str().unwrap_or_default().to_string(),
+            other => return Err(format!("the configuration's {} is not one key ({other}): sign it with the role's own wallet", probe["role"])),
+        },
+    }))
 }
 
 /// Whether the chain service's signer asks a person before it signs a LEZ role message (`module.role_gate`): the module
@@ -2544,6 +2559,21 @@ mod tests {
             }
         });
         (url, seen)
+    }
+
+    /// A `Tick` is anyone's: no signer is looked for (the configuration names none); a role's message is signed by its
+    /// one holder, and a role with no holder (no watcher yet) is refused before anything is sent.
+    #[test]
+    fn a_lez_admin_message_is_signed_by_its_role_and_a_tick_by_nobody() {
+        let unused = || -> Result<String, String> { Err("not asked".into()) };
+        assert_eq!(lez_signer(&json!({ "role": "anyone", "role_holder": null }), None, unused).unwrap(), None);
+        let fa = json!({ "role": "freeze_authority", "role_holder": ["0xab"] });
+        assert_eq!(lez_signer(&fa, None, unused).unwrap().as_deref(), Some("0xab"));
+        assert_eq!(lez_signer(&json!({ "role": "admin", "role_holder": "0xcd" }), None, unused).unwrap().as_deref(), Some("0xcd"));
+        let w = json!({ "role": "watcher", "role_holder": [] });
+        assert!(lez_signer(&w, None, unused).unwrap_err().contains("is not one key"));
+        assert_eq!(lez_signer(&w, Some("user"), || Ok("0xef".to_string())).unwrap().as_deref(), Some("0xef"));
+        assert_eq!(lez_signer(&w, Some("0x12"), unused).unwrap().as_deref(), Some("0x12"));
     }
 
     /// No LEZ role message leaves without a person's approval: the module hands one only to a signer that asks first
