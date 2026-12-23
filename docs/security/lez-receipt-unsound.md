@@ -1,10 +1,13 @@
 # If LEZ's check of private-transaction receipts is unsound: affected funds, in-flight positions, and why there is no failsafe
 
 RFP-022 Security #9, the case of a vulnerability below Ferrata's own verification: LEZ accepts a forged receipt of a
-private transaction. Written 27 November 2026. The Ethereum side of every outcome below that has one is shown by
-`vault/test/LezReceiptUnsound.t.sol` (9 tests); the LEZ side is from reading the bridge program and the checkpoint
-program at this commit (cited lines), not tested. Whether LEZ accepts a forged receipt at all has not been
-established: we built none, and it is for Logos to confirm ([`docs/trust.md`](../trust.md) §5).
+private transaction. Written 27 November 2026; on 23 December 2026 the LEZ side was run and one position corrected (a
+forged call moves what a holder keeps on a public account, §1 and §4). Every outcome below is shown by a test: the
+Ethereum side by `vault/test/LezReceiptUnsound.t.sol` (9 tests), the LEZ side by
+`lez/harness/tests/receipt_unsound.rs` (3 tests, on LEZ v0.4.1 and v0.4.0-rc1; §6). There a forger's transactions are
+settled by LEZ's own code with RISC Zero's development mode standing in for the unsound check, and the same bytes are
+refused by their proofs without it. Whether LEZ accepts a forged receipt that looks sound has not been established: we
+built none, and it is for Logos to confirm ([`docs/trust.md`](../trust.md) §5).
 
 ## 1. The case
 
@@ -16,15 +19,22 @@ tripped stop and a bug in Ferrata's guests; ADR 0033: a broken Ethereum verifier
 row's "Not shown").
 
 The premise ([`docs/trust.md`](../trust.md) §5): LEZ v0.4.0-rc1 and rc3 verify private-transaction receipts with
-risc0-zkvm 3.0.5, in the range of RISC Zero's advisory GHSA-g6qg-9j8p-7j87, and replay the public calls a private
-transaction's journal lists with the sender the journal names. If a forged receipt is accepted, a forger can deliver,
-in the bridge program (`lez/guests/bridge/src/main.rs`):
+risc0-zkvm 3.0.5, in the range of RISC Zero's advisory GHSA-g6qg-9j8p-7j87, and LEZ v0.4.0 and v0.4.1 with 3.1.0, in the
+range of its advisory of 15 December 2026 ([note](risc0-advisory-2026-12-15/README.md)); every one of them replays the
+public calls a private transaction's journal lists with the sender the journal names. If a forged receipt is accepted, a
+forger can deliver, in the bridge program (`lez/guests/bridge/src/main.rs`), each of these, freezes and caps
+notwithstanding (`an_unsound_check_lets_a_forger_past_freezes_caps_and_signatures`,
+[`receipt-unsound.md`](../../lez/results/v0.4.1/receipt-unsound.md)):
 
 - `Mint` from a nullifier's actor (`:185-199`): wrapped tokens credited to any holder, without a deposit and outside
   the gate that applies LEZ's mint caps and freezes;
 - the burn record from a token's actor (`:873-880`): a burn note at `burn(cid, r)` that no holder paid for, outside
   the burn caps and freezes; the checkpoint program reads it as any burn
   (`checkpoint/crates/checkpoint-core/src/rule.rs:110-113`);
+- `Transfer` at `holder(cid, owner)` in the name of the owner's own actor, which forwards only what its owner signed:
+  **an honest holder's public balance moved to the forger** (added 23 December 2026; a `Burn` delivered there takes it
+  the same way, through the caps). What is held on a private account is out of reach: it is spent only with its
+  owner's nullifier key;
 - `root(cid, n)` from the configuration's actor (`write_root`, `:461-477`): a deposit root of the forger's choosing,
   claimable on LEZ, which the checkpoint does not count (it counts `ImportRoot` messages only, `rule.rs:116-118`);
 - through the attestation program's records, which are in reach too (trust.md §5), a top-level `ImportRoot` of a
@@ -49,8 +59,10 @@ there (`test_lezUnsound_revocationOnlyDelaysAForgedBurnThatLezStateKeeps`).
 
 What is left on Ethereum: the release caps bound the rate of forged releases, not their total
 (`test_lezUnsound_releaseCapsBoundTheLossPerWindowNotInTotal`); the escrow of each token bounds the total; the
-freezes stop releases while they are renewed; retirement stops deposits. Nothing on LEZ bounds forged mints (they
-bypass the gate, and the role messages that set the gate are in reach).
+freezes stop releases while they are renewed; retirement stops deposits. Nothing on LEZ bounds forged mints or stops a
+forged transfer (they bypass the gate, and the role messages that set the gate are in reach):
+`an_unsound_check_lets_a_forger_past_freezes_caps_and_signatures` runs every forged call of section 1 while all mints and
+burns of the configuration are frozen, and LEZ applies each.
 
 ## 3. The containment runbook (procedure, not enforced by the vault)
 
@@ -65,16 +77,19 @@ The freeze authority, on the first sign (an advisory, or wrapped supply on LEZ a
 5. Renew every freeze before its `maxFreeze` (30 days by default) runs out; a lapse reopens releases.
 
 `test_lezUnsound_theRunbookHoldsEveryPositionWhileRenewed` runs these steps and checks every position below, and that
-every freeze renewed on day 29 (releases, checkpoints, deposits) still holds on day 31.
+every freeze renewed on day 29 (releases, checkpoints, deposits) still holds on day 31. The LEZ side of step 3 is run by
+`every_honest_position_on_lez_outlasts_the_runbook`: with mints and burns frozen and the configuration sunset, no root is
+imported any more, and an imported deposit, a public holding and a private one are each only delayed.
 
 ## 4. Each position
 
 | Position | Under the runbook, while renewed | If a freeze lapses, or before detection | Shown by |
 |---|---|---|---|
 | Deposit LEZ never imported | refunded whole (denomination and relay fee) to the depositor its leaf names, once the sunset checkpoint is past its revocation window; per-token release freezes do not stop refunds | refunds draw on the token's escrow: forged releases made before detection can leave it short, and the refund is refused (`InsufficientEscrow`); a forged import count at the sunset moves the refund boundary up, and a deposit below it is not refundable; **a forged import count above the vault's tree, if it lands before LEZ's `Sunset`, means no checkpoint is ever finalised again, the sunset checkpoint included: the boundary is never set and nothing is refunded** (after retirement no deposit can catch the count up; a count above 2^32 never can) | `…theRunbookHoldsEveryPositionWhileRenewed`; `…forgedReleasesBeforeDetectionCanLeaveAnUnimportedDepositUnrefundable`; `…aForgedImportCountAtSunsetLeavesADepositBelowItUnrefundable`; `…afterRetirementAForgedCountAboveTheTreeEndsCheckpointsAndRefunds` |
-| Deposit imported on LEZ, not yet claimed | claimable on LEZ (claims of imported roots go on after `Sunset`); the wrapped token it mints is diluted by forged mints, and its way back is a burn, which waits (below) | the same | LEZ side, by reading (`main.rs:159-165`, `:313-315`) |
-| Wrapped tokens held on LEZ | diluted: the vault's escrow backs them and the forged mints alike; redeemable only through a burn, which waits | a race with forged burns for the token's escrow | by reading; the race: `…withoutTheFreezeTheShortfallFallsOnTheLastRedeemer` |
-| Burn not yet in a finalised checkpoint | waits: no candidate can be submitted while checkpoints are frozen | released in the race once a checkpoint carries it; a forged import count above the vault's tree halts every checkpoint (`ImportedLeafCountTooHigh`) until real deposits catch up, which they cannot once the vault is retired, nor ever above 2^32 leaves: then the burn waits for good | `…theRunbookHoldsEveryPositionWhileRenewed`; `…aForgedImportCountAboveTheTreeHaltsCheckpointsUntilDepositsCatchUp`; `…afterRetirementAForgedCountAboveTheTreeEndsCheckpointsAndRefunds` |
+| Deposit imported on LEZ, not yet claimed | claimable on LEZ (claims of imported roots go on after `Sunset`); the wrapped token it mints is diluted by forged mints, and its way back is a burn, which waits (below) | the same | LEZ: `every_honest_position_on_lez_outlasts_the_runbook` (refused while mints are frozen, claimed after the sunset) |
+| Wrapped tokens held on a public LEZ account | **a forged call in the owner's name moves or burns them, and no step of the runbook stops it: a transfer passes no freeze and no cap** (corrected 23 December 2026; this table said only "diluted"); what is not taken is diluted, as below | the same | LEZ: `an_unsound_check_lets_a_forger_past_freezes_caps_and_signatures` |
+| Wrapped tokens held on a private LEZ account | stay their owner's (only the owner's key spends the note); diluted: the vault's escrow backs them and the forged mints alike; redeemable only through a burn, which waits | a race with forged burns for the token's escrow | LEZ: `every_honest_position_on_lez_outlasts_the_runbook`; the race: `…withoutTheFreezeTheShortfallFallsOnTheLastRedeemer` |
+| Burn not yet in a finalised checkpoint | waits: no candidate can be submitted while checkpoints are frozen | released in the race once a checkpoint carries it; a forged import count above the vault's tree halts every checkpoint (`ImportedLeafCountTooHigh`) until real deposits catch up, which they cannot once the vault is retired, nor ever above 2^32 leaves: then the burn waits for good | `…theRunbookHoldsEveryPositionWhileRenewed`; `…aForgedImportCountAboveTheTreeHaltsCheckpointsUntilDepositsCatchUp`; `…afterRetirementAForgedCountAboveTheTreeEndsCheckpointsAndRefunds`; LEZ: `every_honest_position_on_lez_outlasts_the_runbook` (public and private burns recorded, and read by the checkpoint's parser), and the forged record with a count of 2^33 in `an_unsound_check_lets_a_forger_past_freezes_caps_and_signatures` |
 | Burn under an accepted root, not released | held, its nullifier unused (`TokenReleasesAreFrozen`), and so is every forged one | paid in arrival order with the forged burns; when the escrow runs out the last are refused (`InsufficientEscrow`): the shortfall falls on the late redeemers | `…theRunbookHoldsEveryPositionWhileRenewed`; `…withoutTheFreezeTheShortfallFallsOnTheLastRedeemer` |
 | `owed` balance (a failed payout, a relay or checkpoint fee) | claimable by its payee at any time; no freeze stops `claimOwed` | the same | `…theRunbookHoldsEveryPositionWhileRenewed` |
 | The escrow of each token | stays in the vault; only refunds and `owed` claims move it | leaves at the rate of the release caps, to forged and paid burns alike | `…releaseCapsBoundTheLossPerWindowNotInTotal` |
@@ -110,13 +125,20 @@ LEZ's `Sunset`, prevents for good.
 So the affected funds stay in the vault while the freezes are renewed; unimported deposits are refunded, unless the
 forger raised LEZ's imported count above the vault's tree first, in which case they stay in the vault with everything
 else; `owed` balances are paid to their payees; holders of wrapped tokens and burners in flight wait, and lose what the
-forged burns take if releases ever resume, or everything held in the old vault if it is replaced. The remedy is upstream:
-a LEZ whose receipt check is sound (a LEZ tag on RISC Zero 3.1, the migration's phase 2,
-[`docs/design/risc0-3.1-migration.md`](../design/risc0-3.1-migration.md)).
+forged burns take if releases ever resume, or everything held in the old vault if it is replaced; a holder on a public
+LEZ account can lose the balance to a forged transfer before any of that. The remedy is upstream: a LEZ whose receipt
+check is sound. RISC Zero 3.2.0 fixes the check of 15 December's advisory; no LEZ release uses it yet
+([note of 22 December](risc0-advisory-2026-12-15/README.md)).
 
 ## 6. Running it
 
 ```bash
 cd vault && forge test --match-path test/LezReceiptUnsound.t.sol   # 9 passed
 just security-review                                               # these, the review's fixes and the R.8 checks
+# the LEZ side; lez/scripts/lez-select.sh v0.4.1 first for LEZ v0.4.1 (as committed: v0.4.0-rc1)
+cd lez && RISC0_DEV_MODE=1 cargo test -p harness --locked --test receipt_unsound   # 3 passed, 1 ignored (its child process)
 ```
+
+The results of the LEZ side: [LEZ v0.4.1](../../lez/results/v0.4.1/receipt-unsound.md),
+[v0.4.0-rc1](../../lez/results/receipt-unsound.md). What they stand in for: an accepted fake receipt of RISC Zero's
+development mode in place of a forged one. The runbook is procedure: nothing on either chain enforces it.
