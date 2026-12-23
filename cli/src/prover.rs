@@ -464,7 +464,12 @@ pub(crate) mod tests {
         fs::remove_file(inbox.join("a.json")).unwrap();
         assert_eq!(p.stop_without_job(&inbox).as_deref(), Some("a.json"));
         assert!(!alive(&first) && p.proving().is_none(), "its job left the inbox");
-        why(p.step(INPUT, &s.journal, "a.json"));
+        // The stand-in's own child (`sleep`) holds the lock a moment longer than the stand-in: the next rounds see it.
+        let started = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            why(p.step(INPUT, &s.journal, "a.json")).contains("just started")
+        });
+        assert!(started, "nothing is left of the first proof");
         let second = s.started(2);
         assert!(alive(&second));
         drop(p);
