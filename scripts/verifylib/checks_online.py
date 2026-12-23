@@ -610,6 +610,21 @@ TESTNET041_ROWS = ("RFP-021 F.1", "RFP-021 F.2", "RFP-021 F.3", "RFP-021 F.5", "
 _SUMMARY = re.compile(r"^(\d+) checks: (\d+) PASS, (\d+) FAIL, (\d+) PENDING, (\d+) SKIP$")
 
 
+def not_passed(out: list) -> list:
+    """Each FAIL, PENDING and SKIP line of scripts/verify-testnet041.py's output with the first lines under it: its title
+    and why."""
+    kept, left = [], 0
+    for ln in out:
+        if re.match(r"^(PASS|FAIL|PENDING|SKIP)\s", ln):
+            left = 0 if ln.startswith("PASS") else 7
+        elif not ln.startswith("  "):
+            left = 0
+        if left:
+            kept.append(ln)
+            left -= 1
+    return kept
+
+
 @check(id="testnet041-online", family="lez-testnet", mode="online", evidence=(334, 335, 336, 337, 338, 339, 341),
        rows=TESTNET041_ROWS,
        title="Ferrata's run on LEZ's public testnet (v0.4.1) and Sepolia, read back from public endpoints",
@@ -636,11 +651,9 @@ def _testnet041(ctx):
     if summary is None:
         raise CheckFailed("\n".join([f"exit status {rc}: no summary line"] + out[-25:]))
     total, passed, failed, pending, skipped = (int(g) for g in summary.groups())
-    status = [ln for ln in out if re.match(r"^(PASS|FAIL|PENDING|SKIP)\s", ln)]
     if rc != 0 or failed:
-        raise CheckFailed("\n".join([f"exit status {rc}: {summary.group(0)}"] +
-                                    [ln for ln in status if not ln.startswith("PASS")] + out[-10:]))
+        raise CheckFailed("\n".join([f"exit status {rc}: {summary.group(0)}"] + not_passed(out) +
+                                    [ln for ln in out if ln.startswith("requests by host")]))
     if passed == 0:
         raise Skipped(f"no check could read the chains: {summary.group(0)}")
-    return [summary.group(0)] + [ln for ln in status if not ln.startswith("PASS")] + \
-        [ln for ln in out if ln.startswith("requests by host")]
+    return [summary.group(0)] + not_passed(out) + [ln for ln in out if ln.startswith("requests by host")]

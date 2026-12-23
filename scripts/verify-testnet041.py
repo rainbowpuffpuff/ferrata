@@ -115,6 +115,15 @@ class Answer(Exception):
         self.code = code
 
 
+# An eth_call's own outcome (a revert, out of gas), as opposed to a trouble of the endpoint's ("internal error", a state it
+# does not serve). geth numbers a revert 3, Nethermind a failed execution -32015.
+EVM_ERROR = re.compile(r"revert|invalid opcode|out of gas|invalid jump|stack (?:under|over)flow|vm execution", re.I)
+
+
+def evm_error(e: Answer) -> bool:
+    return e.code in (3, -32015) or bool(EVM_ERROR.search(str(e)))
+
+
 # ---- pacing: at most `rate` requests a second per host ------------------------------------------------------------
 class Pacer:
     def __init__(self, rate: float):
@@ -423,7 +432,9 @@ class Eth:
         raise Unavailable(f"{method}: no Sepolia endpoint answered ({last})")
 
     def agreed(self, method, *params, need: int = 2):
-        """The answer of the first `need` endpoints that answer, which must be equal; (value, [urls])."""
+        """What the first `need` endpoints with an answer of the chain's say, which must be equal; (value, [urls]). A
+        revert is the chain's answer; an endpoint that does not answer, or answers with a trouble of its own, is passed
+        over for the next one."""
         got, used, errs = [], [], []
         for u in self.urls:
             try:
@@ -432,6 +443,9 @@ class Eth:
                 errs.append(str(e)[:80])
                 continue
             except Answer as e:
+                if not evm_error(e):
+                    errs.append(f"{u}: {str(e)[:80]}")
+                    continue
                 v = {"error": str(e)[:200]}
             got.append(v)
             used.append(u)
@@ -439,11 +453,11 @@ class Eth:
                 break
         if not got:
             raise Unavailable(f"{method}: no Sepolia endpoint answered ({'; '.join(errs)})")
+        if all(isinstance(g, dict) and set(g) == {"error"} for g in got):  # endpoints word one revert differently
+            raise Answer(got[0]["error"])
         if any(json.dumps(g, sort_keys=True) != json.dumps(got[0], sort_keys=True) for g in got[1:]):
             raise Answer(f"{method}{list(params)[:2]}: the endpoints disagree: "
                          + " | ".join(f"{u}: {json.dumps(g)[:120]}" for u, g in zip(used, got)))
-        if isinstance(got[0], dict) and "error" in got[0] and set(got[0]) == {"error"}:
-            raise Answer(got[0]["error"])
         return got[0], used
 
     def call(self, to: str, data: str, block="latest", need=2):
@@ -1199,7 +1213,7 @@ def c_attest(v: Verifier):
                 else:
                     try:
                         got, used = eth.agreed("eth_getStorageAt", fct["storage"], fct["slot"], hex(bn))
-                    except Answer as e:
+                    except (Answer, Unavailable) as e:
                         raise Skip(f"no proof in the record and no endpoint serves state at block {bn}: {e}")
                     need(int(got, 16) == want, f"slot {fct['slot']}: Sepolia says {got}, the attestation {want:#x}")
                     lines.append(f"storage slot {int(fct['slot'], 16)} = {want:#x} at two endpoints")

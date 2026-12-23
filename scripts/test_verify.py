@@ -1295,6 +1295,17 @@ class OnlineWrappers(unittest.TestCase):
                          ["exact_match", "match", "none", None, "exact_match"])
         self.assertEqual(checks_online._sourcify_rows(["check-unaudited.sh: every file is marked"]), [])
 
+    def test_a_failed_check_of_the_public_testnet_run_says_why(self):
+        """verify-testnet041.py's output cut to what did not pass, each with its title and its reason."""
+        from verifylib import checks_online
+        out = ["PASS    network  (RFP-021 F.1)  1 s", "        The network", "        LEZ v0.4.1",
+               "FAIL    vault  (RFP-022 Sec.8)  41.8 s", "        The vault: code", "        eth_getCode: the endpoints disagree",
+               "SKIP    l1-inscription  (RFP-021 S.1)  9 s", "        Each block inscribed", "        an endpoint did not answer: x",
+               "", "3 checks: 1 PASS, 1 FAIL, 0 PENDING, 1 SKIP", "requests by host: a 1"]
+        self.assertEqual(checks_online.not_passed(out), out[3:9])
+        long = ["FAIL    vault  (x)  1 s"] + [f"        line {i}" for i in range(20)]
+        self.assertEqual(checks_online.not_passed(long), long[:7])
+
     def test_sourcify_status_requires_all_five_recorded_contracts(self):
         """`sourcify-status-online` offline, its script's output mocked: all five fields, each once, at the
         deployment record's own addresses, each an exact match (review round 3, M4: one exact-match row used to

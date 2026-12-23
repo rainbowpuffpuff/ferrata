@@ -260,6 +260,50 @@ class TestDeadEndpoints(unittest.TestCase):
         self.assertIn("not read again since", LIVE.render_fragment(m, live.ix))
 
 
+class TestTwoEndpoints(unittest.TestCase):
+    """verify-testnet041.py's rule for a fact read from two endpoints (`Eth.agreed`): a revert is the chain's answer, a
+    trouble of one endpoint is not, and the next endpoint is asked."""
+
+    def agreed(self, *answers):
+        eth = LIVE.VT.Eth.__new__(LIVE.VT.Eth)
+        eth.urls = [f"https://{i}.example" for i in range(len(answers))]
+        eth.asked = []
+
+        def one(url, method, params):
+            eth.asked.append(url)
+            a = answers[eth.urls.index(url)]
+            if isinstance(a, Exception):
+                raise a
+            return a
+        eth._one = one
+        value, used = eth.agreed("eth_call", {}, "latest")
+        return value, [eth.urls.index(u) for u in used], len(eth.asked)
+
+    def test_the_first_two_answers(self):
+        self.assertEqual(self.agreed("0x01", "0x01", "0x02"), ("0x01", [0, 1], 2))
+
+    def test_an_endpoints_own_trouble_goes_to_the_next(self):
+        a, u = LIVE.VT.Answer, LIVE.VT.Unavailable
+        for trouble in (a("eth_call: internal error", -32603), a("https://0.example: HTTP 403", 403), u("no answer")):
+            self.assertEqual(self.agreed(trouble, "0x01", "0x01"), ("0x01", [1, 2], 3))
+            self.assertEqual(self.agreed("0x01", trouble, "0x01"), ("0x01", [0, 2], 3))
+
+    def test_two_values_that_differ(self):
+        for pair in (("0x01", "0x02"), ("0x01", LIVE.VT.Answer("eth_call: execution reverted", 3))):
+            with self.assertRaisesRegex(LIVE.VT.Answer, "the endpoints disagree"):
+                self.agreed(*pair, "0x01")
+
+    def test_a_revert_worded_twice(self):
+        a = LIVE.VT.Answer
+        with self.assertRaisesRegex(a, "^eth_call: execution reverted: VerificationFailed"):
+            self.agreed(a("eth_call: execution reverted: VerificationFailed()", 3), a("eth_call: VM execution error.", -32015))
+
+    def test_no_endpoint_with_an_answer_of_the_chains(self):
+        """Two endpoints in trouble are no refusal by the verifier: the check of a changed seal must not pass on them."""
+        with self.assertRaisesRegex(LIVE.VT.Unavailable, "internal error.*HTTP 403"):
+            self.agreed(LIVE.VT.Answer("eth_call: internal error", -32603), LIVE.VT.Answer("https://1.example: HTTP 403", 403))
+
+
 class TestServer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
