@@ -126,6 +126,17 @@ record() { # SCENARIO NEWSTATE: the cancellation's timing from the alert and the
   jq -c --arg s "$1" --arg gas "$gas" '{scenario: $s, newState, reason: .reason.kind, submittedAt, cancelledAt, deadline,
      secondsAfterSubmission, secondsBeforeDeadline, tx, gasUsed: ($gas | tonumber)}' <<< "$a" >> "$scen" || true
 }
+timed() { # FILE COMMAND...: runs COMMAND; FILE then holds its peak RSS in kB and its wall, user and system seconds
+  local f=$1
+  shift
+  if /usr/bin/time -o "$f" -f "%M %e %U %S" true 2> /dev/null; then # GNU time
+    /usr/bin/time -o "$f" -f "%M %e %U %S" "$@"
+  else # macOS's has no -f; its -l gives the peak RSS in bytes
+    /usr/bin/time -l -o "$f.bsd" "$@" || return
+    awk 'NR == 1 {e = $1; u = $3; s = $5} /maximum resident set size/ {m = int($1 / 1024)} END {print m, e, u, s}' "$f.bsd" > "$f"
+    rm -f "$f.bsd"
+  fi
+}
 state="$out/watcher-state.json"
 
 {
@@ -212,7 +223,7 @@ submit "$j7"
 mv "$state" "$run/watcher-state-before-loss.json"
 before=$(jq -s '[.[] | select(.kind=="cancelled")] | length' "$alerts")
 mon_cmd "$state" WATCHER_KEY
-/usr/bin/time -o "$out/time-s6.txt" -f "%M %e %U %S" "$mon" "${margs[@]}" --max-polls 2 2>> "$run/monitor-stderr.log"
+timed "$out/time-s6.txt" "$mon" "${margs[@]}" --max-polls 2 2>> "$run/monitor-stderr.log"
 after=$(jq -s '[.[] | select(.kind=="cancelled")] | length' "$alerts")
 check "S6 fresh monitor cancelled the pending wrong candidate" '[ "$(submitted_at "$n7")" = 0 ] && [ -n "$(cancelled_alert "$n7")" ]'
 check "S6 and nothing else (one cancellation in that run)" '[ $((after - before)) -eq 1 ]'
