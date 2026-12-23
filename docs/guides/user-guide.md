@@ -570,9 +570,9 @@ end-to-end test, which CI runs on every push (row 84).
 [`docs/not-built.md`](../not-built.md); at this commit)
 
 - a wallet integration beyond the mini-app; the anonymity-set view in a wallet (the `ferrata` tool shows it, §9);
-- a gas-drop relayer on the test network we run (its deploy is written out for the owner): the `ferrata` tool's and
-  the mini-app's private claims and burns ask the network's relayer by default (EVIDENCE rows 345, 359: LEZ v0.4.1, real
-  proofs), and where the network publishes none your own private account pays the LEZ fee;
+- a gas-drop relayer on a public network: the `ferrata` tool's and the mini-app's private claims and burns ask the
+  network's relayer by default (EVIDENCE rows 345, 359, 360: LEZ v0.4.1, real proofs, sequencers we ran), and where the
+  network publishes none, as LEZ's public testnet, your own private account pays the LEZ fee;
 - the relayer's root imports on a running LEZ sequencer through its Logos module (the standalone daemon ran them:
   `e2e/runs/seqnet-robust-1/`; the module's ran on the mini-app's devnet: rows 106, 107);
 - a transfer that credits a private recipient privately (transfers between holders are built: rows 74, 75); the
@@ -583,8 +583,8 @@ end-to-end test, which CI runs on every push (row 84).
 - a user-side proof on a laptop at the declared minimum: the owner's laptop proved the claim and burn below it (8 of
   its 16 threads: 55.2 and 46.7 min, row 264); at the minimum they were proven on cloud CPUs held to 8 and 16 cores
   and on M1 and M4 Mac minis under macOS (rows 33, 88);
-- the mini-app's round trip inside Basecamp with its Ethereum side through Logos Core's own modules and Logos's
-  approval app (`evm_signer_ui`): headless, its reads, signatures and sends go through them (EVIDENCE row 199); inside
-  Basecamp, through a stand-in service;
+- the mini-app's session without a stand-in: inside Basecamp the round trip goes through Logos Core's own modules and
+  Logos's approval app `evm_signer_ui` (EVIDENCE row 356), but its seed, the zone's history and the LEZ role wallet come
+  from a service that is no Logos module (`seqnet-chain`);
 - a public LEZ network under the round trip: the v5 vault made the whole round trip on Sepolia on the final programs,
   with LEZ as zones we ran (rows 91, 142); LEZ testnet 0.4 did not exist when this was written.

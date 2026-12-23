@@ -33,7 +33,7 @@ The design notes specify these; there is no code for them here:
   `eth_rpc_module` 6965f32 for our builder's code generator, a draft upstream PR, and rests on the keystore's and signer
   manager's `configure` being ungated upstream to name our modules custodians; the bridge module's own Ethereum sends,
   user and admin, go through it too since, on anvil and approved at Logos's headless `evm_signer_cli` (EVIDENCE rows
-  198, 199), not inside Basecamp with Logos's approval app, and nothing went to a public network through the send stack, [`modules/results/send-stack-2026-11-14/`](../modules/results/send-stack-2026-11-14/README.md)); LEZ through `lez_core` is
+  198, 199), and since 23 December 2026 inside Basecamp, approved in Logos's `evm_signer_ui` (row 356); nothing went to a public network through the send stack, [`modules/results/send-stack-2026-11-14/`](../modules/results/send-stack-2026-11-14/README.md)); LEZ through `lez_core` is
   built for the bridge module's wallet session (its LEZ reads and its private claim and burn, through `lez_core` at
   its merged v0.4 state with a patch of ours, on a devnet: EVIDENCE rows 113, 114) and, with `lez_core` 0.8.1
   unpatched, for the relayer's, `monitor`'s and the attestor's modules, which read the zone's history from a follower
@@ -62,7 +62,8 @@ The design notes specify these; there is no code for them here:
   trip clicked through Basecamp and checked on the chains (row 125,
   [`modules/ferrata_bridge_ui/results-basecamp-roundtrip/`](../modules/ferrata_bridge_ui/results-basecamp-roundtrip/README.md)),
   also with the private claim and burn proven for real by `lez_core` there (row 126), its Ethereum side through the
-  stand-in service there: Basecamp still cuts a view's
+  stand-in service there, and since 23 December 2026 through Logos Core's own modules, with the admin view and the recovery in a
+  second, empty Basecamp (row 356: real proofs, the vault with RISC Zero's verifier 3.1.0): Basecamp still cuts a view's
   call to a core module at 20 s, so the module runs the two as jobs the view polls (an upstream fix in
   logos-view-module-runtime would make that unnecessary); that devnet's Ethereum side is anvil finalized by a stand-in
   committee, with the vault tests' mock verifier (no Groth16 proof) and a stand-in for the gas drop;
@@ -90,7 +91,7 @@ The design notes specify these; there is no code for them here:
 Changes in [the v3 specification](design/spec/bridge-spec-v3-changes.md) that the prototypes do not
 implement yet:
 - rule (A) (D13): Δ_g of 3 h when participation is partial (a deployment parameter);
-- inbound (D13): the gas drop for burns (the relayer daemon's sealed credit and its sweep inside the `ferrata` tool's
+- inbound (D13), built since: the gas drop, for claims and for burns, on by default (EVIDENCE rows 258, 345, 359, 360; the relayer daemon's sealed credit and its sweep inside the `ferrata` tool's
   private claim ran on LEZ v0.4.0-rc1's sequencer with dev-mode proofs, EVIDENCE row 205); the sealed credit to a private one-time account and its sweep inside
   the private claim ran on LEZ v0.4.0-rc3 with real proofs (EVIDENCE row 124: `ferrata-gasdrop`, crown-driver; the
   gas-drop receipt binding `(N, oneTimeAddress, relayer)` is built and the relayer checks it; refunds drawing on the release cap are in the vault; `ImportRoot` attesting slots 0 and 1, and claims refusing

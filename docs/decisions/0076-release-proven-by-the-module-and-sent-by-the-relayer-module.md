@@ -1,7 +1,7 @@
-# ADR 0076: In Logos Basecamp, the module proves the release and the relayer module wraps and sends it; every Ethereum send is approved in evm_signer_ui
+# ADR 0076: In Logos Basecamp, the module proves the release and `ferrata_relayer_module` wraps and sends it; every Ethereum send is approved in `evm_signer_ui`
 
 - **Date:** 22–23 December 2026
-- **Status:** accepted. Built (`ferrata_bridge_module` from `ea854d28`, `ferrata_relayer_module` from `a063d608`) and run in one go in one headless Logos Basecamp, on a local LEZ v0.4.1 zone and an anvil fork of Sepolia ([`e2e/runs/bc041-12/`](../../e2e/runs/bc041-12/README.md), EVIDENCE row 356). The module proved the release in 41,279 ms on the CPU, and the relayer module wrapped it and sent it once its send was approved in `evm_signer_ui`; the whole release step took 168,568 ms. Earlier runs: `bc041-10` failed at the release, and `bc041-11` passed after three resumes
+- **Status:** accepted; built and run in one headless Logos Basecamp on a local LEZ v0.4.1 zone and an anvil fork of Sepolia (EVIDENCE row 356)
 - **Requirements:** RFP-022 U.1, U.2
 
 ## Context
@@ -22,12 +22,12 @@ Whoever makes part 1 learns which burn is being released, so it learns the link 
 
 ## Options considered
 
-1. **The user's own account sends** (`release_sender`, the earlier path). The user needs a second funded account and
-   pays the gas. There is no relayer and no relay fee. The proof still has to come from somewhere: here, the chain
-   service's stand-in prover.
-2. **The relayer module proves and sends.** The module hands the burn's witness to the relayer. *Reconstructed for
-   contrast.* The relayer would learn the link between the burn and the recipient, which RFP-022's privacy rows
-   forbid.
+1. **The user's own account sends** (`release_sender`, the earlier path). *Recorded:* EVIDENCE rows 199 and 322. The user
+   needs a second funded account and pays the gas. There is no relayer and no relay fee. The proof still has to come from
+   somewhere: here, the chain service's stand-in prover.
+2. **The relayer module proves and sends.** The module hands the burn's witness to the relayer.
+   *Ruled out:* RFP-022 Priv.4 (information that would connect the two legs must never leave the user's control): the
+   relayer would learn the link between the burn and the recipient.
 3. **The module proves the release; the relayer module wraps and sends it.** The module proves the release guest on
    the user's machine (through `RISC0_SERVER_PATH`), checks the receipt's image id against the vault's
    `releaseImageId`, and refuses a dev-mode receipt. It then writes the succinct receipt as a `release-succinct` job
@@ -66,7 +66,9 @@ send of the run, the user's and the relayer's, is approved there by a click.
     wraps would carry verifier 3.0.0's selector, which the vault refuses.
   - `e2e/lezcore041/build-module.sh` now pins the circuits to 4.1.0, and `e2e/lezcore041/build-relayer-module.sh` builds
     the relayer module on LEZ v0.4.1 and risc0-zkvm 3.1.0 with the same pin
-    ([`e2e/runs/bc041-10/run/basecamp/release-refused.txt`](../../e2e/runs/bc041-10/run/basecamp/release-refused.txt)).
+    (`e2e/runs/bc041-10/run/basecamp/release-refused.txt`).
+  - The committed builds stay on risc0-zkvm 3.0.5, as all our modules' do: `modules/README.md` says which vaults the
+    relayer module can release on, and which script builds it for a vault with verifier 3.1.0.
 - **And one Groth16 verifying key.** Before sending, the relayer checks its own wrapped seal with risc0-groth16's
   verifying key. That key must belong to the prover image `wrap.sh` runs (`risc0-groth16-prover@sha256:e8c2068f…`) and
   to the vault's verifier.
@@ -81,3 +83,14 @@ send of the run, the user's and the relayer's, is approved there by a click.
   in `evm_signer_ui` like any other. While a send of the relayer waits, its inbox waits too. So whoever approves the
   relayer's sends must expect this one. The test approves it right after the release, and before the revocation if one
   is still waiting (`bc041-11`, resume 2; `53e57d22`).
+
+## Sources
+
+- `modules/ferrata_bridge_module/rust-lib/calls/src/session.rs` (`wallet eth`, `release_via_relayer`)
+- `cli/src/relayer.rs` (`wrap_release`: the receipt checked, wrapped and checked again before anything is sent)
+- `e2e/lezcore041/build-module.sh`, `e2e/lezcore041/build-relayer-module.sh` (the pinned circuits and verifying key)
+- `e2e/basecamp041/roundtrip.mjs`, `e2e/basecamp041/recover.mjs` (the run)
+- `e2e/runs/bc041-12/README.md` (the run in one go: the module proved the release in 41,279 ms on the CPU; the relayer
+  module's whole release step took 168,568 ms), `e2e/runs/bc041-11/README.md`, `e2e/runs/bc041-10/README.md`
+- `vault/test/Verifier31.t.sol` (the vault's verifier 3.1.0 refuses a seal with another selector)
+- EVIDENCE rows 355, 356

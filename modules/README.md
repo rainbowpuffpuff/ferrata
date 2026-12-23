@@ -298,6 +298,13 @@ stand-in: reads with `zone.applied` and `zone.actor_state`, calls sent with `mod
 and settles in its LEZ harness); `--sequencer` is refused by this build (no LEZ wallet). Paths in the arguments are
 read by the module's process: give them absolute.
 
+**Which vaults it can release on.** The relayer checks a user's release receipt and wraps it to Groth16 with the RISC
+Zero version it is built with. The committed build has 3.0.5, for a vault whose verifier is 3.0.x. For a vault with
+verifier 3.1.0, as the one on Sepolia behind LEZ's public testnet, build the package with
+[`e2e/lezcore041/build-relayer-module.sh`](../e2e/lezcore041/build-relayer-module.sh): this tree on LEZ v0.4.1 and
+RISC Zero 3.1.0. That package sent the release in Logos Basecamp (EVIDENCE row 356,
+[ADR 0076](../docs/decisions/0076-release-proven-by-the-module-and-sent-by-the-relayer-module.md)); the committed one refuses such a receipt before it sends anything.
+
 | Method | Takes | Returns |
 |---|---|---|
 | `version()` | — | the module's version, what was staged (`STAGED.json`: the commit, the sources' SHA-256, LEZ's revision), `lez_wallet: false`, the zones it reaches, the method list |

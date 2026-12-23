@@ -69,6 +69,8 @@ Logos Blockchain node and an anvil fork of Sepolia (EVIDENCE row 355). The run's
 
 - Build the two packages from this tree as `modules/scripts/check.sh` does: `modules/scripts/stage.sh
   ferrata_relayer_module ferrata_monitor_module`, then `nix build .#lgx` in a git copy of each module directory.
+  That relayer has RISC Zero 3.0.5 and refuses users' releases for a vault with verifier 3.1.0. For such a vault
+  build it with `e2e/lezcore041/build-relayer-module.sh OUT` instead (EVIDENCE row 356; `modules/README.md`).
 - Take `lez_core`'s package and the send stack's, which `modules/scripts/send-stack.sh build` makes (the runs used
   one such build, made on this machine before them).
 - Then:

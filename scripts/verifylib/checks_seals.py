@@ -110,12 +110,31 @@ def _testnet041_return_proofs(root: Path) -> list:
     return out
 
 
+def _round_trip_checkpoints(root: Path) -> list:
+    """The checkpoints of the recorded round trips that keep their seal (e2e/runs/<run>/run/checkpoint/): seal.hex, the
+    journal the checkpoint tool computed (cp-ci-b.json) and the rule (B) image id the run's vault took (params.json)."""
+    import hashlib
+    import json
+    out = []
+    for sp in sorted(root.glob("e2e/runs/*/run/checkpoint/seal.hex")):
+        cp, params = sp.with_name("cp-ci-b.json"), sp.parent.parent / "params.json"
+        if not (cp.is_file() and params.is_file()):
+            continue
+        journal, image = json.loads(cp.read_text()).get("journal"), json.loads(params.read_text()).get("checkpointImageIdB")
+        if journal and image:
+            out.append({"seal": bytes.fromhex(sp.read_text().strip().removeprefix("0x")),
+                        "image": bytes.fromhex(image.removeprefix("0x")),
+                        "digest": hashlib.sha256(bytes.fromhex(journal.removeprefix("0x"))).digest(),
+                        "label": str(sp.relative_to(root))})
+    return out
+
+
 def _extra_proofs(root: Path) -> list:
-    """The 3.1.0 proofs recorded outside the catalog's rules: the live round trip's, the privacy suite's on v0.4.0 and
-    the public testnet's return leg,
+    """The 3.1.0 proofs recorded outside the catalog's rules: the live round trip's, the privacy suite's on v0.4.0, the
+    public testnet's return leg and the recorded round trips' checkpoints,
     each (seal, image id, journal digest) once (recorded by both sources, it is counted and verified under the first)."""
     out, seen = [], set()
-    for e in _live_proofs(root) + _privacy_real040_proofs(root) + _testnet041_return_proofs(root):
+    for e in _live_proofs(root) + _privacy_real040_proofs(root) + _testnet041_return_proofs(root) + _round_trip_checkpoints(root):
         key = (e["seal"], e["image"], e["digest"])
         if key not in seen:
             seen.add(key)
@@ -166,13 +185,14 @@ def seals_v30(ctx):
     return _seal_check(ctx, "3.0.0")
 
 
-@check(id="seals-v3.1", family="seal", mode="offline", evidence=(231, 232, 250, 266, 273, 307, 316, 323),
+@check(id="seals-v3.1", family="seal", mode="offline", evidence=(231, 232, 250, 266, 273, 307, 316, 323, 356),
        rows=("RFP-022 R.8", "RFP-022 R.10", "RFP-022 F.7", "RFP-022 Sec.2"),
        title="Every recorded RISC Zero 3.1.0 Groth16 seal verified locally (pure Python)",
        what="each Groth16 seal of release 3.1.0 the tree records with its image id and journal: the vault's 3.1 "
             "fixtures, the four-key rc3 run (e2e/runs/zone-bridge-rc3-multi) and the test network's live round trip (its checkpoint and release proofs, e2e/runs/"
             "live-roundtrip-2026-11-24/proofs.json, the ones the vault verified on Sepolia) and the privacy suite's "
-            "release proofs on LEZ v0.4.0 (docs/port-v0.4.0/privacy-real-v0.4.0/, with their journals)",
+            "release proofs on LEZ v0.4.0 (docs/port-v0.4.0/privacy-real-v0.4.0/, with their journals), the public testnet's "
+            "return leg and the mini-app's Basecamp runs' checkpoints (e2e/runs/bc041-*/run/checkpoint/)",
        against="RiscZeroGroth16Verifier 3.1.0's own check (risc0-ethereum v3.1.0, selector 0xe71e6620, the verifier "
                "our test network's vault pins), in verifylib/groth16.py",
        inputs=("scripts/verify-mainnet-risc0.py", LIVE_PROOFS, PRIVACY_REAL040, "vault/test/real"))

@@ -865,16 +865,20 @@ tests = [
   { path = "modules/scripts/bridge-send-stack.sh", kind = "test", ci = "box", run = "bash modules/scripts/bridge-send-stack.sh run OUT" },
   { path = "modules/results/bridge-send-stack-r4/README.md", kind = "record" },
   { path = "modules/results/bridge-send-stack-r5/README.md", kind = "record" },
+  { path = "e2e/basecamp041/run.sh", kind = "test", ci = "box", run = "bash e2e/basecamp041/run.sh run NAME TOOLS BUNDLE" },
+  { path = "e2e/runs/bc041-12/README.md", kind = "record" },
 ]
-note = "the user functions as the ferrata tool (deposit, claim, burn, release, recover, status; rows 84, 85) and in ferrata_bridge_module (row 59), its LEZ reads and private claim and burn through lez_core (rows 113, 114); since, the module's Ethereum reads through eth_rpc_module and its user and admin sends through Logos's send stack, only to the pinned deployment (EVIDENCE rows 198, 199); admin functions in the mini-app and a read-only view"
+note = "the user functions as the ferrata tool (deposit, claim, burn, release, recover, status; rows 84, 85) and in ferrata_bridge_module (row 59), its LEZ reads and private claim and burn through lez_core (rows 113, 114); since, the module's Ethereum reads through eth_rpc_module and its user and admin sends through Logos's send stack, only to the pinned deployment (EVIDENCE rows 198, 199); admin functions in the mini-app and a read-only view; all of it clicked in one headless Logos Basecamp with real proofs, the release sent by ferrata_relayer_module (row 356)"
 
 [[row]]
 id = "RFP-022 U.2"
 tests = [
   { path = "modules/ferrata_bridge_ui/scripts/box-test.sh", kind = "test", ci = "box", run = "modules/ferrata_bridge_ui/scripts/box-test.sh" },
   { path = "admin/dump.mjs", kind = "test", ci = "admin" },
+  { path = "e2e/basecamp041/run.sh", kind = "test", ci = "box", run = "bash e2e/basecamp041/run.sh run NAME TOOLS BUNDLE" },
+  { path = "e2e/runs/bc041-12/README.md", kind = "record" },
 ]
-note = "every mini-app screen driven headless against a local devnet (deposit, claim, burn, release, recovery, the registry, the admin's SetCap and Freeze; EVIDENCE rows 62, 86, 87), and the round trip clicked through Basecamp with real proofs (rows 125, 126); the admin view's self-test runs in CI's admin job"
+note = "every mini-app screen driven headless against a local devnet (deposit, claim, burn, release, recovery, the registry, the admin's SetCap and Freeze; EVIDENCE rows 62, 86, 87), and the round trip clicked through Basecamp with real proofs (rows 125, 126), since with every chain access and approval through Logos's own modules, the admin view and the recovery in a second, empty Basecamp (row 356); the admin view's self-test runs in CI's admin job"
 
 [[row]]
 id = "RFP-022 U.3"
@@ -922,6 +926,8 @@ tests = [
   { path = "e2e/runs/tool-gasdrop-v041-1/README.md", kind = "record" },
   { path = "e2e/runs/miniapp-gasdrop-v041-2/README.md", kind = "record" },
   { path = "modules/ferrata_bridge_ui/tests/privacy-test.mjs", kind = "test", ci = "msg" },
+  { path = "e2e/basecamp041/roundtrip.mjs", kind = "test", ci = "box", run = "BC041_GASDROP=1 bash e2e/basecamp041/run.sh run NAME TOOLS BUNDLE" },
+  { path = "e2e/runs/bc041-gd-2/README.md", kind = "record" },
 ]
 note = "fixed denominations, the claim delay and the relayer release preselected; each dry run prints the exposure of the choices; the fee-payer gas drop ran on rc3 with real proofs (EVIDENCE row 124, M0 check 2 GO); the tool now uses the network's relayer by default for the claim and pays a later private burn from the drop's remainder, the relayer read from the network's gateway, only 404/410 read as none published, every other answer stopping the claim or burn (gasdrop_net tests; seqnet-gasdrop-4, rc1's sequencer, dev-mode proofs); the gateway verifies a job's receipt before it counts against its caps and refuses an N it admitted before (seqnet-gasdrop-5); with real proofs on LEZ v0.4.1 the tool's claim and burn (row 359) and the mini-app's, headless (row 345); not yet live on the test network, nor driven through the view"
 
@@ -1460,5 +1466,7 @@ tests = [
   { path = "e2e/runs/tool-gasdrop-v041-1/README.md", kind = "record" },
   { path = "e2e/runs/miniapp-gasdrop-v041-2/README.md", kind = "record" },
   { path = "modules/ferrata_bridge_ui/tests/privacy-test.mjs", kind = "test", ci = "msg" },
+  { path = "e2e/basecamp041/roundtrip.mjs", kind = "test", ci = "box", run = "BC041_GASDROP=1 bash e2e/basecamp041/run.sh run NAME TOOLS BUNDLE" },
+  { path = "e2e/runs/bc041-gd-2/README.md", kind = "record" },
 ]
-note = "on the defaults a deposit goes to the wallet's private account, the claim is private and delayed, the burn private to a fresh address; a public destination, a plaintext claim and a public burn each print a WARNING and are refused without their own acknowledgement (rows 62, 84-86); the fee payer: the network's gas-drop relayer by default, the user's own account only where none is published (404/410) or with --no-gas-drop, every other answer (429, 5xx, timeouts, paused, unreadable) stopping the claim or burn (gasdrop_net tests; seqnet-gasdrop-4's failure paths and opt-out); with real proofs on LEZ v0.4.1, the opt-out and the refused jobs too (row 359)"
+note = "on the defaults a deposit goes to the wallet's private account, the claim is private and delayed, the burn private to a fresh address; a public destination, a plaintext claim and a public burn each print a WARNING and are refused without their own acknowledgement (rows 62, 84-86); the fee payer: the network's gas-drop relayer by default, the user's own account only where none is published (404/410) or with --no-gas-drop, every other answer (429, 5xx, timeouts, paused, unreadable) stopping the claim or burn (gasdrop_net tests; seqnet-gasdrop-4's failure paths and opt-out); with real proofs on LEZ v0.4.1, the opt-out and the refused jobs too (row 359), and through the view in Logos Basecamp (row 360)"
