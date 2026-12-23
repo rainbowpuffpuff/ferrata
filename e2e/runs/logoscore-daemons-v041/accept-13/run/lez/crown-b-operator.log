@@ -1,0 +1,10 @@
+[crown-b] crown STAND-IN: vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516, configId 0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90, instance 0x8931fd20864c5d25b3d639eb51ce806b18f2ec79c7f8a1de7585daa511d7150e
+[crown-b] stage 1 finality update (block 12393278) Open (step 1)     applied        gas   1997200 block   57 + 11.0s f27e07b3e597a13bf23ca71f5024f6bebc4a7115e20eb0da207f118859583a57
+[crown-b] stage 1 finality update (block 12393278) Miller (step 2)   applied        gas   3305354 block   58 +  3.7s 549207a5a4605afbf2311b131046b7e6bcbb22e9a3f35a7e79677385400086c6
+[crown-b] stage 1 finality update (block 12393278) Finish (step 3)   applied        gas   3721143 block   59 + 10.1s 4e257c6eb97d4a2aef084c421e3a9d4b3fcdc601efa885f95f6e5bc10b8bbc34
+[crown-b] bridge Init (pairing: configId in the vault's slot 2)      applied        gas    224414 block   61 +  7.1s 940677fe919c25230182f04f852cd819d55b922166b4bc5f22ea9375fc6a8ed8
+[crown-b] ETH schedule 0 announced and effective at 1797989994
+[crown-b] bridge Register ETH (registry entry, schedules 0 and 1, leaf count) applied        gas    464974 block   63 + 27.1s ae2f0ae6786896081d92612a42db09b337cd5f5d42ea167120b168baeca65010
+[crown-b] token(cid, ETH): 1 schedule(s), known until leaf 1
+[crown-b] ImportRoot n=1 left to the relayer daemon (--import-roots no)
+[crown-b] blocks 29..=64 (T1 0x3e7145848ecba150843746349c8dca308feac5bfefee7ecc9937c21da0bfb420); 0 burn note(s) written to /home/q/ferrata-testnet041/tmp/u3/accept-13-work/hook/notes.json

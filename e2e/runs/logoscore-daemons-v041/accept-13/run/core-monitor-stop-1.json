@@ -1,0 +1,32 @@
+{
+  "chainTime": 1797997723,
+  "ethRpcCalls": {
+    "eth_call": 23,
+    "eth_chainId": 3,
+    "eth_getBlockByNumber": 11,
+    "eth_getLogs": 8,
+    "eth_getTransactionReceipt": 1
+  },
+  "inFlight": [],
+  "kind": "stopped",
+  "level": "info",
+  "lezCoreFinal": {
+    "own-node": 102
+  },
+  "moduleCalls": {
+    "eth_rpc_module.raw_rpc": 46,
+    "keystore_module.import_private_key": 1,
+    "lez_core.getBlockById": 15,
+    "lez_core.getBlocks": 16,
+    "lez_core.getLastFinalizedBlockId": 8,
+    "signer_manager_module.accounts": 1,
+    "signer_manager_module.unlock": 1,
+    "tx_sender_module.history": 1,
+    "tx_sender_module.send": 1,
+    "tx_sender_module.send_status": 1
+  },
+  "nextBlock": 12394796,
+  "nodeKeySetReads": 8,
+  "polls": 8,
+  "ts": 1797991271
+}

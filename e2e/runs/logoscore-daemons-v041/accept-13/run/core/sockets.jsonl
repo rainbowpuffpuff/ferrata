@@ -1,0 +1,20 @@
+{"t": 1797990932.83, "name": "lez_core", "pid": 2986774, "proto": "tcp", "local": "127.0.0.1:19650", "remote": "0.0.0.0:0", "state": "LISTEN"}
+{"t": 1797990937.27, "name": "lez_core", "pid": 2986774, "proto": "tcp", "local": "127.0.0.1:51568", "remote": "127.0.0.1:19640", "state": "ESTABLISHED"}
+{"t": 1797990937.49, "name": "lez_core", "pid": 2986774, "proto": "tcp", "local": "127.0.0.1:51580", "remote": "127.0.0.1:19640", "state": "ESTABLISHED"}
+{"t": 1797990937.72, "name": "lez_core", "pid": 2986774, "proto": "udp", "local": "127.0.0.1:19649", "remote": "0.0.0.0:0", "state": ""}
+{"t": 1797990937.72, "name": "lez_core", "pid": 2986774, "proto": "tcp", "local": "127.0.0.1:19642", "remote": "0.0.0.0:0", "state": "LISTEN"}
+{"t": 1797990948.23, "name": "lez_core", "pid": 2986774, "proto": "tcp", "local": "127.0.0.1:45582", "remote": "127.0.0.1:19640", "state": "ESTABLISHED"}
+{"t": 1797991075.93, "name": "lez_core", "pid": 2986774, "proto": "tcp", "local": "127.0.0.1:44344", "remote": "127.0.0.1:19641", "state": "ESTABLISHED"}
+{"t": 1797991086.04, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:32944", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991097.52, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:38280", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991107.09, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:49518", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991115.33, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:49530", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991123.67, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:43554", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991137.45, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:39764", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991137.71, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:39790", "remote": "127.0.0.1:19644", "state": "CLOSE_WAIT"}
+{"t": 1797991206.25, "name": "lez_core", "pid": 2986774, "proto": "tcp", "local": "127.0.0.1:49782", "remote": "127.0.0.1:19641", "state": "ESTABLISHED"}
+{"t": 1797991229.1, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:59822", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991241.87, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:36834", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991291.84, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:44050", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"t": 1797991302.98, "name": "eth_rpc", "pid": 2987041, "proto": "tcp", "local": "127.0.0.1:60966", "remote": "127.0.0.1:19644", "state": "ESTABLISHED"}
+{"summary": true, "t": 1797991326.39, "names": {"relayer": {"module": "ferrata_relayer_module", "pids": [2987355], "samples": 1502, "remotes": [], "maxUnixSockets": 7}, "monitor": {"module": "ferrata_monitor_module", "pids": [2987429], "samples": 1502, "remotes": [], "maxUnixSockets": 7}, "lez_core": {"module": "lez_core", "pids": [2986774], "samples": 1502, "remotes": ["tcp 127.0.0.1:19640", "tcp 127.0.0.1:19641"], "maxUnixSockets": 6}, "eth_rpc": {"module": "eth_rpc_module", "pids": [2987041], "samples": 1502, "remotes": ["tcp 127.0.0.1:19644"], "maxUnixSockets": 5}, "tx_sender": {"module": "tx_sender_module", "pids": [2987163], "samples": 1502, "remotes": [], "maxUnixSockets": 10}}}

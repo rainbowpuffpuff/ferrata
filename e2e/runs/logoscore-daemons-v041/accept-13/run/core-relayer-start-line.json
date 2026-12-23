@@ -1,0 +1,39 @@
+{
+  "chainId": 11155111,
+  "configId": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+  "confirmations": 1,
+  "ethVia": {
+    "chainId": 11155111,
+    "method": "raw_rpc",
+    "module": "eth_rpc_module",
+    "path": "logos"
+  },
+  "event": "start",
+  "finalState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+  "gasDrops": false,
+  "importEvery": 3600,
+  "importRoots": true,
+  "lezVia": {
+    "finalTier": "Pending",
+    "history": "getLastFinalizedBlockId, getBlocks (incremental) and getAccount, on the LEZ node lez_core runs",
+    "lastRound": null,
+    "module": "lez_core",
+    "path": "logos",
+    "sends": "send_generic_public_transaction, poll_transaction_status (lez_core's wallet)",
+    "states": "get_account_public (lez_core's wallet)",
+    "walletSequencer": "http://127.0.0.1:19641/"
+  },
+  "maxGas": 1000000,
+  "profitMarginBps": null,
+  "relayer": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+  "sendVia": {
+    "fallback": false,
+    "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "module": "tx_sender_module",
+    "path": "logos"
+  },
+  "t": 1797991085,
+  "tokenWeiPerUnit": {},
+  "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+  "zone": "lez_core"
+}
