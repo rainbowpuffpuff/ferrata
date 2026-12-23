@@ -3,7 +3,8 @@
 # differ from e2e/basecamp041/ops.sh, which runs every other one unchanged:
 #   ops.sh import             the user's deposits imported: the vault captured again (capture-1), crown-driver check,
 #                             crown-driver crown-b --skip-stages 1 (capture-0 was applied before the user opened: Init,
-#                             Register): ImportFees when schedule 1 is absent, ImportRoot n (every deposit so far)
+#                             Register, ImportRoot n=1 of the operator's own deposit): ImportFees when schedule 1 is
+#                             absent, ImportRoot n (every deposit so far)
 #   ops.sh checkpoint-prove   as ops.sh's, for a checkpoint of BC041_BURNS burns (2: the private and the public burn)
 set -uo pipefail
 . "${BC041_ENV:?BC041_ENV, the values of the run (own/hook.sh writes them)}"

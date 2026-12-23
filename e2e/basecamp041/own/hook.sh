@@ -9,9 +9,11 @@
 #   roles              the LEZ configuration's admin and freeze authority are the admin phrase's public /1 and /2
 #                      (CROWN_ADMIN, CROWN_FREEZE_AUTHORITY: they enter the configuration id); the vault's freeze
 #                      authority is anvil's account 4, held by keystore_module (as hook.sh)
-#   operator           bridge Init and Register before the user opens (a capture of the vault with no deposit,
-#                      crown-b --import-roots no): a network session opens only on a configuration that is Ready.
-#                      The user's deposits are imported later by own/ops.sh import (crown-b --skip-stages 1)
+#   operator           before the user opens (a network session opens only on a configuration that is Ready): one
+#                      deposit of its own to the admin phrase's public /0 (printed by `ferrata deposit --from`, sent from
+#                      anvil's unlocked dev account 3: no key is handled), then bridge Init, Register and ImportRoot n=1
+#                      (crown-b on capture-0; Register refuses a vault with no deposit: RlpMalformed, run abc-1). The
+#                      user's deposits are imported later by own/ops.sh import (crown-b --skip-stages 1)
 #   deployment         FERRATA_DEPLOYMENT: this zone's deployment, found by the module through the zone's getZoneId
 #   funds              the user's public /0 and private /0, the admin's public /0 (seqnet-fund: the faucet's stand-in)
 #   Basecamp 1         own/run.mjs: the user's round trip in the mini-app, then the admin's session
@@ -69,15 +71,28 @@ PIDS=()
 trap 'cleanup' EXIT
 
 # ---- the operator: Init and Register before any deposit ----------------------------------------------------------------
-begin "the operator: bridge Init and Register (no deposit yet), the deployment file"
+begin "the operator: a deposit of its own, bridge Init, Register and ImportRoot n=1, the deployment file"
+OP=0x90F79bf6EB2c4f870365E785982E1f101E93b906   # anvil's published dev account 3, unlocked on the fork
+printed="$("$B/ferrata" --seed "$KD/admin.phrase" --eth-rpc "$RPC" --chain-id "$CHAIN" --vault "$VAULT" --from-block "$FROM" --sequencer "$SEQ" \
+  deposit --denomination 0 --kind public --i-accept-public-account --account 0 --from "$OP" 2> "$W/op-deposit.err")" \
+  || { tail -n 5 "$W/op-deposit.err"; die "ferrata deposit --from (the operator's deposit, printed)"; }
+line="$(printf '%s\n' "$printed" | grep -m1 '^would send: to ')"
+op_to="$(echo "$line" | awk '{print $4}')"; op_value="$(echo "$line" | awk '{print $6}')"; op_data="$(echo "$line" | awk '{print $8}')"
+[ "$(echo "$op_to" | lower)" = "$(echo "$VAULT" | lower)" ] && [ -n "$op_value" ] && [[ "$op_data" =~ ^0x[0-9a-fA-F]+$ ]] || die "the printed deposit: $line"
+cast send --unlocked --from "$OP" "$VAULT" "$op_data" --value "$op_value" --rpc-url "$RPC" --json > "$W/op-deposit.json" 2>> "$W/op-deposit.err" \
+  || { tail -n 5 "$W/op-deposit.err"; die "the operator's deposit (cast send from anvil's dev account 3)"; }
+[ "$(jq -r .status "$W/op-deposit.json")" = 0x1 ] || die "the operator's deposit reverted"
+mkdir -p "$R/eth" "$R/lez"
+jq -c '{tx: .transactionHash, block: .blockNumber, from: .from}' "$W/op-deposit.json" > "$R/eth/operator-deposit.json"
 slots="$("$B/crown-driver" capture-slots | jq -r '.slots[].slot')"; sargs=(); for s in $slots; do sargs+=(--slot "$s"); done
 python3 -I "$REPO/lez/crown/capture-anvil.py" --rpc "$RPC" --vault "$VAULT" --from-block "$FROM" "${sargs[@]}" "$W/capture-0" \
   > "$W/capture-0.log" 2>&1 || { tail -n 20 "$W/capture-0.log"; die "the capture of the vault (no deposit)"; }
 "$B/crown-driver" crown-b --chain stand-in "${D[@]}" --identity "$SA" --capture "$W/capture-0" --private fake --operator-only yes \
-  --import-roots no --session-out "$W/session-b-0.json" --notes-out "$W/notes-0.json" > "$R/lez/crown-b-0.log" 2>&1 \
-  || { tail -n 25 "$R/lez/crown-b-0.log"; die "crown-driver crown-b --import-roots no (Init, Register)"; }
+  --session-out "$W/session-b-0.json" --notes-out "$W/notes-0.json" > "$R/lez/crown-b-0.log" 2>&1 \
+  || { tail -n 25 "$R/lez/crown-b-0.log"; die "crown-driver crown-b (Init, Register, ImportRoot n=1)"; }
 jq -c '[.steps[] | {step, status}]' "$W/session-b-0.json" > "$R/lez/operator-steps-0.json"
-[ "$(jq '[.steps[] | select(.status == "applied")] | length' "$W/session-b-0.json")" -ge 2 ] || die "Init and Register not applied: $(cat "$R/lez/operator-steps-0.json")"
+[ "$(jq '[.steps[] | select(.status == "applied")] | length' "$W/session-b-0.json")" = "$(jq '.steps | length' "$W/session-b-0.json")" ] \
+  || die "the operator's steps not all applied: $(cat "$R/lez/operator-steps-0.json")"
 ZONE="$(curl -fsS -m 10 -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getZoneId","params":[]}' "$SEQ" | jq -r .result)"
 [[ "$ZONE" =~ ^(0x)?[0-9a-fA-F]{64}$ ]] || die "getZoneId: $ZONE"
 b58() { python3 -I -c '
@@ -95,7 +110,7 @@ jq -n --arg p "$(b58 "$BRIDGE")" --arg i "$(jq -r .bridge.imageId "$SA")" --arg 
   '{name: "the run'"'"'s own zone (anvil fork of Sepolia)", bridge_program: $p, bridge_image_id: $i, config_id: $c, evm_chain_id: $e,
     vault: $v, from_block: $f, zone_id: $z}' > "$DEPLOYMENT"
 cp "$DEPLOYMENT" "$R/lez/deployment.json"
-ok "Init and Register applied ($(jq -r '[.[].step] | join("; ")' "$R/lez/operator-steps-0.json")); zone $ZONE; FERRATA_DEPLOYMENT $(jq -c . "$DEPLOYMENT")"
+ok "the operator's deposit $(jq -r .tx "$R/eth/operator-deposit.json"); Init, Register and ImportRoot n=1 applied ($(jq -r '[.[].step] | join("; ")' "$R/lez/operator-steps-0.json")); zone $ZONE; FERRATA_DEPLOYMENT $(jq -c . "$DEPLOYMENT")"
 
 # ---- the run's keys and native LEZ ---------------------------------------------------------------------------------
 begin "keys (files 600 in the key directory) and native LEZ for the user and the admin"
