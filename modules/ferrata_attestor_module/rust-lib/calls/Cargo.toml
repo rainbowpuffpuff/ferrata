@@ -16,3 +16,9 @@ ed25519-dalek = { version = "2.2.0", default-features = false }
 anyhow = "1"
 hex = "0.4"
 serde_json = "1"
+
+[features]
+default = []
+# The LEZ v0.4.x build (checkpoint/attestor's feature `lez-0-4-0`): blocks read as v0.4.0's, which v0.4.1 keeps. Off by
+# default: the tests here and modules/scripts/attestor-e2e.sh read the release candidates' devnet.
+lez-0-4-0 = ["ferrata-attestor/lez-0-4-0", "checkpoint-core/lez-0-4-0"]

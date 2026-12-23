@@ -1,0 +1,7 @@
+{"t": 1797992977.91, "name": "lez_core", "pid": 3507050, "proto": "tcp", "local": "127.0.0.1:19650", "remote": "0.0.0.0:0", "state": "LISTEN"}
+{"t": 1797992980.34, "name": "lez_core", "pid": 3507050, "proto": "tcp", "local": "127.0.0.1:42514", "remote": "127.0.0.1:19640", "state": "ESTABLISHED"}
+{"t": 1797992980.34, "name": "lez_core", "pid": 3507050, "proto": "tcp", "local": "127.0.0.1:42508", "remote": "127.0.0.1:19640", "state": "ESTABLISHED"}
+{"t": 1797992980.63, "name": "lez_core", "pid": 3507050, "proto": "udp", "local": "127.0.0.1:19649", "remote": "0.0.0.0:0", "state": ""}
+{"t": 1797992980.64, "name": "lez_core", "pid": 3507050, "proto": "tcp", "local": "127.0.0.1:19642", "remote": "0.0.0.0:0", "state": "LISTEN"}
+{"t": 1797992985.05, "name": "lez_core", "pid": 3507050, "proto": "tcp", "local": "127.0.0.1:42520", "remote": "127.0.0.1:19640", "state": "ESTABLISHED"}
+{"summary": true, "t": 1797993019.65, "names": {"attestor": {"module": "ferrata_attestor_module", "pids": [3507096], "samples": 137, "remotes": [], "maxUnixSockets": 3, "children": ["?", "curl"]}, "lez_core": {"module": "lez_core", "pids": [3507050], "samples": 137, "remotes": ["tcp 127.0.0.1:19640"], "maxUnixSockets": 5, "children": []}}}

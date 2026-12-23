@@ -1,0 +1,3 @@
+Daemon started (pid 3503566)
+Logs: /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/logs/daemon.log
+{"message":"Daemon shutting down.","status":"ok"}

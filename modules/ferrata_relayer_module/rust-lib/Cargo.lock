@@ -2364,6 +2364,7 @@ name = "ferrata-cli"
 version = "0.1.0"
 dependencies = [
  "alloy",
+ "alloy-json-rpc",
  "anyhow",
  "bincode",
  "bip39",
@@ -2384,6 +2385,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+ "tower",
  "url",
 ]
 

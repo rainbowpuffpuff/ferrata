@@ -25,13 +25,15 @@ pub trait FerrataMonitorModule: Send + 'static {
     /// `monitor run` with the given arguments for its `--max-polls` polls, then its state. JSON in and out.
     fn run(&mut self, request: String) -> String;
 
-    /// `monitor run` with the given arguments as a daemon in the module, until `stop`. JSON in and out.
+    /// `monitor run` with the given arguments as a daemon in the module, until `stop`. JSON in and out. A daemon that
+    /// calls other modules (`waits` false) replies at once; `status` and its alert log then give its start.
     fn start(&mut self, request: String) -> String;
 
     /// Whether the daemon runs, how it ended, its state file, as JSON.
     fn status(&mut self) -> String;
 
-    /// Stop the daemon after the poll in hand (a `stopped` alert, the state saved); its status, as JSON.
+    /// Stop the daemon after the poll in hand (a `stopped` alert, the state saved); its status, as JSON, at once
+    /// (`stopping`) for a daemon that calls other modules, whose end `status` gives.
     fn stop(&mut self) -> String;
 
     /// The watcher key into Logos Core's `keystore_module` and unlocked for `tx_sender_module` (this module named a
@@ -142,13 +144,26 @@ impl FerrataMonitorModule for FerrataMonitor {
     }
 }
 
-/// Asked before the host unloads the module: the daemon stops first (state saved, lock released).
+/// Asked before the host unloads the module: the daemon stops first (state saved, lock released). Its end is
+/// awaited on another thread, then reported with `unload_finished` (`Asynchronous`, within the host's grace
+/// period): the poll in hand may call other modules, and those calls are served on the thread that asks here.
 impl logos_rust_sdk::AboutToUnload for FerrataMonitor {
     fn about_to_unload(&self) -> logos_rust_sdk::Shutdown {
-        let _ = catch_unwind(AssertUnwindSafe(|| {
-            self.with_daemon(|slot| slot.as_mut().map(Daemon::stop).unwrap_or_default())
-        }));
-        logos_rust_sdk::Shutdown::Synchronous
+        let handle = catch_unwind(AssertUnwindSafe(|| {
+            let mut slot = self.daemon.lock().unwrap_or_else(|p| p.into_inner());
+            slot.as_mut().and_then(Daemon::stop_for_unload)
+        }))
+        .ok()
+        .flatten();
+        let Some(h) = handle else { return logos_rust_sdk::Shutdown::Synchronous };
+        let waiter = std::thread::Builder::new().name("ferrata-monitor-unload".into()).spawn(move || {
+            let _ = h.join();
+            logos_rust_sdk::unload_finished();
+        });
+        match waiter {
+            Ok(_) => logos_rust_sdk::Shutdown::Asynchronous,
+            Err(_) => logos_rust_sdk::Shutdown::Synchronous,
+        }
     }
 }
 

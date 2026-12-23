@@ -15,7 +15,8 @@
 //! logos-evm-keystore-module e83a899 `rust-lib/src/glue.rs` 36-45 (`configure`), 466-479 (an import enrols its
 //! wallet with the signer manager), `gate.rs` 145-224 (tier D: a configured custodian module, never the host).
 
-use std::sync::OnceLock;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use alloy::primitives::{Address, Bytes, B256};
@@ -27,14 +28,30 @@ pub type ModuleCall = fn(module: &str, method: &str, args: &Value, timeout: Dura
 
 static CALL: OnceLock<ModuleCall> = OnceLock::new();
 
+/// Every call made through Logos Core, by `module.method` (RFP-022 U.3: what the daemon asked of which module).
+static COUNTS: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
+
 /// Installed once by the module crate; natively nothing is.
 pub fn install(call: ModuleCall) {
     let _ = CALL.set(call);
 }
 
-/// The installed call, if the monitor runs inside Logos Core.
+/// The installed call, if the daemon runs inside Logos Core: every call through it is counted ([`call_counts`]).
 pub fn installed() -> Option<ModuleCall> {
-    CALL.get().copied()
+    CALL.get().map(|_| counted as ModuleCall)
+}
+
+fn counted(module: &str, method: &str, args: &Value, timeout: Duration) -> Result<String, String> {
+    let call = CALL.get().copied().ok_or_else(|| "no call of Logos Core is installed".to_string())?;
+    if let Ok(mut c) = COUNTS.lock() {
+        *c.entry(format!("{module}.{method}")).or_default() += 1;
+    }
+    call(module, method, args, timeout)
+}
+
+/// The calls made through Logos Core since the process started, by `module.method`.
+pub fn call_counts() -> BTreeMap<String, u64> {
+    COUNTS.lock().map(|c| c.clone()).unwrap_or_default()
 }
 
 pub const TX_SENDER: &str = "tx_sender_module";

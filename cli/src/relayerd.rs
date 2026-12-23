@@ -132,6 +132,22 @@ pub struct Cli {
     /// settles them in its LEZ harness). Loopback addresses only.
     #[arg(long, env = "FERRATA_LEZ_DEVNET", global = true)]
     pub lez_devnet: Option<String>,
+    /// The zone through Logos Core's `lez_core` module, in place of --sequencer (only when the relayer runs as
+    /// `ferrata_relayer_module`): the history (imported roots, published burns) read incrementally from the blocks of
+    /// the LEZ node `lez_core` runs for the operator (its `start_sequencer`, a follower of the zone's channel), actor
+    /// states with `get_account_public` and root imports sent with `send_generic_public_transaction` by `lez_core`'s
+    /// open wallet, paid by --lez-account, then `poll_transaction_status`. The operator sets `lez_core` up first
+    /// (docs/guides/operator-guide.md); the relayer opens no LEZ connection of its own.
+    #[arg(long, global = true)]
+    pub lez_core: bool,
+    /// With --lez-core: the Bedrock tier (`bedrock_status`) a LEZ block must reach before the relayer keeps what it
+    /// holds: `pending` (every block the node has, as --sequencer reads them; the default), `safe` or `finalized`.
+    /// Blocks below it are read again each round until they reach it.
+    #[arg(long, default_value = "pending", value_parser = ["pending", "safe", "finalized"], global = true)]
+    pub lez_final_tier: String,
+    /// With --lez-core: how long a root import may take to be included (`poll_transaction_status`), in seconds.
+    #[arg(long, default_value_t = 120, global = true)]
+    pub lez_include_wait: u64,
     /// The relayer's own seed file (its LEZ wallet's mnemonic).
     #[arg(long, env = "FERRATA_SEED", global = true)]
     pub seed: Option<PathBuf>,
@@ -180,7 +196,7 @@ pub struct Cli {
     /// Import the vault's deposit roots on LEZ: each round, the bridge program's `ImportRoot` under the newest
     /// record of the configuration's light-client instance, when that record covers deposits LEZ has not
     /// imported (built and dry-run with ferrata-wallet's `import`, the code ferrata_bridge_module's
-    /// `import_root` runs). Needs a zone (--sequencer or --lez-devnet) and --bridge-account.
+    /// `import_root` runs). Needs a zone (--sequencer, --lez-core or --lez-devnet) and --bridge-account.
     #[arg(long, global = true)]
     pub import_roots: bool,
     /// The root imports' period in seconds of Ethereum time: at most one import per period, tried from the first
@@ -237,6 +253,12 @@ pub struct Cli {
     /// key of its own as well, a transaction `tx_sender_module` did not broadcast goes the plain way (the fallback).
     #[arg(long, default_value = "plain", value_parser = ["plain", "logos"], global = true)]
     pub send_via: String,
+    /// Where the relayer's Ethereum reads (and, with --send-via plain, its signed transactions) go: `rpc` (--eth-rpc;
+    /// the default) or `eth_rpc_module` (Logos Core's Ethereum JSON-RPC module, `raw_rpc` for the chain --chain-id
+    /// names, with the endpoint the operator configured there; only when the relayer runs as
+    /// `ferrata_relayer_module`; --eth-rpc is then not used).
+    #[arg(long, default_value = "rpc", value_parser = ["rpc", "eth_rpc_module"], global = true)]
+    pub eth_via: String,
     /// With --send-via logos: the keystore account that sends (the relayer's address; its key's address when it
     /// has one here, which must then be the same).
     #[arg(long, global = true)]
@@ -267,8 +289,8 @@ pub enum Command {
     /// One protocol-fee collection (RFP-022 F.13, ADR 0048): the bridge program's `CollectFees` of `--token` under the
     /// newest record of the configuration's instance, built and dry-run as the root imports are, then sent from the
     /// relayer's LEZ account (anyone may send it: it mints only to the configuration's fee recipient, what the vault
-    /// escrowed for it and LEZ has not minted yet). Needs a zone (--sequencer or --lez-devnet) and --bridge-account;
-    /// refused on a zone that runs B1's program, which has no `CollectFees`.
+    /// escrowed for it and LEZ has not minted yet). Needs a zone (--sequencer, --lez-core or --lez-devnet) and
+    /// --bridge-account; refused on a zone that runs B1's program, which has no `CollectFees`.
     CollectFees {
         /// The token (ETH: the zero address).
         #[arg(long, default_value = "0x0000000000000000000000000000000000000000")]
@@ -1953,11 +1975,84 @@ fn sequencer(_cli: &Cli, _rpc: &str) -> Result<Zone> {
     bail!("this build has no LEZ wallet (feature `lez-wallet`): --sequencer is not available here, --lez-devnet is")
 }
 
+/// `--lez-core`: the zone through Logos Core's `lez_core` (the relayer module only). Checked at the start: `lez_core`'s
+/// sequencer runs and answers (`getStatus`), its wallet is open (`get_sequencer_addr`) and holds the payer
+/// (`get_account_public` of --lez-account).
+fn lez_core_zone(cli: &Cli) -> Result<lez::LezCoreZone> {
+    let call = crate::logos_send::installed()
+        .ok_or_else(|| anyhow!("--lez-core needs Logos Core: run the relayer as ferrata_relayer_module"))?;
+    let payer = account(cli.lez_account.as_deref().ok_or_else(|| {
+        anyhow!(
+            "--lez-core needs --lez-account: the relayer's LEZ account in lez_core's wallet, which pays its imports"
+        )
+    })?)?;
+    let tier = ferrata_wallet::lezcore::Tier::parse(&cli.lez_final_tier).map_err(|e| anyhow!(e))?;
+    let zone = lez::LezCoreZone::new(
+        call,
+        payer,
+        tier,
+        Some(cli.state.join("lez-core-scan.json")),
+        Duration::from_secs(cli.rpc_timeout.max(30)),
+        Duration::from_secs(cli.lez_include_wait),
+    );
+    zone.preflight()?;
+    Ok(zone)
+}
+
+/// The start line's `ethVia`: which path the daemon's Ethereum requests take.
+fn eth_via_line(cli: &Cli) -> Value {
+    match cli.eth_via.as_str() {
+        "eth_rpc_module" => json!({ "path": "logos", "module": crate::logos_eth::ETH_RPC, "method": "raw_rpc",
+                                    "chainId": cli.chain_id }),
+        _ => json!({ "path": "rpc", "url": cli.eth_rpc.as_deref().map(redact_url) }),
+    }
+}
+
+/// The start and stop lines' `lezVia`: which path the daemon's LEZ reads and sends take (`urls`: --lez-devnet and
+/// --sequencer).
+fn lez_via_line(urls: &(Option<String>, Option<String>), zone: Option<&Zone>) -> Value {
+    match zone {
+        Some(Zone::LezCore(z)) => z.describe(),
+        Some(z) if z.kind() == "devnet" => json!({ "path": "devnet", "url": urls.0 }),
+        Some(_) => json!({ "path": "rpc", "sequencer": urls.1.as_deref().map(redact_url) }),
+        None => Value::Null,
+    }
+}
+
+/// An endpoint's URL as the log shows it: scheme, host and port only (a provider's key may be in its path or query).
+fn redact_url(u: &str) -> String {
+    match url::Url::parse(u) {
+        Ok(p) => format!(
+            "{}://{}{}",
+            p.scheme(),
+            p.host_str().unwrap_or("?"),
+            p.port().map_or(String::new(), |n| format!(":{n}"))
+        ),
+        Err(_) => "(not a URL)".into(),
+    }
+}
+
 /// The daemon: `ferrata-relayer ARGS` until its rounds are done, or until `stop` holds a reason (the
 /// binary's SIGTERM or SIGINT, the module's `stop`), after the round in progress. Every line goes to `sink`.
 pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Option<String>>) -> Result<()> {
-    let url = cli.eth_rpc.clone().ok_or_else(|| anyhow!("--eth-rpc is required"))?;
+    // Ethereum through the daemon's own JSON-RPC client of --eth-rpc, or through Logos Core's eth_rpc_module.
+    let eth_module = match cli.eth_via.as_str() {
+        "eth_rpc_module" => Some(crate::logos_send::installed().ok_or_else(|| {
+            anyhow!("--eth-via eth_rpc_module needs Logos Core: run the relayer as ferrata_relayer_module")
+        })?),
+        _ => None,
+    };
+    let url = match eth_module {
+        Some(_) => String::new(),
+        None => cli.eth_rpc.clone().ok_or_else(|| anyhow!("--eth-rpc is required"))?,
+    };
     let expected_chain_id = cli.chain_id.ok_or_else(|| anyhow!("--chain-id (or FERRATA_CHAIN_ID) is required"))?;
+    let plain_provider = |timeout: Duration| -> Result<DynProvider> {
+        match eth_module {
+            Some(call) => Ok(crate::logos_eth::provider(call, expected_chain_id, timeout)),
+            None => eth::provider_with_timeout(&url, timeout),
+        }
+    };
     // RISC Zero's dev mode makes fake receipts verify: a relayer paying gas drops under it pays real drops for fake
     // receipts. Refused unless asked for, on a sequencer at a loopback address (a local devnet).
     if cli.gasdrop_image_id.is_some() && risc0_zkvm::VerifierContext::default().dev_mode() {
@@ -1998,19 +2093,21 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     // Every request to the endpoint is bounded (--rpc-timeout), on the signing provider as on the plain one.
     let rpc_timeout = Duration::from_secs(cli.rpc_timeout);
     let (p, me, unlocked) = match (&cli.keystore, &cli.password_file, cli.unlocked) {
-        (None, None, None) if cli.gas_drops_only => {
-            (eth::provider_with_timeout(&url, rpc_timeout)?, Address::ZERO, false)
-        }
+        (None, None, None) if cli.gas_drops_only => (plain_provider(rpc_timeout)?, Address::ZERO, false),
         (None, None, None) if logos => {
             let me = cli.from.ok_or_else(|| anyhow!("--send-via logos needs --from (the keystore account)"))?;
-            (eth::provider_with_timeout(&url, rpc_timeout)?, me, false)
+            (plain_provider(rpc_timeout)?, me, false)
         }
         (Some(ks), Some(pw), None) => {
             let signer = eth::keystore_signer(ks, pw)?;
             let me = signer.address();
-            (eth::signing_provider_with_timeout(&url, signer, rpc_timeout)?, me, false)
+            let p = match eth_module {
+                Some(call) => crate::logos_eth::signing_provider(call, expected_chain_id, signer, rpc_timeout),
+                None => eth::signing_provider_with_timeout(&url, signer, rpc_timeout)?,
+            };
+            (p, me, false)
         }
-        (None, None, Some(me)) => (eth::provider_with_timeout(&url, rpc_timeout)?, me, true),
+        (None, None, Some(me)) => (plain_provider(rpc_timeout)?, me, true),
         _ => bail!("give --keystore and --password-file, or --unlocked on a local anvil, or --send-via logos --from"),
     };
     let r = Relayer { vault, me, accept_unpaid: cli.accept_unpaid };
@@ -2133,15 +2230,17 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         None
     };
 
-    let zone = match (&cli.sequencer, &cli.lez_devnet) {
-        (None, None) => None,
-        (Some(_), Some(_)) => bail!("give --sequencer or --lez-devnet, not both"),
-        (seq, devnet) => {
+    let zone = match (&cli.sequencer, &cli.lez_devnet, cli.lez_core) {
+        (None, None, false) => None,
+        (Some(_), Some(_), _) | (Some(_), _, true) | (_, Some(_), true) => {
+            bail!("give one of --sequencer, --lez-devnet and --lez-core")
+        }
+        (seq, devnet, _) => {
             let zone = match (seq, devnet) {
                 // The network's LEZ was read at the start (above); a build without a LEZ wallet refuses here.
                 (Some(rpc), _) => sequencer(&cli, rpc)?,
                 (_, Some(url)) => Zone::Devnet(lez::DevnetZone::new(url)?),
-                (None, None) => unreachable!(),
+                (None, None) => Zone::LezCore(lez_core_zone(&cli)?),
             };
             let program =
                 account(cli.bridge_account.as_deref().ok_or_else(|| anyhow!("--bridge-account is required"))?)?;
@@ -2150,7 +2249,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         }
     };
     if cli.import_roots && zone.is_none() {
-        bail!("--import-roots needs a zone: --sequencer, or --lez-devnet for the devnet");
+        bail!("--import-roots needs a zone: --sequencer or --lez-core, or --lez-devnet for the devnet");
     }
     let mut d = Daemon {
         p,
@@ -2190,6 +2289,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         sink: sink.clone(),
     };
     let zone_kind = d.zone.as_ref().map(|(z, _)| z.kind());
+    let lez_urls = (cli.lez_devnet.clone(), cli.sequencer.clone());
     log(
         &sink,
         "start",
@@ -2200,7 +2300,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                 "tokenWeiPerUnit": d.token_rates.iter().map(|(t, (w, u))| (format!("{t:#x}"), format!("{w}/{u}")))
                     .collect::<std::collections::BTreeMap<_, _>>(),
                 "sendVia": d.logos.as_ref().map_or_else(|| json!("plain"), |r| json!({ "path": "logos",
-                    "module": crate::logos_send::TX_SENDER, "from": r.from, "fallback": r.fallback })) }),
+                    "module": crate::logos_send::TX_SENDER, "from": r.from, "fallback": r.fallback })),
+                "ethVia": eth_via_line(&cli), "lezVia": lez_via_line(&lez_urls, d.zone.as_ref().map(|(z, _)| z)) }),
     );
 
     match cli.command {
@@ -2223,7 +2324,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         }
         Command::CollectFees { token, limit, record_slot } => {
             let Some((zone, ctx)) = d.zone.as_mut() else {
-                bail!("collect-fees needs a zone: --sequencer, or --lez-devnet for the devnet")
+                bail!("collect-fees needs a zone: --sequencer or --lez-core, or --lez-devnet for the devnet")
             };
             let token = token.into_array();
             match relayer::plan_fee_collection(&*zone, &d.p, ctx, token, limit.unwrap_or(u128::MAX), record_slot)
@@ -2305,7 +2406,17 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     break;
                 }
             }
-            log(&sink, "stop", json!({ "rounds": n, "reason": reason }));
+            // What a later start would find in flight (nothing, after a stop between rounds), and what the daemon asked
+            // of Logos Core's modules (RFP-022 U.3: no connection of its own where it runs through them).
+            let in_flight = json!({ "ethereum": Inflight::path(&d.state).exists(),
+                                    "rootImport": d.state.join("root-import-inflight.json").exists() });
+            log(
+                &sink,
+                "stop",
+                json!({ "rounds": n, "reason": reason, "inFlight": in_flight,
+                        "moduleCalls": crate::logos_send::call_counts(), "ethRpcCalls": crate::logos_eth::calls(),
+                        "lezVia": lez_via_line(&lez_urls, d.zone.as_ref().map(|(z, _)| z)) }),
+            );
         }
     }
     Ok(())

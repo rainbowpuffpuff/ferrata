@@ -19,13 +19,15 @@ pub trait FerrataRelayerModule: Send + 'static {
     /// `ferrata-relayer` with the given arguments until its rounds are done (or `status`), with its lines. JSON in and out.
     fn run(&mut self, request: String) -> String;
 
-    /// `ferrata-relayer ... run ...` as a daemon in the module, until `stop`. JSON in and out.
+    /// `ferrata-relayer ... run ...` as a daemon in the module, until `stop`. JSON in and out. A daemon that calls
+    /// other modules (`waits` false) replies at once; `status` then gives its `start` line.
     fn start(&mut self, request: String) -> String;
 
     /// Whether the daemon runs, how it ended, its lines from `since` on. JSON in and out.
     fn status(&mut self, request: String) -> String;
 
-    /// Stop the daemon after the round in progress (its `stop` line names `reason`); its final status. JSON in and out.
+    /// Stop the daemon after the round in progress (its `stop` line names `reason`); its final status, or at once
+    /// (`stopping`) for a daemon that calls other modules, whose end `status` gives. JSON in and out.
     fn stop(&mut self, request: String) -> String;
 
     /// The relayer's Ethereum key into Logos Core's `keystore_module` and unlocked for `tx_sender_module` (this module
@@ -130,13 +132,26 @@ impl FerrataRelayerModule for FerrataRelayer {
     }
 }
 
-/// Asked before the host unloads the module: the daemon stops first, after the round in progress.
+/// Asked before the host unloads the module: the daemon stops first, after the round in progress. Its end is
+/// awaited on another thread, then reported with `unload_finished` (`Asynchronous`, within the host's grace
+/// period): the round may call other modules, and those calls are served on the thread that asks here.
 impl logos_rust_sdk::AboutToUnload for FerrataRelayer {
     fn about_to_unload(&self) -> logos_rust_sdk::Shutdown {
-        let _ = catch_unwind(AssertUnwindSafe(|| {
-            self.with_daemon(|slot| slot.as_mut().map(|d| d.stop(r#"{"reason":"unload"}"#)).unwrap_or_default())
-        }));
-        logos_rust_sdk::Shutdown::Synchronous
+        let handle = catch_unwind(AssertUnwindSafe(|| {
+            let mut slot = self.daemon.lock().unwrap_or_else(|p| p.into_inner());
+            slot.as_mut().and_then(Daemon::stop_for_unload)
+        }))
+        .ok()
+        .flatten();
+        let Some(h) = handle else { return logos_rust_sdk::Shutdown::Synchronous };
+        let waiter = std::thread::Builder::new().name("ferrata-relayer-unload".into()).spawn(move || {
+            let _ = h.join();
+            logos_rust_sdk::unload_finished();
+        });
+        match waiter {
+            Ok(_) => logos_rust_sdk::Shutdown::Asynchronous,
+            Err(_) => logos_rust_sdk::Shutdown::Synchronous,
+        }
     }
 }
 

@@ -4,7 +4,6 @@
 //! wallet library to a sequencer endpoint.
 
 use std::collections::HashSet;
-#[cfg(feature = "lez-wallet")]
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
@@ -950,7 +949,6 @@ impl Sequencer {
     }
 }
 
-#[cfg(feature = "lez-wallet")]
 fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<()> {
     use std::io::Write as _;
     let tmp = path.with_extension("part");
@@ -1722,21 +1720,259 @@ impl Ledger for DevnetZone {
     }
 }
 
-/// The zone a relayer reaches: a sequencer through LEZ's wallet, or the mini-app devnet's zone. One per daemon: the
-/// variants' sizes do not matter.
+// ---- the operator's own LEZ node in Logos Core, through its lez_core module ----------------------------
+
+/// Logos Core's LEZ module.
+pub const LEZ_CORE: &str = "lez_core";
+
+/// The zone through Logos Core's `lez_core` module (0.8.1; `--lez-core`, the relayer module only): nothing here opens
+/// a LEZ connection.
+///
+/// - History: the blocks of the sequencer `lez_core` runs for the operator (`start_sequencer`, a follower of the zone's
+///   channel from the operator's Logos Blockchain node), read incrementally by `ferrata_wallet::lezcore` and kept in
+///   the relayer's state directory (`lez-core-scan.json`): each round reads the blocks after the last one read (and
+///   that one again, to see it is still there).
+/// - Actor states: `get_account_public`, from `lez_core`'s open wallet (its sequencer endpoint).
+/// - Calls: `send_generic_public_transaction` by that wallet, paid by the relayer's LEZ account (`payer`, a key of the
+///   wallet), then `poll_transaction_status` until the transaction is in a block. Public calls only (a root import, a
+///   fee collection): a private call needs `send_generic_private_transaction_with_accounts`, which the relayer does
+///   not make.
+pub struct LezCoreZone {
+    call: crate::logos_send::ModuleCall,
+    pub payer: AccountId,
+    pub tier: ferrata_wallet::lezcore::Tier,
+    record: Option<PathBuf>,
+    timeout: std::time::Duration,
+    include_wait: std::time::Duration,
+    scan: std::sync::Mutex<Option<ferrata_wallet::lezcore::Scan>>,
+    last: std::sync::Mutex<serde_json::Value>,
+    sequencer_addr: std::sync::Mutex<Option<String>>,
+}
+
+impl LezCoreZone {
+    pub fn new(
+        call: crate::logos_send::ModuleCall,
+        payer: AccountId,
+        tier: ferrata_wallet::lezcore::Tier,
+        record: Option<PathBuf>,
+        timeout: std::time::Duration,
+        include_wait: std::time::Duration,
+    ) -> Self {
+        LezCoreZone {
+            call,
+            payer,
+            tier,
+            record,
+            timeout,
+            include_wait,
+            scan: std::sync::Mutex::new(None),
+            last: std::sync::Mutex::new(serde_json::Value::Null),
+            sequencer_addr: std::sync::Mutex::new(None),
+        }
+    }
+
+    fn lez(&self, method: &str, args: &serde_json::Value) -> Result<String> {
+        let (call, timeout) = (self.call, self.timeout);
+        blocking(|| call(LEZ_CORE, method, args, timeout)).map_err(|e| anyhow!("lez_core.{method}: {e}"))
+    }
+
+    /// At the start: `lez_core`'s sequencer answers and is not starting or failed, its wallet is open, and it holds the
+    /// payer.
+    pub fn preflight(&self) -> Result<()> {
+        let status = self.lez("getStatus", &serde_json::json!([]))?;
+        let v: serde_json::Value = serde_json::from_str(&status).unwrap_or(serde_json::Value::Null);
+        ensure!(
+            v["state"].as_str().is_some_and(|s| s != "Starting" && s != "StartFailed"),
+            "lez_core runs no LEZ node (getStatus answered {status:?}): start the operator's node in Logos Core first \
+             (setup_sequencer and start_sequencer; docs/guides/operator-guide.md)"
+        );
+        let addr = self.lez("get_sequencer_addr", &serde_json::json!([]))?;
+        ensure!(
+            !addr.trim().is_empty(),
+            "lez_core's wallet is not open (get_sequencer_addr answered nothing): open it first (lez_core.open)"
+        );
+        *self.sequencer_addr.lock().unwrap_or_else(|e| e.into_inner()) = Some(addr.trim().to_string());
+        let payer = self.lez("get_account_public", &serde_json::json!([hx(self.payer.value())]))?;
+        ensure!(
+            !payer.trim().is_empty(),
+            "lez_core's wallet does not know the account {} (--lez-account), which pays the relayer's LEZ fees",
+            hx(self.payer.value())
+        );
+        Ok(())
+    }
+
+    /// The `lezVia` of the daemon's lines: the path, the node's tier and the last round's reads.
+    pub fn describe(&self) -> serde_json::Value {
+        serde_json::json!({
+            "path": "logos", "module": LEZ_CORE,
+            "history": "getLastFinalizedBlockId, getBlocks (incremental) and getAccount, on the LEZ node lez_core runs",
+            "states": "get_account_public (lez_core's wallet)",
+            "sends": "send_generic_public_transaction, poll_transaction_status (lez_core's wallet)",
+            "walletSequencer": self.sequencer_addr.lock().map(|a| a.clone()).unwrap_or_default(),
+            "finalTier": self.tier.name(),
+            "lastRound": self.last.lock().map(|l| l.clone()).unwrap_or_default(),
+        })
+    }
+
+    fn load(&self, program: AccountId) -> ferrata_wallet::lezcore::Scan {
+        use ferrata_wallet::lezcore::Scan;
+        let kept = self
+            .record
+            .as_ref()
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .and_then(|v| Scan::from_json(&v).ok())
+            .filter(|s| s.program == *program.value());
+        kept.unwrap_or_else(|| Scan::new(*program.value()))
+    }
+}
+
+/// A blocking call (Logos Core's module call) from async code: on a multi-threaded runtime, without holding up its
+/// other tasks.
+fn blocking<T>(f: impl FnOnce() -> T) -> T {
+    match tokio::runtime::Handle::try_current().map(|h| h.runtime_flavor()) {
+        Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(f),
+        _ => f(),
+    }
+}
+
+impl Ledger for LezCoreZone {
+    async fn applied(&self, program: AccountId) -> Result<Vec<Applied>> {
+        Ok(self.included(program).await?.applied)
+    }
+
+    async fn included(&self, program: AccountId) -> Result<Included> {
+        let mut guard = self.scan.lock().unwrap_or_else(|e| e.into_inner());
+        let mut scan = match guard.take() {
+            Some(s) if s.program == *program.value() => s,
+            _ => self.load(program),
+        };
+        let before = scan.clone();
+        let (call, timeout) = (self.call, self.timeout);
+        let mut f = |m: &str, a: &serde_json::Value| call(LEZ_CORE, m, a, timeout);
+        let result = blocking(|| scan.round(&mut f, self.tier));
+        let (round, all) = match result {
+            Ok(x) => x,
+            Err(e) => {
+                *guard = Some(before);
+                bail!("lez_core: the zone's blocks: {e}");
+            }
+        };
+        if scan != before {
+            if let Some(p) = &self.record {
+                write_json_atomic(p, &scan.to_json())?;
+            }
+        }
+        *self.last.lock().unwrap_or_else(|e| e.into_inner()) = serde_json::json!({
+            "tip": round.tip, "blocksRead": round.blocks_read, "calls": round.calls, "keptTo": round.kept_to,
+            "rescanned": round.rescanned, "privateTxs": round.private_txs,
+        });
+        *guard = Some(scan);
+        let to = |s: &ferrata_wallet::lezcore::Seen| Applied {
+            to: Actor::new(AccountId::new(s.account), AccountId::new(s.program)),
+            message: s.message.clone(),
+        };
+        Ok(Included {
+            applied: all.applied.iter().map(to).collect(),
+            refused: all.refused.iter().map(to).collect(),
+            touched: all.touched.iter().map(|a| AccountId::new(*a)).collect(),
+        })
+    }
+
+    async fn actor_state(&self, actor: Actor) -> Result<Vec<u8>> {
+        let reply = self.lez("get_account_public", &serde_json::json!([hx(actor.account_id.value())]))?;
+        Ok(ferrata_wallet::lezcore::actor_state(&reply, actor.program_account_id.value())
+            .map_err(|e| anyhow!("lez_core.get_account_public: {e}"))?
+            .unwrap_or_default())
+    }
+
+    async fn submit(&mut self, call: &LezCall) -> Result<String> {
+        let mut ids = Vec::new();
+        let mut signs = Vec::new();
+        let mut programs = Vec::new();
+        for m in &call.mentions {
+            match m {
+                Mention::PrivateSelf(_) => bail!("a private call is not sent through lez_core by the relayer"),
+                Mention::Other(_, Some(_)) => bail!("lez_core's public send admits no new account by its key"),
+                _ => {}
+            }
+            let a = m.actor();
+            ids.push(hx(a.account_id.value()));
+            signs.push(matches!(m, Mention::Signer(_)));
+            programs.push(hx(a.program_account_id.value()));
+        }
+        let args = serde_json::json!([
+            ids,
+            call.root_index,
+            signs,
+            bytes_arg(&call.bytes()?),
+            hx(self.payer.value()),
+            programs,
+            "",
+            false
+        ]);
+        let reply = self.lez("send_generic_public_transaction", &args)?;
+        let v: serde_json::Value = serde_json::from_str(&reply)
+            .map_err(|e| anyhow!("lez_core.send_generic_public_transaction: not JSON ({e}): {reply}"))?;
+        let tx = v["tx_hash"].as_str().unwrap_or_default().to_string();
+        if v["success"] != serde_json::Value::Bool(true) || tx.is_empty() {
+            bail!("lez_core did not send {}: {}", call.what, v["error"].as_str().unwrap_or(&reply));
+        }
+        // In a block: lez_core's wallet asks its sequencer.
+        let deadline = std::time::Instant::now() + self.include_wait;
+        loop {
+            let found = self.lez("poll_transaction_status", &serde_json::json!([tx.trim_start_matches("0x")]))?;
+            if found.trim() == "true" {
+                return Ok(tx);
+            }
+            ensure!(
+                std::time::Instant::now() < deadline,
+                "lez_core sent {} as {tx}, not in a block within {} s (poll_transaction_status)",
+                call.what,
+                self.include_wait.as_secs()
+            );
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
+    }
+}
+
+/// The canonical bytes argument of Logos Core's calls (`{"_bytes": base64url, unpadded}`), as
+/// `ferrata_bridge_module` sends it (`calls/src/lez.rs`).
+pub fn bytes_arg(b: &[u8]) -> serde_json::Value {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut s = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n =
+            (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        s.push(A[(n >> 18) as usize & 63] as char);
+        s.push(A[(n >> 12) as usize & 63] as char);
+        if c.len() > 1 {
+            s.push(A[(n >> 6) as usize & 63] as char);
+        }
+        if c.len() > 2 {
+            s.push(A[n as usize & 63] as char);
+        }
+    }
+    serde_json::json!({ "_bytes": s })
+}
+
+/// The zone a relayer reaches: a sequencer through LEZ's wallet, the operator's own LEZ node through Logos Core's
+/// `lez_core`, or the mini-app devnet's zone. One per daemon: the variants' sizes do not matter.
 #[allow(clippy::large_enum_variant)]
 pub enum Zone {
     #[cfg(feature = "lez-wallet")]
     Sequencer(Sequencer),
+    LezCore(LezCoreZone),
     Devnet(DevnetZone),
 }
 
 impl Zone {
-    /// `sequencer` or `devnet`.
+    /// `sequencer`, `lez_core` or `devnet`.
     pub fn kind(&self) -> &'static str {
         match self {
             #[cfg(feature = "lez-wallet")]
             Zone::Sequencer(_) => "sequencer",
+            Zone::LezCore(_) => "lez_core",
             Zone::Devnet(_) => "devnet",
         }
     }
@@ -1747,6 +1983,7 @@ impl Ledger for Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             Zone::Sequencer(s) => s.applied(program).await,
+            Zone::LezCore(z) => z.applied(program).await,
             Zone::Devnet(d) => d.applied(program).await,
         }
     }
@@ -1755,6 +1992,7 @@ impl Ledger for Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             Zone::Sequencer(s) => s.included(program).await,
+            Zone::LezCore(z) => z.included(program).await,
             Zone::Devnet(d) => d.included(program).await,
         }
     }
@@ -1763,6 +2001,7 @@ impl Ledger for Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             Zone::Sequencer(s) => s.actor_state(actor).await,
+            Zone::LezCore(z) => z.actor_state(actor).await,
             Zone::Devnet(d) => d.actor_state(actor).await,
         }
     }
@@ -1771,6 +2010,7 @@ impl Ledger for Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             Zone::Sequencer(s) => s.submit(call).await,
+            Zone::LezCore(z) => z.submit(call).await,
             Zone::Devnet(d) => d.submit(call).await,
         }
     }
@@ -1779,6 +2019,7 @@ impl Ledger for Zone {
         match self {
             #[cfg(feature = "lez-wallet")]
             Zone::Sequencer(s) => s.private_account(id).await,
+            Zone::LezCore(z) => z.private_account(id).await,
             Zone::Devnet(d) => d.private_account(id).await,
         }
     }
@@ -2519,5 +2760,157 @@ mod tests {
         let d = &deposits[2];
         assert!(h.opened.contains(&inbound::deposit_leaf(2, &d.depositor, &d.token, &d.amount, &d.commitment)));
         assert!(h.claimed.is_empty(), "and leaf 2 is still claimable");
+    }
+}
+
+/// The relayer's `--lez-core` zone against a stand-in for Logos Core's `lez_core` (a module call answering as lez_core
+/// 0.8.1 does): the history read from the node's blocks once each, a root import sent by lez_core's wallet with the
+/// payer named and waited for, actor states from `get_account_public` (RFP-022 U.3).
+#[cfg(test)]
+mod lez_core_zone {
+    use super::*;
+    use serde_json::{json, Value};
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    const PROGRAM: [u8; 32] = [0x70; 32];
+    const PAYER: [u8; 32] = [0x50; 32];
+    const CID: [u8; 32] = [0x11; 32];
+    static CALLS: Mutex<Vec<(String, String, Value)>> = Mutex::new(Vec::new());
+    static BLOCKS: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+    static ROOT_STATE: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
+    fn import(leaf_count: u64) -> Vec<u8> {
+        borsh::to_vec(&BridgeMessage::ImportRoot {
+            config_id: CID,
+            record_slot: 4,
+            root: [3; 32],
+            leaf_count,
+            proof: Default::default(),
+        })
+        .unwrap()
+    }
+
+    fn push_block(txs: Vec<Value>) {
+        let mut b = BLOCKS.lock().unwrap();
+        let id = b.len() as u64 + 1;
+        let prev = b.last().map_or(hx(&[0; 32]), |p| p["hash"].as_str().unwrap().to_string());
+        b.push(json!({"block_id": id.to_string(), "hash": hx(&[id as u8; 32]), "prev_block_hash": prev,
+                      "timestamp": "0", "bedrock_status": "Pending", "transactions": txs}));
+    }
+
+    fn public_call(message: &[u8]) -> Value {
+        json!({"type": "Public", "hash": hx(&[0xee; 32]), "program_account_id": hx(&PROGRAM),
+               "accounts": [{"account_id": hx(&[0x33; 32]), "program_account_id": hx(&PROGRAM), "signer": false, "nonce": null}],
+               "message": hx(message), "signature_count": 0, "fee": null, "receipt": {"success": true}})
+    }
+
+    fn stand_in(module: &str, method: &str, args: &Value, _: Duration) -> Result<String, String> {
+        CALLS.lock().unwrap().push((module.to_string(), method.to_string(), args.clone()));
+        assert_eq!(module, LEZ_CORE);
+        let blocks = BLOCKS.lock().unwrap().clone();
+        match method {
+            "getStatus" => Ok(r#"{"state":"Online","height":2,"is_our_turn":false}"#.into()),
+            "get_sequencer_addr" => Ok("http://127.0.0.1:19641".into()),
+            "getLastFinalizedBlockId" => Ok(blocks.len().to_string()),
+            "getBlocks" => {
+                let before: usize = args[0].as_str().ok_or("expected string at arg0, got number")?.parse().unwrap();
+                let limit: usize = args[1].as_str().ok_or("expected string at arg1, got number")?.parse().unwrap();
+                let lo = (before - 1).saturating_sub(limit - 1).max(1);
+                Ok(Value::Array((lo..before).rev().map(|i| blocks[i - 1].clone()).collect()).to_string())
+            }
+            "get_account_public" => {
+                let id = args[0].as_str().unwrap();
+                if id == hx(&PAYER) {
+                    return Ok(r#"{"nonce":"3","actor_states":[]}"#.into());
+                }
+                let root = hx(root_actor(AccountId::new(PROGRAM), &CID, 12).account_id.value());
+                match (&*ROOT_STATE.lock().unwrap(), id == root) {
+                    (Some(state), true) => {
+                        Ok(json!({"nonce": "0", "actor_states": [{"program": hx(&PROGRAM), "data": hx(state)}]})
+                            .to_string())
+                    }
+                    _ => Ok(String::new()),
+                }
+            }
+            "send_generic_public_transaction" => {
+                // [account ids], root mention, [signing], {"_bytes": message}, payer, [actor-state programs], fee params, dry run
+                let ids = args[0].as_array().unwrap();
+                assert_eq!(args[1], json!(0));
+                assert_eq!(args[2].as_array().unwrap().len(), ids.len());
+                assert!(args[3]["_bytes"].is_string());
+                assert_eq!(args[4], json!(hx(&PAYER)));
+                assert_eq!(args[5].as_array().unwrap().len(), ids.len());
+                assert_eq!((args[6].clone(), args[7].clone()), (json!(""), json!(false)));
+                *ROOT_STATE.lock().unwrap() = Some(vec![1, 2, 3]);
+                push_block(vec![public_call(&import(12))]);
+                Ok(json!({"success": true, "tx_hash": "ab".repeat(32), "secrets": [], "error": ""}).to_string())
+            }
+            "poll_transaction_status" => Ok("true".into()),
+            m => Err(format!("the stand-in does not answer {m}")),
+        }
+    }
+
+    fn methods() -> Vec<String> {
+        CALLS.lock().unwrap().drain(..).map(|(_, m, _)| m).collect()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_relayers_zone_reads_and_sends_through_lez_core_only() {
+        push_block(vec![public_call(&import(10))]);
+        push_block(vec![]);
+        let program = AccountId::new(PROGRAM);
+        let ctx = Context { program, cid: CID, chain_id: 31337, vault: [9; 20] };
+        let mut zone = LezCoreZone::new(
+            stand_in,
+            AccountId::new(PAYER),
+            ferrata_wallet::lezcore::Tier::Pending,
+            None,
+            Duration::from_secs(5),
+            Duration::from_secs(5),
+        );
+        zone.preflight().unwrap();
+        assert_eq!(methods(), ["getStatus", "get_sequencer_addr", "get_account_public"]);
+
+        let h = history_of(&zone, &ctx).await.unwrap();
+        assert_eq!(h.roots, vec![10]);
+        assert_eq!(methods(), ["getLastFinalizedBlockId", "getBlocks"]);
+        // Nothing new: the last block read is read again (its hash checked), nothing else.
+        let h = history_of(&zone, &ctx).await.unwrap();
+        assert_eq!(h.roots, vec![10]);
+        let calls = CALLS.lock().unwrap().clone();
+        assert_eq!(
+            calls.iter().map(|(_, m, _)| m.as_str()).collect::<Vec<_>>(),
+            ["getLastFinalizedBlockId", "getBlocks"]
+        );
+        assert_eq!(calls[1].2, json!(["3", "1"]));
+        methods();
+
+        // A root import: sent by lez_core's wallet, paid by the relayer's account, waited for; then read back.
+        let call = LezCall {
+            what: "import".into(),
+            mentions: vec![
+                Mention::Pda { actor: config_actor(program, &CID), seed: config_seed(&CID) },
+                Mention::Other(Actor::new(AccountId::new([0x44; 32]), AccountId::new([0x45; 32])), None),
+                Mention::Pda { actor: root_actor(program, &CID, 12), seed: bw::root_seed(&CID, 12) },
+            ],
+            root_index: 0,
+            message: BridgeMessage::Echo { nonce: [0; 32] },
+            wire: Some(import(12)),
+        };
+        let tx = zone.submit(&call).await.unwrap();
+        assert_eq!(tx, "ab".repeat(32));
+        assert_eq!(methods(), ["send_generic_public_transaction", "poll_transaction_status"]);
+        let state = zone.actor_state(root_actor(program, &CID, 12)).await.unwrap();
+        assert_eq!(state, vec![1, 2, 3]);
+        let h = history_of(&zone, &ctx).await.unwrap();
+        assert_eq!(h.roots, vec![10, 12]);
+        // A private call is not the relayer's to send here.
+        let private =
+            LezCall { mentions: vec![Mention::PrivateSelf(own_actor(program, AccountId::new([1; 32])))], ..call };
+        assert!(zone.submit(&private).await.unwrap_err().to_string().contains("private"));
+        let d = zone.describe();
+        assert_eq!(d["module"], json!("lez_core"));
+        assert_eq!(d["lastRound"]["blocksRead"], json!(2));
     }
 }

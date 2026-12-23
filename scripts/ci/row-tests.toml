@@ -881,8 +881,14 @@ tests = [
   { path = "monitor/tests/check.rs", kind = "test", ci = "monitor" },
   { path = "monitor/tests/fork-live-vault.sh", kind = "test", ci = "box", run = "monitor/tests/fork-live-vault.sh" },
   { path = "e2e/runs/seqnet-robust-1/robust.md", kind = "record" },
+  { path = "checkpoint/attestor/tests/lez_core.rs", kind = "test", ci = "roundtrip" },
+  { path = "monitor/src/lezcore.rs", kind = "test", ci = "monitor" },
+  { path = "modules/ferrata_relayer_module/rust-lib/calls/tests/replies_at_once.rs", kind = "test", ci = "modules-resolve" },
+  { path = "modules/ferrata_monitor_module/rust-lib/calls/tests/replies_at_once.rs", kind = "test", ci = "modules-resolve" },
+  { path = "modules/ferrata_attestor_module/rust-lib/calls/tests/lez_core_daemon.rs", kind = "test", ci = "modules-resolve" },
+  { path = "e2e/runs/logoscore-daemons-v041/README.md", kind = "record" },
 ]
-note = "the relayer and monitor as binaries and Logos modules (rows 43-48, 96, 106, 107, 120); on a devnet with a running sequencer the relayer sent the round trip's checkpoint and release (row 102); the standalone relayer imported a root on LEZ v0.4.0-rc1's running sequencer (seqnet-robust-1); its Logos module's LEZ side and monitor's node clients remain"
+note = "the relayer and monitor as binaries and Logos modules (rows 43-48, 96, 106, 107, 120); on a devnet with a running sequencer the relayer sent the round trip's checkpoint and release (row 102); the standalone relayer imported a root on LEZ v0.4.0-rc1's running sequencer (seqnet-robust-1); in one headless Logos Core beside a LEZ v0.4.1 zone the relayer, monitor and attestor modules reach LEZ only through lez_core and Ethereum only through eth_rpc_module and the send stack (row 355; their stand-in module calls tested in CI)"
 
 [[row]]
 id = "RFP-022 U.4"

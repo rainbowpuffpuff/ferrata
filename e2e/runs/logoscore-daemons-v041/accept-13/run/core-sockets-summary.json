@@ -1,0 +1,56 @@
+{
+  "summary": true,
+  "t": 1797991326.39,
+  "names": {
+    "relayer": {
+      "module": "ferrata_relayer_module",
+      "pids": [
+        2987355
+      ],
+      "samples": 1502,
+      "remotes": [],
+      "maxUnixSockets": 7
+    },
+    "monitor": {
+      "module": "ferrata_monitor_module",
+      "pids": [
+        2987429
+      ],
+      "samples": 1502,
+      "remotes": [],
+      "maxUnixSockets": 7
+    },
+    "lez_core": {
+      "module": "lez_core",
+      "pids": [
+        2986774
+      ],
+      "samples": 1502,
+      "remotes": [
+        "tcp 127.0.0.1:19640",
+        "tcp 127.0.0.1:19641"
+      ],
+      "maxUnixSockets": 6
+    },
+    "eth_rpc": {
+      "module": "eth_rpc_module",
+      "pids": [
+        2987041
+      ],
+      "samples": 1502,
+      "remotes": [
+        "tcp 127.0.0.1:19644"
+      ],
+      "maxUnixSockets": 5
+    },
+    "tx_sender": {
+      "module": "tx_sender_module",
+      "pids": [
+        2987163
+      ],
+      "samples": 1502,
+      "remotes": [],
+      "maxUnixSockets": 10
+    }
+  }
+}

@@ -14,7 +14,11 @@
 //! node `getBlock(id)` and takes a block as final in LEZ only when the node serves it with status `Finalized`
 //! and byte for byte the block that was inscribed (all but the status byte, which lies outside the hash), and
 //! only among inscriptions at or below its Bedrock node's last irreversible block, so a status shown early is
-//! never signed before the block's inscription is final on Bedrock.
+//! never signed before the block's inscription is final on Bedrock. Inside Logos Core the LEZ node is the operator's
+//! own, run by the `lez_core` module, which serves a block's id, hash and status but not its bytes ([`LezCore`]): there
+//! a block is final in LEZ when the node serves it `Finalized` with the hash the inscribed block carries and re-hashes
+//! to ([`LezServed::Header`]; `docs/decisions/0075-daemons-reach-the-chains-through-logos-core-modules.md` says what
+//! that covers against the byte comparison).
 //!
 //! **Reading.** The attestor asks its own Logos Blockchain node, by its HTTP API (or from saved answers of
 //! the same endpoints, laid out as `realblocks/extract.sh` writes them): `/cryptarchia/info` (the last
@@ -362,18 +366,172 @@ pub fn is_node_fault(e: &anyhow::Error) -> bool {
     e.chain().any(|c| c.is::<NodeFault>())
 }
 
+/// What the attestor's LEZ node serves of its block at an id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LezServed {
+    /// The block itself, `borsh(Block)` with the bedrock status as its last byte (LEZ's JSON-RPC `getBlock`). It holds
+    /// an inscribed block final when its status is `Finalized` and it is that block byte for byte (all but the status
+    /// byte, which lies outside the hash).
+    Bytes(Vec<u8>),
+    /// The block's id, hash and bedrock status, without its bytes (Logos Core's `lez_core`, `getBlockById`: [`LezCore`]).
+    /// It holds an inscribed block final when its status is `Finalized` and its hash is the one the inscribed block
+    /// carries and re-hashes to: the bytes are the inscription's, the hash commits to all of them but the stored hash
+    /// field and the status (LEZ v0.4.1 `lez/common/src/block.rs`, `HashableBlockData::compute_hash`), and a LEZ node
+    /// re-hashes every block before it applies it (`lez/chain_state/src/apply.rs`, `validate_against_tip`).
+    Header { id: u64, hash: Hash, status: u8 },
+}
+
+impl LezServed {
+    /// The bedrock status it is served with.
+    pub fn status(&self) -> Option<u8> {
+        match self {
+            LezServed::Bytes(b) => b.last().copied(),
+            LezServed::Header { status, .. } => Some(*status),
+        }
+    }
+
+    /// Whether it is `inscribed` (strict bytes of a block) and final in the node.
+    pub fn holds_final(&self, inscribed: &[u8]) -> bool {
+        match self {
+            LezServed::Bytes(served) => holds_final(served, inscribed),
+            LezServed::Header { hash, status, .. } => {
+                *status == LEZ_FINALIZED && inscribed_hash(inscribed).is_some_and(|h| h == *hash)
+            }
+        }
+    }
+
+    /// The hash of a block served final: the bytes parsed strictly and re-hashed, or the reported hash.
+    fn final_hash(&self) -> Option<Hash> {
+        match self {
+            LezServed::Bytes(served) => final_hash(served),
+            LezServed::Header { hash, status, .. } => (*status == LEZ_FINALIZED).then_some(*hash),
+        }
+    }
+
+    /// The hash it is served with, for a refusal's message.
+    fn shown_hash(&self) -> String {
+        match self {
+            LezServed::Bytes(b) => parse_block(b, &mut NoVisitor)
+                .map(|s| hex::encode(s.header.hash))
+                .unwrap_or_else(|_| "unparsable".into()),
+            LezServed::Header { hash, .. } => hex::encode(hash),
+        }
+    }
+}
+
+/// The hash LEZ gives an inscribed block: its bytes parsed strictly and re-hashed (LEZ's rule, as the checkpoint
+/// program computes it), equal to the hash its header carries (the producing sequencer's, computed by LEZ's own
+/// `HashableBlockData::compute_hash`); none when it does not parse or the two differ.
+fn inscribed_hash(inscribed: &[u8]) -> Option<Hash> {
+    let s = parse_block(inscribed, &mut NoVisitor).ok()?;
+    (hash_parsed_block(inscribed).ok()? == s.header.hash).then_some(s.header.hash)
+}
+
 /// The attestor's own LEZ node, asked block by block.
 pub trait LezNode {
-    /// The node's block `id` as it serves it (`borsh(Block)`, the bedrock status as its last byte), or
-    /// none when it holds no block at that id.
-    fn block(&mut self, id: u64) -> Result<Option<Vec<u8>>>;
+    /// What the node serves of its block `id`, or none when it holds no block at that id.
+    fn block(&mut self, id: u64) -> Result<Option<LezServed>>;
 }
 
 /// A map of answers (tests, stand-ins): an id not in the map is a block the node does not hold.
 impl LezNode for BTreeMap<u64, Option<Vec<u8>>> {
-    fn block(&mut self, id: u64) -> Result<Option<Vec<u8>>> {
-        Ok(self.get(&id).cloned().flatten())
+    fn block(&mut self, id: u64) -> Result<Option<LezServed>> {
+        Ok(self.get(&id).cloned().flatten().map(LezServed::Bytes))
     }
+}
+
+/// One call of a `lez_core` method through Logos Core, its arguments a JSON array: the reply's text, or why there is
+/// none (the module refused the call, did not answer in time, or is not loaded).
+pub type LezCoreCall = Box<dyn FnMut(&str, &Value) -> std::result::Result<String, String> + Send>;
+
+/// The attestor's LEZ node inside Logos Core, asked through its `lez_core` module (lez_core 0.8.1, which runs the
+/// operator's LEZ node in its process): `getLastFinalizedBlockId` once (the node's newest block, whatever the name
+/// says: LEZ v0.4.1 `core_ffi`'s `sequencer_ffi_query_last_block`), then `getBlockById` per block, of which the
+/// attestor takes `block_id`, `hash` and `bedrock_status` ([`LezServed::Header`]: the bytes are the inscription's).
+/// lez_core answers an empty string both for a block it does not hold and for a failure, so an id above the newest
+/// block is one the node does not hold, and an empty answer at or below it is a fault. Another block's id, an unknown
+/// status or a reply that is not a block is a fault too ([`NodeFault`]: the round is an error, nothing is signed).
+/// Every answer is saved as `<dir>/lez/lez_core-<method>[-<id>].json`, which [`LezSaved`] replays.
+pub struct LezCore {
+    call: LezCoreCall,
+    dir: PathBuf,
+    newest: Option<u64>,
+}
+
+impl LezCore {
+    pub fn new(call: LezCoreCall, dir: &Path) -> Result<Self> {
+        fs::create_dir_all(dir.join("lez"))?;
+        Ok(Self { call, dir: dir.to_path_buf(), newest: None })
+    }
+
+    /// `method(args)`, its answer saved with `extra` (`null` when the call failed: then a fault).
+    fn ask(&mut self, method: &str, args: &Value, id: Option<u64>, extra: Value) -> Result<String> {
+        let reply = (self.call)(method, args);
+        let mut saved =
+            json!({ "method": method, "args": args, "reply": reply.as_ref().ok(), "error": reply.as_ref().err() });
+        if let (Value::Object(m), Value::Object(x)) = (&mut saved, extra) {
+            m.extend(x);
+        }
+        let _ = fs::write(lez_core_answer_path(&self.dir, method, id), saved.to_string());
+        reply.map_err(|e| anyhow::Error::new(NodeFault(format!("lez_core.{method}: {e}"))))
+    }
+}
+
+/// The path of a saved `lez_core` answer.
+fn lez_core_answer_path(dir: &Path, method: &str, id: Option<u64>) -> PathBuf {
+    dir.join("lez").join(match id {
+        Some(id) => format!("lez_core-{method}-{id}.json"),
+        None => format!("lez_core-{method}.json"),
+    })
+}
+
+impl LezNode for LezCore {
+    fn block(&mut self, id: u64) -> Result<Option<LezServed>> {
+        let fault = |e: anyhow::Error| anyhow::Error::new(NodeFault(format!("lez_core: {e:#}")));
+        let newest = match self.newest {
+            Some(n) => n,
+            None => {
+                let t = self.ask("getLastFinalizedBlockId", &json!([]), None, json!({}))?;
+                let n = t
+                    .trim()
+                    .parse::<u64>()
+                    .map_err(|_| fault(anyhow!("getLastFinalizedBlockId answered {t:?}: lez_core runs no LEZ node")))?;
+                self.newest = Some(n);
+                n
+            }
+        };
+        if id > newest {
+            return Ok(None);
+        }
+        let reply = self.ask("getBlockById", &json!([id.to_string()]), Some(id), json!({ "newest": newest }))?;
+        lez_core_block(&reply, id, newest).map(Some).map_err(fault)
+    }
+}
+
+/// `getBlockById(id)`'s answer, the node's newest block being `newest` (>= id): the block's id, hash and bedrock status
+/// (lez_core's `ffiBlockToJson`).
+fn lez_core_block(reply: &str, id: u64, newest: u64) -> Result<LezServed> {
+    ensure!(
+        !reply.trim().is_empty(),
+        "getBlockById({id}) answered nothing, though the node's newest block is {newest}: it failed"
+    );
+    let v: Value =
+        serde_json::from_str(reply).with_context(|| format!("getBlockById({id}): not JSON: {:.200}", reply))?;
+    let got = match &v["block_id"] {
+        Value::String(s) => s.parse::<u64>().ok(),
+        Value::Number(n) => n.as_u64(),
+        _ => None,
+    }
+    .with_context(|| format!("getBlockById({id}): no block_id"))?;
+    ensure!(got == id, "getBlockById({id}) answered block {got}");
+    let hash = hexa::<32>(&v["hash"], &format!("getBlockById({id}): hash"))?;
+    let status = match v["bedrock_status"].as_str() {
+        Some("Pending") => 0,
+        Some("Safe") => 1,
+        Some("Finalized") => LEZ_FINALIZED,
+        other => bail!("getBlockById({id}): bedrock_status {other:?}"),
+    };
+    Ok(LezServed::Header { id, hash, status })
 }
 
 /// The path of a saved `getBlock` answer.
@@ -396,7 +554,7 @@ impl LezRpc {
 }
 
 impl LezNode for LezRpc {
-    fn block(&mut self, id: u64) -> Result<Option<Vec<u8>>> {
+    fn block(&mut self, id: u64) -> Result<Option<LezServed>> {
         let out = lez_answer_path(&self.dir, id);
         let body = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"getBlock","params":[{id}]}}"#);
         let fault = |e: anyhow::Error| anyhow::Error::new(NodeFault(format!("LEZ node {}: {e:#}", self.url)));
@@ -411,11 +569,12 @@ impl LezNode for LezRpc {
         if !status.success() {
             return Err(fault(anyhow!("getBlock({id}): curl exit {status}")));
         }
-        read_json_file(&out).and_then(|v| lez_reply(&v, id)).map_err(fault)
+        read_json_file(&out).and_then(|v| lez_reply(&v, id)).map(|b| b.map(LezServed::Bytes)).map_err(fault)
     }
 }
 
-/// Saved `getBlock` answers (`<dir>/lez/getBlock-<id>.json`): a replay. An answer that was not saved
+/// Saved answers, a replay: `getBlock`'s (`<dir>/lez/getBlock-<id>.json`) or `lez_core`'s
+/// (`<dir>/lez/lez_core-getBlockById-<id>.json`, read as [`LezCore`] read it live). An answer that was not saved
 /// reads as a block the node does not hold, so a replay never confirms more than the live run saw.
 pub struct LezSaved {
     dir: PathBuf,
@@ -428,12 +587,19 @@ impl LezSaved {
 }
 
 impl LezNode for LezSaved {
-    fn block(&mut self, id: u64) -> Result<Option<Vec<u8>>> {
+    fn block(&mut self, id: u64) -> Result<Option<LezServed>> {
         let p = lez_answer_path(&self.dir, id);
-        if !p.exists() {
-            return Ok(None);
+        if p.exists() {
+            return Ok(lez_reply(&read_json_file(&p)?, id)?.map(LezServed::Bytes));
         }
-        lez_reply(&read_json_file(&p)?, id)
+        let q = lez_core_answer_path(&self.dir, "getBlockById", Some(id));
+        if q.exists() {
+            let v = read_json_file(&q)?;
+            let reply = v["reply"].as_str().with_context(|| format!("{}: the call failed", q.display()))?;
+            let newest = v["newest"].as_u64().with_context(|| format!("{}: no newest", q.display()))?;
+            return lez_core_block(reply, id, newest).map(Some);
+        }
+        Ok(None)
     }
 }
 
@@ -512,26 +678,33 @@ fn final_hash(served: &[u8]) -> Option<Hash> {
 /// The LEZ node's answers of one read, each id asked once.
 struct LezAsked<'a> {
     node: &'a mut dyn LezNode,
-    asked: BTreeMap<u64, Option<Vec<u8>>>,
+    asked: BTreeMap<u64, Option<LezServed>>,
 }
 
 impl LezAsked<'_> {
-    fn get(&mut self, id: u64) -> Result<Option<&[u8]>> {
+    fn get(&mut self, id: u64) -> Result<Option<&LezServed>> {
         if !self.asked.contains_key(&id) {
             let b = self.node.block(id)?;
+            if let Some(LezServed::Header { id: got, .. }) = &b {
+                if *got != id {
+                    return Err(anyhow::Error::new(NodeFault(format!(
+                        "the LEZ node answered block {got} for block {id}"
+                    ))));
+                }
+            }
             self.asked.insert(id, b);
         }
-        Ok(self.asked[&id].as_deref())
+        Ok(self.asked[&id].as_ref())
     }
 
     /// Whether the node holds a block at `id` with status `Finalized`.
     fn final_at(&mut self, id: u64) -> Result<bool> {
-        Ok(self.get(id)?.is_some_and(|b| b.last() == Some(&LEZ_FINALIZED)))
+        Ok(self.get(id)?.is_some_and(|b| b.status() == Some(LEZ_FINALIZED)))
     }
 
     /// Whether the node holds exactly `inscribed` (a block of id `id`) final.
     fn holds(&mut self, id: u64, inscribed: &[u8]) -> Result<bool> {
-        Ok(self.get(id)?.is_some_and(|b| holds_final(b, inscribed)))
+        Ok(self.get(id)?.is_some_and(|b| b.holds_final(inscribed)))
     }
 }
 
@@ -1072,12 +1245,12 @@ pub fn final_tier(
         Some(s) => {
             let (id, want) = (s.last.tip_id, s.last.tip_hash);
             match lez.get(id)? {
-                Some(b) if final_hash(b) == Some(want) => {}
+                Some(b) if b.final_hash() == Some(want) => {}
                 Some(b) => bail!(
                     "refused: the LEZ node's block {id} is {} (status {}), but this attestor signed {}: another history, \
                      or the LEZ node is not synced",
-                    parse_block(b, &mut NoVisitor).map(|s| hex::encode(s.header.hash)).unwrap_or_else(|_| "unparsable".into()),
-                    b.last().copied().unwrap_or(0),
+                    b.shown_hash(),
+                    b.status().unwrap_or(0),
                     hex::encode(want)
                 ),
                 None => bail!("refused: the LEZ node holds no block {id}, which this attestor signed: it is not synced"),
@@ -1438,12 +1611,24 @@ pub fn round(
     state_path: &Path,
     slot_from: u64,
 ) -> std::result::Result<Round, RoundError> {
+    let mut lez = LezRpc::new(lez_url, save).map_err(RoundError::Node)?;
+    round_with(attestor, node, &mut lez, save, state_path, slot_from)
+}
+
+/// [`round`] with any LEZ node: its JSON-RPC ([`LezRpc`]) or, inside Logos Core, `lez_core` ([`LezCore`]).
+pub fn round_with(
+    attestor: &Attestor,
+    node: &str,
+    lez: &mut dyn LezNode,
+    save: &Path,
+    state_path: &Path,
+    slot_from: u64,
+) -> std::result::Result<Round, RoundError> {
     let channel = attestor.deployment.channel_id;
     let before = read_state(state_path, &channel).map_err(RoundError::State)?;
     let scanned_from = scan_from(before.as_ref(), slot_from);
     let answers = NodeAnswers::fetch(node, &channel, scanned_from, save).map_err(RoundError::Node)?;
-    let mut lez = LezRpc::new(lez_url, save).map_err(RoundError::Node)?;
-    let tier = final_tier(&answers, &mut lez, &channel, before.as_ref()).map_err(|e| {
+    let tier = final_tier(&answers, lez, &channel, before.as_ref()).map_err(|e| {
         // A LEZ node that does not answer is a node error; everything else is a refusal.
         if is_node_fault(&e) {
             RoundError::Node(e)
@@ -1542,8 +1727,9 @@ pub fn decode_input_or_bare(bytes: &[u8]) -> Result<(CheckpointInputB<'_>, Optio
     #[cfg(feature = "lez-0-4-0")]
     {
         // Both errors: a corrupt bare input would otherwise be reported as the prover split's failure.
-        let (input, prover) = decode_input(bytes)
-            .map_err(|e| anyhow!("neither a bare rule input ({bare:?}) nor a rule input followed by its prover ({e})"))?;
+        let (input, prover) = decode_input(bytes).map_err(|e| {
+            anyhow!("neither a bare rule input ({bare:?}) nor a rule input followed by its prover ({e})")
+        })?;
         Ok((input, Some(prover)))
     }
 }

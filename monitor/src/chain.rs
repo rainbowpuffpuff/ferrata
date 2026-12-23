@@ -398,13 +398,24 @@ pub fn http_client(url: &str) -> Result<alloy::rpc::client::RpcClient> {
 
 impl Chain {
     pub fn connect(url: &str, vault: Address, chain_id: u64, signer: Option<PrivateKeySigner>) -> Result<Self> {
+        Ok(Self::connect_client(http_client(url)?, vault, chain_id, signer))
+    }
+
+    /// [`Chain::connect`] over any RPC client: the monitor's own HTTP client, or Logos Core's `eth_rpc_module`
+    /// (`crate::logos_eth::client`, `--eth-via eth_rpc_module`).
+    pub fn connect_client(
+        client: alloy::rpc::client::RpcClient,
+        vault: Address,
+        chain_id: u64,
+        signer: Option<PrivateKeySigner>,
+    ) -> Self {
         let me = signer.as_ref().map(PrivateKeySigner::address);
         let wallet = signer.clone().map(EthereumWallet::from);
         let p = match signer {
-            Some(s) => signing_provider(url, s)?,
-            None => ProviderBuilder::new().connect_client(http_client(url)?).erased(),
+            Some(s) => signing_provider_over(client, s),
+            None => ProviderBuilder::new().connect_client(client).erased(),
         };
-        Ok(Self {
+        Self {
             p,
             vault,
             chain_id,
@@ -413,7 +424,7 @@ impl Chain {
             logos: None,
             max_fee_per_gas: DEFAULT_MAX_FEE_PER_GAS,
             wallet,
-        })
+        }
     }
 
     pub async fn require_chain(&self) -> Result<u64> {

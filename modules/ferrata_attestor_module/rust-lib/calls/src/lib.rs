@@ -15,13 +15,20 @@
 //! its state file before publishing (it never signs two histories, across restarts too) and publishes
 //! each attestation as a file (`att-<tip>.json`, `latest.json`). One round is `ferrata_attestor::round`,
 //! the same code as the command-line program's `attest --node`.
+//!
+//! Inside Logos Core the daemon's LEZ node can be the operator's own, run by the `lez_core` module (`lez`:
+//! `"lez_core"`): each round then asks it through the module call the module crate installs
+//! ([`set_module_call`]; `ferrata_attestor::LezCore`: the block's id, hash and status from `lez_core`, its bytes from
+//! the inscription). Such a round calls another module from the daemon's thread, which Logos Core serves on the
+//! module's own thread, so `stop` then replies at once (`stopping`) and `status` gives the end, as the relayer's and
+//! the monitor's modules do. The Logos Blockchain node stays on its HTTP API (`node`).
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -33,8 +40,8 @@ use checkpoint_core::Hash;
 use ferrata_attestor::{
     assemble_unchecked, attestation_from_json, attestation_json, base_from_answers, bedrock_tier,
     collect as collect_atts, deployment_from_json, deployment_json, deployment_of, final_tier, fixture_meta, hex_str,
-    hexa, is_node_fault, read_key, read_state, round, scan_from, signers, write_atomic, write_state, Attestor,
-    AttestorState, LezNode, LezRpc, LezSaved, NodeAnswers, RoundError,
+    hexa, is_node_fault, read_key, read_state, round, round_with, scan_from, signers, write_atomic, write_state, Attestor,
+    AttestorState, LezCore, LezNode, LezRpc, LezSaved, NodeAnswers, RoundError,
 };
 use serde_json::{json, Value};
 
@@ -43,6 +50,46 @@ const STAGED: &str = include_str!("../../attestor/STAGED.json");
 
 /// The devnet channel of LEZ v0.4.0-rc1's configurations (the CLI's default).
 const DEFAULT_CHANNEL: &str = "0101010101010101010101010101010101010101010101010101010101010101";
+
+/// `lez`'s value for the operator's LEZ node inside Logos Core, read through its `lez_core` module.
+pub const LEZ_CORE: &str = "lez_core";
+
+/// One call's own bound: `getBlockById` reads one block from the node's storage.
+const LEZ_CORE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// One call of `method` of the Logos module `module` with the JSON array `args`, by name through Logos Core (the SDK's
+/// `call_json_with_timeout`); the method's reply as text, or why there is none.
+pub type ModuleCall = fn(module: &str, method: &str, args: &Value, timeout: Duration) -> Result<String, String>;
+
+static CALL: OnceLock<ModuleCall> = OnceLock::new();
+
+/// Every call made through Logos Core, by `module.method` (RFP-022 U.3: what the daemon asked of which module).
+static COUNTS: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
+
+/// Logos Core's call of another module by name, set by the module crate when Logos Core installs it; natively none,
+/// and `lez` `lez_core` is refused.
+pub fn set_module_call(call: ModuleCall) {
+    let _ = CALL.set(call);
+}
+
+/// The calls made through Logos Core since the process started, by `module.method`.
+pub fn module_calls() -> BTreeMap<String, u64> {
+    COUNTS.lock().map(|c| c.clone()).unwrap_or_default()
+}
+
+/// The attestor's LEZ node through `lez_core`, every call counted; its answers saved under `dir`.
+fn lez_core_node(dir: &Path) -> Result<LezCore> {
+    let call = *CALL.get().context("lez lez_core needs Logos Core: start the attestor on ferrata_attestor_module")?;
+    LezCore::new(
+        Box::new(move |method: &str, args: &Value| {
+            if let Ok(mut c) = COUNTS.lock() {
+                *c.entry(format!("{LEZ_CORE}.{method}")).or_default() += 1;
+            }
+            call(LEZ_CORE, method, args, LEZ_CORE_TIMEOUT)
+        }),
+        dir,
+    )
+}
 
 pub const METHODS: &[&str] = &[
     "version",
@@ -68,6 +115,7 @@ pub fn version() -> String {
         "version": env!("CARGO_PKG_VERSION"),
         "ferrata_attestor": serde_json::from_str::<Value>(STAGED).unwrap_or(Value::Null),
         "record_version": ferrata_attestor::RECORD_VERSION,
+        "lez_layout": ferrata_attestor::LEZ_LAYOUT,
         "methods": METHODS,
     })
     .to_string()
@@ -385,6 +433,12 @@ fn attest_reads(
         (Some(node), None) => {
             let save = text(r, "save_dir").bad()?;
             let lez = text(r, "lez").bad()?;
+            if lez == LEZ_CORE {
+                return Err(Fail::Invalid(anyhow!(
+                    "lez lez_core is read by the daemon (`start`, then `status`): a call to lez_core is served on the \
+                     module's own thread, which a one-shot method holds"
+                )));
+            }
             let from = scan_from(state, opt_u64(r, "slot_from").bad()?.unwrap_or(0));
             let a = NodeAnswers::fetch(node, channel, from, Path::new(save)).fault()?;
             let l = LezRpc::new(lez, Path::new(save)).fault()?;
@@ -520,17 +574,28 @@ pub fn assemble(request: &str) -> String {
     })())
 }
 
-/// `base(request)`: `{answers_dir, genesis_file, n_min, t_min, from?, to?, channel?, out}`: devnet
+/// `base(request)`: `{answers_dir, genesis_file | fork_digest, n_min, t_min, from?, to?, channel?, out}`: devnet
 /// set-up, the CLI's `base`: an input over final blocks `from..=to` from the node's answers alone (the
 /// configuration's bridge values are stand-ins). Without `from`/`to`: from the block after the first
-/// final inscription to the final tip, as `attestor/zone-attest.sh` takes them.
+/// final inscription to the final tip, as `attestor/zone-attest.sh` takes them. `bedrockGenesisId` is, as the CLI's
+/// `--genesis`/`--fork-digest` give it, a d480efc6 node's deployment settings hashed (`genesis_file`), or a 0.3.5-rc.1
+/// or later node's fork digest (`fork_digest`, hex: its `GET /chain/fork`), which its transactions carry and the
+/// second and v0.4.0 builds' rule requires.
 pub fn base(request: &str) -> String {
     reply((|| {
         let r = parse(request)?;
         let channel = channel_req(&r).bad()?;
         let answers = NodeAnswers::load(Path::new(text(&r, "answers_dir").bad()?)).bad()?;
-        let genesis = fs::read(text(&r, "genesis_file").bad()?).context("genesis_file").bad()?;
-        let genesis_id = sha256_parts(&[genesis.as_slice()]);
+        let genesis_id = match (opt_text(&r, "genesis_file"), opt_text(&r, "fork_digest")) {
+            (Some(g), None) => sha256_parts(&[fs::read(g).context("genesis_file").bad()?.as_slice()]),
+            (None, Some(d)) => hex_str(d, "fork_digest").bad()?,
+            _ => {
+                return Err(Fail::Invalid(anyhow!(
+                    "give genesis_file (a d480efc6 node's deployment settings) or fork_digest (a 0.3.5-rc.1 or later \
+                     node's GET /chain/fork), one of them"
+                )))
+            }
+        };
         let (from, to) = match (opt_u64(&r, "from").bad()?, opt_u64(&r, "to").bad()?) {
             (Some(f), Some(t)) => (f, t),
             (None, None) => {
@@ -560,6 +625,8 @@ struct DaemonCfg {
     attestor: Attestor,
     node: String,
     lez: String,
+    /// `lez` is `lez_core`: the rounds call another module (see the module doc).
+    lez_core: bool,
     slot_from: u64,
     work_dir: PathBuf,
     publish_dir: PathBuf,
@@ -590,12 +657,15 @@ pub struct Daemon {
     shared: Arc<Mutex<Shared>>,
     handle: Option<JoinHandle<()>>,
     config: Value,
+    /// Whether `stop` waits for the loop's end: not when its rounds call other modules (`lez_core`).
+    waits: bool,
 }
 
 impl Daemon {
     /// `start(request)`: `{deployment | deployment_file, cert | cert_file, att_key_file, node, lez, work_dir,
     /// publish_dir, state_file, poll_secs? (10), slot_from? (0, a first read only), max_rounds?, keep_rounds? (2)}`.
-    /// Refuses at once a certificate that does not certify the key for this deployment.
+    /// `lez` is the LEZ node's JSON-RPC URL, or `lez_core` inside Logos Core. Refuses at once a certificate that does
+    /// not certify the key for this deployment. Replies at once: the loop runs in its own thread.
     pub fn start(request: &str) -> Result<Self, String> {
         let r = parse(request).map_err(|f| reply(Err(f)))?;
         Self::start_parsed(&r).map_err(|f| reply(Err(f)))
@@ -613,9 +683,17 @@ impl Daemon {
                 hex::encode(attestor.channel_key)
             )));
         }
+        let lez = text(r, "lez").bad()?.to_string();
+        let lez_core = lez == LEZ_CORE;
+        if lez_core && CALL.get().is_none() {
+            return Err(Fail::Invalid(anyhow!(
+                "lez lez_core needs Logos Core: start the attestor on ferrata_attestor_module, beside lez_core"
+            )));
+        }
         let cfg = DaemonCfg {
             node: text(r, "node").bad()?.to_string(),
-            lez: text(r, "lez").bad()?.to_string(),
+            lez,
+            lez_core,
             slot_from: opt_u64(r, "slot_from").bad()?.unwrap_or(0),
             work_dir: PathBuf::from(text(r, "work_dir").bad()?),
             publish_dir: PathBuf::from(text(r, "publish_dir").bad()?),
@@ -628,20 +706,22 @@ impl Daemon {
         fs::create_dir_all(&cfg.work_dir).with_context(|| cfg.work_dir.display().to_string()).fault()?;
         fs::create_dir_all(&cfg.publish_dir).with_context(|| cfg.publish_dir.display().to_string()).fault()?;
         let config = json!({
-            "node": cfg.node, "lez": cfg.lez, "slot_from": cfg.slot_from, "work_dir": cfg.work_dir, "publish_dir": cfg.publish_dir,
+            "node": cfg.node, "lez": cfg.lez, "lezVia": lez_via(&cfg), "bedrockVia": "http",
+            "slot_from": cfg.slot_from, "work_dir": cfg.work_dir, "publish_dir": cfg.publish_dir,
             "state_file": cfg.state_file, "poll_ms": cfg.poll.as_millis() as u64, "max_rounds": cfg.max_rounds,
             "channel_key": hex::encode(cfg.attestor.channel_key), "attestation_key": hex::encode(att_pub),
             "deployment": deployment_json(&d),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(Shared { running: true, started_at: now_secs(), ..Shared::default() }));
+        let waits = !cfg.lez_core;
         let (s2, sh2) = (stop.clone(), shared.clone());
         let handle = std::thread::Builder::new()
             .name("ferrata-attestor".into())
             .spawn(move || run_loop(cfg, s2, sh2))
             .context("spawning the attestor's thread")
             .fault()?;
-        Ok(Self { stop, shared, handle: Some(handle), config })
+        Ok(Self { stop, shared, handle: Some(handle), config, waits })
     }
 
     pub fn running(&self) -> bool {
@@ -656,29 +736,52 @@ impl Daemon {
         };
         json!({
             "verdict": "ok", "running": s.running, "started_at": s.started_at, "stopped_at": s.stopped_at,
+            "stopping": s.running && self.stop.load(Ordering::SeqCst), "waits": self.waits,
             "rounds": s.rounds, "attested": s.attested, "unchanged": s.unchanged, "refused": s.refused,
             "errors": s.errors, "last_round": s.last_round, "last_attestation": s.last_attestation,
-            "history": s.history.iter().collect::<Vec<_>>(), "config": self.config,
+            "history": s.history.iter().collect::<Vec<_>>(), "config": self.config, "moduleCalls": module_calls(),
         })
         .to_string()
     }
 
-    /// `stop()`: ends the loop after the round in hand and waits for it.
+    /// `stop()`: ends the loop after the round in hand and waits for it; its final status. A loop whose rounds call
+    /// `lez_core` may be inside such a call, which needs the thread this reply holds: the reply then comes at once
+    /// (`stopping`), and `status` gives the end (`running` false).
     pub fn stop(&mut self) -> String {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
+        if self.waits || !self.running() {
+            if let Some(h) = self.handle.take() {
+                let _ = h.join();
+            }
         }
         self.status()
+    }
+
+    /// The host is unloading the module: the loop is asked to stop, and its thread is handed over to be waited for on
+    /// another thread, since the round in hand may call `lez_core` through the thread that asks.
+    pub fn stop_for_unload(&mut self) -> Option<JoinHandle<()>> {
+        self.stop.store(true, Ordering::SeqCst);
+        self.handle.take()
     }
 }
 
 impl Drop for Daemon {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
+        if let Some(h) = self.stop_for_unload() {
+            // A loop inside a call of another module is left to end on its own (it has been asked to stop).
+            if self.waits || !self.running() {
+                let _ = h.join();
+            }
         }
+    }
+}
+
+/// The path each chain is read by, for the daemon's records: the LEZ node's, the Logos Blockchain node's.
+fn lez_via(cfg: &DaemonCfg) -> &'static str {
+    if cfg.lez_core {
+        "lez_core"
+    } else {
+        "json-rpc"
     }
 }
 
@@ -693,7 +796,8 @@ fn run_loop(cfg: DaemonCfg, stop: Arc<AtomicBool>, shared: Arc<Mutex<Shared>>) {
         if round > cfg.keep_rounds {
             let _ = fs::remove_dir_all(cfg.work_dir.join(format!("round-{}", round - cfg.keep_rounds)));
         }
-        let mut record = json!({ "round": round, "at": started, "seconds": now_secs() - started });
+        let mut record = json!({ "round": round, "at": started, "seconds": now_secs() - started,
+            "lezVia": lez_via(&cfg), "bedrockVia": "http" });
         {
             let mut s = match shared.lock() {
                 Ok(s) => s,
@@ -760,7 +864,15 @@ fn one_round(cfg: &DaemonCfg, n: u64, published: &mut Option<u64>) -> Round {
     let dir = cfg.work_dir.join(format!("round-{n}"));
     let _ = fs::remove_dir_all(&dir);
     // Read from the signed tip's slot, check against the LEZ node, sign, record the state: then publish.
-    let r = match round(&cfg.attestor, &cfg.node, &cfg.lez, &dir, &cfg.state_file, cfg.slot_from) {
+    let r = if cfg.lez_core {
+        match lez_core_node(&dir) {
+            Ok(mut lez) => round_with(&cfg.attestor, &cfg.node, &mut lez, &dir, &cfg.state_file, cfg.slot_from),
+            Err(e) => return Round::Error(e),
+        }
+    } else {
+        round(&cfg.attestor, &cfg.node, &cfg.lez, &dir, &cfg.state_file, cfg.slot_from)
+    };
+    let r = match r {
         Ok(r) => r,
         Err(RoundError::Refused(e)) => return Round::Refused(e),
         Err(RoundError::Node(e)) => return Round::Error(e.context("reading the nodes")),
@@ -842,6 +954,23 @@ mod tests {
             "n_min": 4, "t_min": 3, "out": base_file}),
         );
         assert_eq!(b["verdict"], "ok", "{b}");
+        // The same configuration given as a fork digest (a 0.3.5-rc.1 or later node's): the same input; neither, or
+        // both, refused.
+        let digest = hex::encode(sha256_parts(&[fs::read(zone.join("deployment-settings.yaml")).unwrap().as_slice()]));
+        let by_digest = tmp.join("base-digest.input");
+        let d = call(
+            base,
+            json!({"answers_dir": answers, "fork_digest": digest, "n_min": 4, "t_min": 3, "out": by_digest}),
+        );
+        assert_eq!(d["verdict"], "ok", "{d}");
+        assert_eq!(fs::read(&by_digest).unwrap(), fs::read(&base_file).unwrap());
+        for req in [
+            json!({"answers_dir": answers, "n_min": 4, "t_min": 3, "out": by_digest}),
+            json!({"answers_dir": answers, "genesis_file": zone.join("deployment-settings.yaml"), "fork_digest": digest,
+                   "n_min": 4, "t_min": 3, "out": by_digest}),
+        ] {
+            assert_eq!(call(base, req)["verdict"], "invalid_request");
+        }
         let dep = b["deployment"].clone();
         let mut atts = Vec::new();
         for i in 0..4 {

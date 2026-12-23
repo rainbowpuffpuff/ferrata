@@ -1,0 +1,57 @@
+{
+  "ethRpcCalls": {
+    "eth_blockNumber": 138,
+    "eth_call": 601,
+    "eth_chainId": 190,
+    "eth_estimateGas": 4,
+    "eth_feeHistory": 4,
+    "eth_getBlockByHash": 1,
+    "eth_getBlockByNumber": 95,
+    "eth_getLogs": 138,
+    "eth_getProof": 1,
+    "eth_getTransactionByHash": 4,
+    "eth_getTransactionCount": 4,
+    "eth_getTransactionReceipt": 4
+  },
+  "event": "stop",
+  "inFlight": {
+    "ethereum": false,
+    "rootImport": false
+  },
+  "lezVia": {
+    "finalTier": "Pending",
+    "history": "getLastFinalizedBlockId, getBlocks (incremental) and getAccount, on the LEZ node lez_core runs",
+    "lastRound": {
+      "blocksRead": 2,
+      "calls": 3,
+      "keptTo": 115,
+      "privateTxs": 0,
+      "rescanned": null,
+      "tip": 115
+    },
+    "module": "lez_core",
+    "path": "logos",
+    "sends": "send_generic_public_transaction, poll_transaction_status (lez_core's wallet)",
+    "states": "get_account_public (lez_core's wallet)",
+    "walletSequencer": "http://127.0.0.1:19641/"
+  },
+  "moduleCalls": {
+    "eth_rpc_module.raw_rpc": 1184,
+    "keystore_module.import_private_key": 1,
+    "lez_core.getBlocks": 89,
+    "lez_core.getLastFinalizedBlockId": 49,
+    "lez_core.getStatus": 2,
+    "lez_core.get_account_public": 8,
+    "lez_core.get_sequencer_addr": 2,
+    "lez_core.poll_transaction_status": 1,
+    "lez_core.send_generic_public_transaction": 1,
+    "signer_manager_module.accounts": 1,
+    "signer_manager_module.unlock": 1,
+    "tx_sender_module.history": 1,
+    "tx_sender_module.send": 4,
+    "tx_sender_module.send_status": 4
+  },
+  "reason": "SIGTERM",
+  "rounds": 12,
+  "t": 1797991322
+}

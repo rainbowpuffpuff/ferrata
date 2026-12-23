@@ -5,7 +5,8 @@
 //! included below. Each method takes and returns one JSON string; the work is done by the
 //! `ferrata-attestor-calls` crate (`calls/`), which runs and is tested without the scaffold.
 //! `start` runs the attestor's loop in a thread of the module (the daemon a sequencer runs beside its
-//! node); `status` reads it; `stop`, or the host unloading the module, ends it.
+//! node); `status` reads it; `stop`, or the host unloading the module, ends it. With `lez` `lez_core` the loop reads
+//! the operator's LEZ node through Logos Core's `lez_core` module (the call installed below).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -46,13 +47,14 @@ pub trait FerrataAttestorModule: Send + 'static {
     /// Devnet set-up: a checkpoint_b input over final blocks from the node's answers. JSON in and out.
     fn base(&mut self, request: String) -> String;
 
-    /// Start the attestor's loop: ask the node, check, sign, publish, every poll. JSON in and out.
+    /// Start the attestor's loop: ask the node, check, sign, publish, every poll; replies at once. JSON in and out.
     fn start(&mut self, request: String) -> String;
 
     /// The loop's rounds, what each did, and the last attestation, as JSON.
     fn status(&mut self) -> String;
 
-    /// Stop the loop after the round in hand; its final status, as JSON.
+    /// Stop the loop after the round in hand; its final status, or at once (`stopping`) when its rounds call
+    /// `lez_core`, as JSON.
     fn stop(&mut self) -> String;
 
     /// Called once the module is wired to the host.
@@ -61,6 +63,25 @@ pub trait FerrataAttestorModule: Send + 'static {
 
 // The builder injects the generated scaffold here: `install`, `logos_install!`, `RustModuleContext`.
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/generated/provider_gen.rs"));
+
+/// Another Logos Core module's method, called by name through the SDK (`PluginProxy::call_json_with_timeout`, what a
+/// generated client does inside), as `ferrata_relayer_module` calls `lez_core`: with `lez` `lez_core` the attestor
+/// reads its LEZ node so. `lez_core` is not a declared dependency (the attestor runs without it on the JSON-RPC path).
+fn module_call(
+    module: &str,
+    method: &str,
+    args: &serde_json::Value,
+    timeout: std::time::Duration,
+) -> Result<String, String> {
+    let v = logos_rust_sdk::LogosModuleSDK::new()
+        .plugin(module)
+        .call_json_with_timeout(method, args, timeout)
+        .map_err(|e| format!("{module}.{method} did not answer: {e:?}"))?;
+    Ok(match v {
+        serde_json::Value::String(s) => s,
+        other => other.to_string(),
+    })
+}
 
 #[derive(Default)]
 struct FerrataAttestor {
@@ -166,17 +187,31 @@ impl FerrataAttestorModule for FerrataAttestor {
     }
 }
 
-/// Asked before the host unloads the module: the loop stops first.
+/// Asked before the host unloads the module: the loop stops first, after the round in hand. Its end is awaited on
+/// another thread, then reported with `unload_finished` (`Asynchronous`, within the host's grace period): the round
+/// may call `lez_core`, and that call is served on the thread that asks here.
 impl logos_rust_sdk::AboutToUnload for FerrataAttestor {
     fn about_to_unload(&self) -> logos_rust_sdk::Shutdown {
-        let _ = catch_unwind(AssertUnwindSafe(|| {
-            self.with_daemon(|slot| slot.as_mut().map(Daemon::stop).unwrap_or_default())
-        }));
-        logos_rust_sdk::Shutdown::Synchronous
+        let handle = catch_unwind(AssertUnwindSafe(|| {
+            let mut slot = self.daemon.lock().unwrap_or_else(|p| p.into_inner());
+            slot.as_mut().and_then(Daemon::stop_for_unload)
+        }))
+        .ok()
+        .flatten();
+        let Some(h) = handle else { return logos_rust_sdk::Shutdown::Synchronous };
+        let waiter = std::thread::Builder::new().name("ferrata-attestor-unload".into()).spawn(move || {
+            let _ = h.join();
+            logos_rust_sdk::unload_finished();
+        });
+        match waiter {
+            Ok(_) => logos_rust_sdk::Shutdown::Asynchronous,
+            Err(_) => logos_rust_sdk::Shutdown::Synchronous,
+        }
     }
 }
 
 #[no_mangle]
 pub extern "Rust" fn logos_module_install() {
+    ferrata_attestor_calls::set_module_call(module_call);
     logos_install!(FerrataAttestor);
 }

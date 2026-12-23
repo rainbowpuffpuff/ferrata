@@ -22,13 +22,10 @@ The design notes specify these; there is no code for them here:
   burns, their releases through a vault on a local anvil and a rotation its committee proposed,
   `checkpoint/attestor/RESULTS.md` §8, §9; `ferrata_attestor` is built as a program and as a Logos module, which ran
   beside each sequencer of a second run of that zone, `modules/RESULTS.md`);
-- of the relayer, its Logos module's root imports on a running LEZ sequencer (the standalone daemon's ran on LEZ
-  v0.4.0-rc1's sequencer, `e2e/runs/seqnet-robust-1/`), and its Logos module's LEZ side through Logos Core's
-  own modules (the daemon `ferrata-relayer`, its wrapping, the gas drop, its root imports and its Logos module are
-  built; the imports and the module ran on the mini-app's devnet, whose zone the module reaches, and on a fork of
-  Sepolia, `modules/results/relayer-2026-11-13/`); the watchers' `monitor`'s client of the LEZ and Logos Blockchain nodes' RPCs (the
-  program and its Logos module are built, `monitor/`, `modules/ferrata_monitor_module`; node views come through
-  an adapter); the attestation side's monitor against public providers (built and tested on recorded answers: `monitor/attest/`);
+- the attestation side's monitor against public providers (built and tested on recorded answers: `monitor/attest/`).
+  The relayer's Logos module's root imports and LEZ side, and `monitor`'s node view, are built since 23 December 2026:
+  with the attestor's module they reach LEZ through `lez_core` and Ethereum through `eth_rpc_module`, in one headless
+  Logos Core beside a LEZ v0.4.1 zone we ran ([EVIDENCE](EVIDENCE.md) row 355);
 - in the Logos modules (`modules/README.md`, "Left out"; [`modules/LOGOS-CORE-MODULES.md`](../modules/LOGOS-CORE-MODULES.md)):
   Ethereum transactions through Logos Core's own modules beyond the two daemons on a devnet (the monitor's and the
   relayer's sends go through `tx_sender_module`, signed by `keystore_module` through `signer_manager_module`, with
@@ -37,9 +34,11 @@ The design notes specify these; there is no code for them here:
   manager's `configure` being ungated upstream to name our modules custodians; the bridge module's own Ethereum sends,
   user and admin, go through it too since, on anvil and approved at Logos's headless `evm_signer_cli` (EVIDENCE rows
   198, 199), not inside Basecamp with Logos's approval app, and nothing went to a public network through the send stack, [`modules/results/send-stack-2026-11-14/`](../modules/results/send-stack-2026-11-14/README.md)); LEZ through `lez_core` is
-  built for the bridge module's wallet session only (its LEZ reads and its private claim and burn, through `lez_core` at
-  its merged v0.4 state with a patch of ours, on a devnet: EVIDENCE rows 113, 114), not for the other modules' LEZ
-  reads and sends, nor the zone's history, which `lez_core` serves only for a sequencer it runs itself; verified reads
+  built for the bridge module's wallet session (its LEZ reads and its private claim and burn, through `lez_core` at
+  its merged v0.4 state with a patch of ours, on a devnet: EVIDENCE rows 113, 114) and, with `lez_core` 0.8.1
+  unpatched, for the relayer's, `monitor`'s and the attestor's modules, which read the zone's history from a follower
+  node `lez_core` runs for the operator (`lez_core` serves blocks only for a sequencer it runs itself; row 355), not
+  for the other modules' LEZ reads and sends; verified reads
   beyond the attestation module's (`verified_proxy_module`, built from its source, served that module's reads on public
   Sepolia in `required` mode, and the updater module's light-client data came through `beacon_api_module`,
   [`modules/results/verified-proxy-2026-11-14/`](../modules/results/verified-proxy-2026-11-14/README.md); not the bridge

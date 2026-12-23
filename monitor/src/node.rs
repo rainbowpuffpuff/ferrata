@@ -265,12 +265,14 @@ impl NodeView {
     }
 }
 
-/// Where the monitor reads a node's view: `file:PATH` (the adapter rewrites the file) or
-/// `cmd:COMMAND` (run with `sh -c` at every poll; its standard output is the document).
+/// Where the monitor reads a node's view: `file:PATH` (the adapter rewrites the file), `cmd:COMMAND` (run with
+/// `sh -c` at every poll; its standard output is the document) or `lez_core:...` (the operator's own LEZ node inside
+/// Logos Core, through its `lez_core` module: `crate::lezcore`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NodeSource {
     File(PathBuf),
     Cmd(String),
+    LezCore(crate::lezcore::LezCoreSource),
 }
 
 impl std::str::FromStr for NodeSource {
@@ -280,8 +282,10 @@ impl std::str::FromStr for NodeSource {
             Ok(Self::File(PathBuf::from(p)))
         } else if let Some(c) = s.strip_prefix("cmd:") {
             Ok(Self::Cmd(c.to_owned()))
+        } else if let Some(c) = s.strip_prefix("lez_core:") {
+            Ok(Self::LezCore(c.parse()?))
         } else {
-            bail!("a node source is file:PATH or cmd:COMMAND, not {s}")
+            bail!("a node source is file:PATH, cmd:COMMAND or lez_core:t0=ID:HASH,keys=URL[,...], not {s}")
         }
     }
 }
@@ -293,6 +297,7 @@ impl NodeSource {
 
     pub fn read_with_timeout(&self, timeout: Duration) -> Result<NodeView> {
         let bytes = match self {
+            Self::LezCore(src) => return src.read(timeout),
             Self::File(p) => std::fs::read(p).with_context(|| format!("reading {}", p.display()))?,
             Self::Cmd(c) => {
                 let out = crate::alert::require_success(crate::alert::shell(c), None, timeout)
@@ -309,6 +314,7 @@ impl NodeSource {
         match self {
             Self::File(p) => format!("file:{}", p.display()),
             Self::Cmd(c) => format!("cmd:{c}"),
+            Self::LezCore(src) => format!("lez_core:{}", src.label),
         }
     }
 }

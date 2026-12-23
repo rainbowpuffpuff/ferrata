@@ -1,0 +1,26 @@
+{
+  "vault": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+  "configId": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+  "fixtureVault": "0x196E0e0E39F271E1cAd250217bCd5d144140DF2a",
+  "relayerLezAccount": "a2a69da291cf932462ab3e8557dbd2cfd0a88734a781742e68567aa66562c41f",
+  "relayer": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+  "watcher": "0x89f300C859d2Cfd137a48E7dbc679D63E3BFd806",
+  "rootImport": {
+    "accounts": 3,
+    "applied": true,
+    "block": 12393278,
+    "blockHash": "0x6e3103c8db442c71355509b2ebbbd7804648d70b2e822edac860c9a3b2403a83",
+    "event": "root-imported",
+    "leafCount": 1,
+    "previous": 0,
+    "recordSlot": 11853952,
+    "root": "0x748ef2a80b31217a0ca9fa70b3fec09d62c6c1161b8e1a2020927c1607afb6ca",
+    "t": 1797991097,
+    "tx": "a87f049ca1901c25482aa3492da639714af49ce08151e51a51fc092a740e4a6f",
+    "vaultCount": 1
+  },
+  "releaseTx": "0x48d4650f6bb4c2fbfee9658d1f48b98a15f75e0ba9d06fa33b0512e8629a887c",
+  "monitorT0": 94,
+  "wrongTip": 97,
+  "rightTip": 97
+}
