@@ -498,7 +498,7 @@ async function refusedInView(app, button, what) {
 const B1 = JSON.parse(readFileSync(process.env.BC041_STATE, "utf8"));   // what Basecamp 1 did (no secret in it)
 
 step("a second, empty Basecamp opens the mini-app", async (app) => {
-  await waitFor(app, async () => { await app.expectTexts(["Ferrata Bridge"]); }, 120000, "the view");
+  await waitFor(app, async () => { if ((await get(app, "inLogos")) !== true) throw new Error("the page is not loaded"); }, 120000, "the view");
   await sleep(1000);
   check((await get(app, "inLogos")) === true && (await get(app, "transport")) === "module", "inside Logos: the view's transport is the core module");
   await shot(app, "r01-empty-basecamp-opens-the-mini-app");
