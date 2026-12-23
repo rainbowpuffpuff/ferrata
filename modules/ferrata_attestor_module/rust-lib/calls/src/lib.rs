@@ -574,17 +574,28 @@ pub fn assemble(request: &str) -> String {
     })())
 }
 
-/// `base(request)`: `{answers_dir, genesis_file, n_min, t_min, from?, to?, channel?, out}`: devnet
+/// `base(request)`: `{answers_dir, genesis_file | fork_digest, n_min, t_min, from?, to?, channel?, out}`: devnet
 /// set-up, the CLI's `base`: an input over final blocks `from..=to` from the node's answers alone (the
 /// configuration's bridge values are stand-ins). Without `from`/`to`: from the block after the first
-/// final inscription to the final tip, as `attestor/zone-attest.sh` takes them.
+/// final inscription to the final tip, as `attestor/zone-attest.sh` takes them. `bedrockGenesisId` is, as the CLI's
+/// `--genesis`/`--fork-digest` give it, a d480efc6 node's deployment settings hashed (`genesis_file`), or a 0.3.5-rc.1
+/// or later node's fork digest (`fork_digest`, hex: its `GET /chain/fork`), which its transactions carry and the
+/// second and v0.4.0 builds' rule requires.
 pub fn base(request: &str) -> String {
     reply((|| {
         let r = parse(request)?;
         let channel = channel_req(&r).bad()?;
         let answers = NodeAnswers::load(Path::new(text(&r, "answers_dir").bad()?)).bad()?;
-        let genesis = fs::read(text(&r, "genesis_file").bad()?).context("genesis_file").bad()?;
-        let genesis_id = sha256_parts(&[genesis.as_slice()]);
+        let genesis_id = match (opt_text(&r, "genesis_file"), opt_text(&r, "fork_digest")) {
+            (Some(g), None) => sha256_parts(&[fs::read(g).context("genesis_file").bad()?.as_slice()]),
+            (None, Some(d)) => hex_str(d, "fork_digest").bad()?,
+            _ => {
+                return Err(Fail::Invalid(anyhow!(
+                    "give genesis_file (a d480efc6 node's deployment settings) or fork_digest (a 0.3.5-rc.1 or later \
+                     node's GET /chain/fork), one of them"
+                )))
+            }
+        };
         let (from, to) = match (opt_u64(&r, "from").bad()?, opt_u64(&r, "to").bad()?) {
             (Some(f), Some(t)) => (f, t),
             (None, None) => {
@@ -943,6 +954,23 @@ mod tests {
             "n_min": 4, "t_min": 3, "out": base_file}),
         );
         assert_eq!(b["verdict"], "ok", "{b}");
+        // The same configuration given as a fork digest (a 0.3.5-rc.1 or later node's): the same input; neither, or
+        // both, refused.
+        let digest = hex::encode(sha256_parts(&[fs::read(zone.join("deployment-settings.yaml")).unwrap().as_slice()]));
+        let by_digest = tmp.join("base-digest.input");
+        let d = call(
+            base,
+            json!({"answers_dir": answers, "fork_digest": digest, "n_min": 4, "t_min": 3, "out": by_digest}),
+        );
+        assert_eq!(d["verdict"], "ok", "{d}");
+        assert_eq!(fs::read(&by_digest).unwrap(), fs::read(&base_file).unwrap());
+        for req in [
+            json!({"answers_dir": answers, "n_min": 4, "t_min": 3, "out": by_digest}),
+            json!({"answers_dir": answers, "genesis_file": zone.join("deployment-settings.yaml"), "fork_digest": digest,
+                   "n_min": 4, "t_min": 3, "out": by_digest}),
+        ] {
+            assert_eq!(call(base, req)["verdict"], "invalid_request");
+        }
         let dep = b["deployment"].clone();
         let mut atts = Vec::new();
         for i in 0..4 {

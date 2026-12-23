@@ -103,6 +103,12 @@ finish() {
 KEYNAME="attestation-$(basename "$OUT").key"
 [ -e "$KEYS/$KEYNAME" ] && { echo "attestor.sh: $KEYS/$KEYNAME exists" >&2; exit 2; }
 BUNDLE="$BUNDLE" bash "$HERE/zone.sh" start "$WORK/zone" > "$R/zone.txt" 2>&1 || { tail -n 20 "$R/zone.txt"; bash "$HERE/zone.sh" stop "$WORK/zone"; exit 1; }
+# The node's slot once the zone is up, less 2,000 (over two hours at this zone's slot length): every Bedrock read below
+# starts there (`slot_from`), before the channel's first inscription, not at slot 0. The zone's node starts at its
+# deployment's wall-clock slot, above 3,100,000: from slot 0 each read was 6,250 requests and five minutes (run 1).
+SLOT_FROM="$(curl -fsS -m 10 "http://127.0.0.1:$NODE_API/cryptarchia/info" | jq -r '.cryptarchia_info.slot')"
+[[ "$SLOT_FROM" =~ ^[0-9]+$ ]] || { echo "attestor.sh: the node's slot: $SLOT_FROM" >&2; bash "$HERE/zone.sh" stop "$WORK/zone"; exit 1; }
+SLOT_FROM=$(( SLOT_FROM > 2000 ? SLOT_FROM - 2000 : 0 ))
 trap finish EXIT
 say "the zone: $(tail -n 1 "$R/zone.txt" | cut -c1-300)"
 
@@ -167,18 +173,23 @@ ok "getStatus $(jq -c . <<< "$st" | cut -c1-200); its tip $tip, the producing se
 # ---- F: the deployment, the key, the certificate -----------------------------------------------------------------------
 begin "F: the module certifies an attestation key under seq0's channel key for the base's deployment"
 NODE="http://127.0.0.1:$NODE_API"
-GENESIS="$WORK/zone/bedrock/deployment-settings.yaml"
+# The node's fork digest (a Logos Blockchain 0.3.5-rc.1 or later node's GET /chain/fork): its transactions carry it, and
+# the rule's v0.4.0 build requires it as the configuration's bedrockGenesisId (the module's base: fork_digest; run 1
+# gave base the deployment settings' hash, and collect's native run refused the input: WrongForkDigest).
+curl -fsS -m 10 -o "$A/chain-fork.json" "$NODE/chain/fork" || die "GET /chain/fork"
+DIGEST="$(jq -r .fork_digest "$A/chain-fork.json" | sed 's/^0x//' | tr 'A-F' 'a-f')"
+[[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || die "/chain/fork: $(cat "$A/chain-fork.json")"
 # The node's final tier (Bedrock's alone) until it holds a few inscribed blocks: the base needs a parent and a span.
 for i in $(seq 1 90); do
   rm -rf "$WORK/answers-0"
-  c ferrata_attestor_module tier "$(q tier0 "$(jq -c -n --arg n "$NODE" --arg s "$WORK/answers-0" '{node: $n, save_dir: $s}')")" > /dev/null
+  c ferrata_attestor_module tier "$(q tier0 "$(jq -c -n --arg n "$NODE" --arg s "$WORK/answers-0" --argjson f "$SLOT_FROM" '{node: $n, save_dir: $s, slot_from: $f}')")" > /dev/null
   [ "$(jq -r '.tip_id // 0' <<< "$LAST")" -ge 6 ] 2>/dev/null && break
   sleep 10
 done
 [ "$(jq -r '.tip_id // 0' <<< "$LAST")" -ge 6 ] 2>/dev/null || die "the node's final tier holds no six inscribed blocks: $LAST"
 jq -c . <<< "$LAST" > "$A/tier-0.json"
-c ferrata_attestor_module base "$(q base0 "$(jq -c -n --arg a "$WORK/answers-0" --arg g "$GENESIS" --arg o "$WORK/base-0.input" \
-  '{answers_dir: $a, genesis_file: $g, n_min: 1, t_min: 1, out: $o}')")" || die "base"
+c ferrata_attestor_module base "$(q base0 "$(jq -c -n --arg a "$WORK/answers-0" --arg g "$DIGEST" --arg o "$WORK/base-0.input" \
+  '{answers_dir: $a, fork_digest: $g, n_min: 1, t_min: 1, out: $o}')")" || die "base"
 [ "$(jq -r .verdict <<< "$LAST")" = ok ] && [ "$(jq -r .n <<< "$LAST")" = 1 ] || die "the base: $LAST"
 jq '.deployment' <<< "$LAST" > "$A/deployment.json"
 FROM_BLOCK="$(jq -r .from <<< "$LAST")"
@@ -191,14 +202,14 @@ c ferrata_attestor_module certify "$(q certify "$(jq -c -n --arg k "$WORK/zone/s
 jq '.cert' <<< "$LAST" > "$A/cert.json"
 CHANNEL_KEY="$(jq -r .cert.channel_key <<< "$LAST")"
 grep -q "$CHANNEL_KEY" "$WORK/answers-0/channel.json" || die "the certifying key $CHANNEL_KEY is not the channel's accredited key"
-ok "attestation key $ATT_PUB (made here, kept in KEYS), certified by channel key $CHANNEL_KEY (the channel's one accredited key) for config $(jq -r .config_id <<< "$(jq -c . "$A/deployment.json")" 2>/dev/null | cut -c1-16)…; base from block $FROM_BLOCK"
+ok "attestation key $ATT_PUB (made here, kept in KEYS), certified by channel key $CHANNEL_KEY (the channel's one accredited key) for LEZ configuration $(jq -r .lez_config_id "$A/deployment.json" | cut -c1-16)… (bedrockGenesisId the node's fork digest $(cut -c1-16 <<< "$DIGEST")…); base from block $FROM_BLOCK; Bedrock read from slot $SLOT_FROM"
 
 # ---- G: the loop through lez_core ----------------------------------------------------------------------------------------
 begin "G: the module's loop reads LEZ through lez_core and signs rising final tips"
 START_REQ="$(jq -c -n --arg d "$A/deployment.json" --arg c "$A/cert.json" --arg k "$KEYS/$KEYNAME" --arg n "$NODE" \
-  --arg w "$WORK/attestor/work" --arg p "$WORK/attestor/pub" --arg s "$WORK/attestor/state.json" \
+  --arg w "$WORK/attestor/work" --arg p "$WORK/attestor/pub" --arg s "$WORK/attestor/state.json" --argjson f "$SLOT_FROM" \
   '{deployment_file: $d, cert_file: $c, att_key_file: $k, node: $n, lez: "lez_core", work_dir: $w, publish_dir: $p,
-    state_file: $s, poll_secs: 10, keep_rounds: 1000}')"
+    state_file: $s, poll_secs: 10, keep_rounds: 1000, slot_from: $f}')"
 c ferrata_attestor_module start "$(q start "$START_REQ")" || die "start"
 [ "$(jq -r .verdict <<< "$LAST")" = started ] && [ "$(jq -r .status.waits <<< "$LAST")" = false ] || die "start: $LAST"
 for i in $(seq 1 180); do
@@ -218,10 +229,11 @@ begin "H: the collector puts t of n attestations of the newest signed tip into a
 TIP="$(echo $TIPS | awk '{print $NF}')"; OLDER="$(echo $TIPS | awk '{print $(NF-1)}')"
 cp "$WORK/attestor/pub/att-$TIP.json" "$WORK/attestor/pub/att-$OLDER.json" "$A/"
 rm -rf "$WORK/answers-1"
-c ferrata_attestor_module tier "$(q tier1 "$(jq -c -n --arg n "$NODE" --arg s "$WORK/answers-1" '{node: $n, save_dir: $s}')")" || die "tier"
+c ferrata_attestor_module tier "$(q tier1 "$(jq -c -n --arg n "$NODE" --arg s "$WORK/answers-1" --argjson f "$SLOT_FROM" \
+  '{node: $n, save_dir: $s, slot_from: $f}')")" || die "tier"
 [ "$(jq -r .tip_id <<< "$LAST")" -ge "$TIP" ] || die "the node's final tier ends below the signed tip $TIP: $LAST"
-c ferrata_attestor_module base "$(q base1 "$(jq -c -n --arg a "$WORK/answers-1" --arg g "$GENESIS" --arg o "$WORK/base-1.input" \
-  --argjson f "$FROM_BLOCK" --argjson t "$TIP" '{answers_dir: $a, genesis_file: $g, n_min: 1, t_min: 1, from: $f, to: $t, out: $o}')")" || die "base"
+c ferrata_attestor_module base "$(q base1 "$(jq -c -n --arg a "$WORK/answers-1" --arg g "$DIGEST" --arg o "$WORK/base-1.input" \
+  --argjson f "$FROM_BLOCK" --argjson t "$TIP" '{answers_dir: $a, fork_digest: $g, n_min: 1, t_min: 1, from: $f, to: $t, out: $o}')")" || die "base"
 [ "$(jq -c .deployment <<< "$LAST")" = "$(jq -c . "$A/deployment.json")" ] || die "the second base's deployment differs"
 python3 -I -c 'import sys; open(sys.argv[2], "wb").write(open(sys.argv[1], "rb").read() + bytes.fromhex(sys.argv[3][2:]))' \
   "$WORK/base-1.input" "$A/base.input" "$PROVER"
