@@ -1,0 +1,41 @@
+{
+ "bundle_sha256": "8d3ea488eea2452210326f855f0e748b5cf0f87e5ebde755cc82858e95b1bc6f",
+ "check_health": true,
+ "lez": "v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+ "new_account": "Public/DpKrBDoPUfuBgusCrfN47fymyqAmTzZ29j5pMefZFckU",
+ "new_account_view": "Balance 1000, nonce 0 ",
+ "private_account": "Private/7Lz9C1ydfATjenVgR11tcCBcWvL6bgwrHnBkeFMxdzDX",
+ "private_enabled": true,
+ "private_receipt": {
+  "fee": {
+   "fee_base": 5163400,
+   "gas_exec": 409764,
+   "gas_stor": 235661,
+   "refund": 0,
+   "tip": 0
+  },
+  "success": true
+ },
+ "private_seconds": 881,
+ "private_tx": "98a2c137b8c800bee083794cddbe474154950264fe66cf248c823e786fefc43f",
+ "sha256_r0vm": "990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310",
+ "sha256_sequencer_service": "0ef9ed2aa8d7d23d4a02ab0fb0dc1176c0ceb28acc4f437179454fb2917204fd",
+ "sha256_sequencer_service_standalone": "eaa62fd41c15600817a746cca2579845fb2705cf84dd65e161dc70bc947c75bd",
+ "sha256_wallet": "ac728e61efec14f740dfedf8176cfe38f03c3b627b6b947b8560f54f4616a97f",
+ "standalone_first_height": 2,
+ "standalone_last_height": 62,
+ "test_account": "Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain",
+ "transfer_block": 3,
+ "transfer_receipt": {
+  "fee": {
+   "fee_base": 4968,
+   "gas_exec": 0,
+   "gas_stor": 621,
+   "refund": 0,
+   "tip": 0
+  },
+  "success": true
+ },
+ "transfer_tx": "2ab4c23d9c0e3e8a0b4781741529e13a38ce13d296c9c69f8fc2aab6b9eed91d",
+ "wallet_storage_sealed": true
+}

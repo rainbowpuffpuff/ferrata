@@ -1,0 +1,400 @@
+2026-12-23T02:29:13.378483Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([254, 126, 139, 214, 187, 13, 72, 48, 102, 20, 188, 108, 232, 32, 199, 28, 64, 111, 11, 52, 175, 90, 135, 11, 39, 67, 118, 208, 41, 215, 247, 179])
+2026-12-23T02:29:13.378563Z  INFO sequencer_executor_actor::actor: Block created block_id=3 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:29:15.403959Z  INFO sequencer_core::logging: Channel update adopted=none finalized=2..=2 (1) head=3
+2026-12-23T02:29:15.407968Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:29:15.407992Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3124982 ends_at_slot=3125042
+2026-12-23T02:29:19.392363Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:29:22.767926Z  INFO sequencer_core: Created block transactions=2 elapsed=86.728712ms
+2026-12-23T02:29:22.767981Z  INFO sequencer_core: Publishing block block_id=4 pin=8752833f70c77071f69cf8825dfb8c8ef2e2465cf68e129a5db6fd88bb02f197
+2026-12-23T02:29:22.921980Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([119, 98, 174, 58, 89, 84, 35, 111, 235, 183, 245, 68, 167, 47, 73, 26, 130, 5, 83, 20, 45, 182, 160, 87, 235, 76, 206, 53, 247, 47, 49, 122])
+2026-12-23T02:29:22.922012Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=4 size_bytes=724
+2026-12-23T02:29:23.012575Z  INFO sequencer_executor_actor::actor: Block created block_id=4 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:29:23.397579Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:29:27.392255Z  INFO sequencer_core::logging: Channel update adopted=none finalized=3..=3 (1) head=4
+2026-12-23T02:29:32.768400Z  INFO sequencer_core: Created block transactions=2 elapsed=87.153555ms
+2026-12-23T02:29:32.768440Z  INFO sequencer_core: Publishing block block_id=5 pin=98886c4b84869dfb3bcea638d652d6283d5ee0507768ddedcc1f8ffcf2fc5965
+2026-12-23T02:29:32.925333Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([200, 157, 66, 148, 142, 250, 168, 252, 159, 216, 206, 21, 98, 39, 181, 33, 207, 235, 35, 203, 25, 252, 77, 149, 120, 205, 185, 179, 111, 61, 187, 7])
+2026-12-23T02:29:32.925363Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=5 size_bytes=724
+2026-12-23T02:29:33.170667Z  INFO sequencer_core: Channel-config draft needs only our own signature draft_tx_hash=b913599590ea0d869d63ece45002246dd693a8504714142b90108318868ee81c
+2026-12-23T02:29:33.171013Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([185, 19, 89, 149, 144, 234, 13, 134, 157, 99, 236, 228, 80, 2, 36, 109, 214, 147, 168, 80, 71, 20, 20, 43, 144, 16, 131, 24, 134, 142, 232, 28])
+2026-12-23T02:29:33.171108Z  INFO sequencer_executor_actor::actor: Block created block_id=5 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:29:35.489905Z  INFO sequencer_core::logging: Channel update adopted=none finalized=4..=4 (1) head=5
+2026-12-23T02:29:35.493207Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:29:35.493231Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3124987 ends_at_slot=3125047
+2026-12-23T02:29:39.395395Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:29:42.788140Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=20bf16db5afc97f78fa1e6802160001782266629f0ea5b5fd06bbae5536edc14
+2026-12-23T02:29:42.876642Z  INFO sequencer_core: Created block transactions=3 elapsed=195.858479ms
+2026-12-23T02:29:42.876694Z  INFO sequencer_core: Publishing block block_id=6 pin=04e7cdff86e89cce736dd15b8e79d53f256fe94ddf3cf13a06dc28971bf049ca
+2026-12-23T02:29:43.033904Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([229, 55, 60, 250, 132, 14, 97, 48, 40, 23, 203, 145, 11, 19, 16, 228, 74, 65, 165, 232, 165, 226, 212, 220, 12, 142, 14, 68, 103, 104, 153, 236])
+2026-12-23T02:29:43.033937Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=6 size_bytes=1850
+2026-12-23T02:29:43.441109Z  INFO sequencer_executor_actor::actor: Block created block_id=6 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:29:43.485451Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:29:47.394614Z  INFO sequencer_core::logging: Channel update adopted=none finalized=5..=5 (1) head=6
+2026-12-23T02:29:52.768666Z  INFO sequencer_core: Created block transactions=2 elapsed=87.178934ms
+2026-12-23T02:29:52.768704Z  INFO sequencer_core: Publishing block block_id=7 pin=3103ac8912ad026b374b0c2abc9c34b6a87f7803ff1cfaedc9ebdff4c735ee0e
+2026-12-23T02:29:52.924416Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([3, 187, 84, 247, 4, 54, 32, 83, 65, 62, 11, 129, 73, 214, 57, 211, 233, 8, 167, 111, 79, 248, 246, 99, 50, 71, 231, 87, 193, 118, 3, 107])
+2026-12-23T02:29:52.924447Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=7 size_bytes=724
+2026-12-23T02:29:53.012757Z  INFO sequencer_executor_actor::actor: Block created block_id=7 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:29:55.398500Z  INFO sequencer_core::logging: Channel update adopted=none finalized=6..=6 (1) head=7
+2026-12-23T02:30:02.767587Z  INFO sequencer_core: Created block transactions=2 elapsed=86.73016ms
+2026-12-23T02:30:02.767624Z  INFO sequencer_core: Publishing block block_id=8 pin=6f90136046e8ff3baff418407e6382853bd49e5776cb9076049a2b629009dd69
+2026-12-23T02:30:02.927505Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([241, 208, 143, 165, 111, 137, 81, 246, 190, 224, 19, 8, 240, 20, 9, 193, 221, 91, 98, 72, 122, 185, 14, 95, 8, 104, 214, 0, 41, 228, 214, 67])
+2026-12-23T02:30:02.927534Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=8 size_bytes=724
+2026-12-23T02:30:03.548195Z  INFO sequencer_core: Channel-config draft needs only our own signature draft_tx_hash=8c15e99fe7792a82485151a8b5a2e14d248476632c352fd1df0d4d660901ab89
+2026-12-23T02:30:03.549107Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([140, 21, 233, 159, 231, 121, 42, 130, 72, 81, 81, 168, 181, 162, 225, 77, 36, 132, 118, 99, 44, 53, 47, 209, 223, 13, 77, 102, 9, 1, 171, 137])
+2026-12-23T02:30:03.549213Z  INFO sequencer_executor_actor::actor: Block created block_id=8 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:30:07.396226Z  INFO sequencer_core::logging: Channel update adopted=none finalized=7..=7 (1) head=8
+2026-12-23T02:30:07.399974Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:30:07.400001Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3124995 ends_at_slot=3125055
+2026-12-23T02:30:11.386819Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:30:12.787995Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=9d8f6b31fed1af14bd8aa6ceab9693a41f3bd1a272952bada1bf348ac660d87b
+2026-12-23T02:30:12.873817Z  INFO sequencer_core: Created block transactions=3 elapsed=192.420325ms
+2026-12-23T02:30:12.873863Z  INFO sequencer_core: Publishing block block_id=9 pin=8aaa5c17e4d01658822ab90342bcee7ca58f7cf855091d239aa5789a933fbc45
+2026-12-23T02:30:13.031973Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([36, 224, 216, 195, 64, 138, 197, 255, 35, 4, 124, 22, 84, 180, 138, 238, 251, 2, 9, 123, 38, 148, 160, 114, 23, 104, 82, 157, 222, 177, 29, 252])
+2026-12-23T02:30:13.032003Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=9 size_bytes=1817
+2026-12-23T02:30:13.226443Z  INFO sequencer_executor_actor::actor: Block created block_id=9 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:30:15.395768Z  INFO sequencer_core::logging: Channel update adopted=none finalized=8..=8 (1) head=9
+2026-12-23T02:30:15.400410Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:30:19.397902Z  INFO sequencer_core::logging: Channel update adopted=none finalized=none head=9
+2026-12-23T02:30:22.768606Z  INFO sequencer_core: Created block transactions=2 elapsed=87.473432ms
+2026-12-23T02:30:22.768648Z  INFO sequencer_core: Publishing block block_id=10 pin=b3682a0880bc57f7ce57477ee4360f74b3d3d9cb34360eca2cfe016576f216ea
+2026-12-23T02:30:22.926783Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([156, 1, 129, 77, 38, 31, 200, 243, 9, 125, 4, 119, 121, 101, 178, 59, 129, 19, 237, 200, 34, 23, 221, 210, 63, 187, 134, 232, 76, 26, 145, 225])
+2026-12-23T02:30:22.926830Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=10 size_bytes=724
+2026-12-23T02:30:23.028505Z  INFO sequencer_executor_actor::actor: Block created block_id=10 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:30:27.379772Z  INFO sequencer_core::logging: Channel update adopted=none finalized=9..=9 (1) head=10
+2026-12-23T02:30:32.767781Z  INFO sequencer_core: Created block transactions=2 elapsed=86.997914ms
+2026-12-23T02:30:32.767817Z  INFO sequencer_core: Publishing block block_id=11 pin=8271b7d61f521348227e2033159095689032319df9771867c160ae09aca79fa9
+2026-12-23T02:30:32.922613Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([86, 143, 255, 115, 105, 98, 25, 147, 42, 176, 173, 212, 104, 91, 41, 68, 136, 33, 70, 9, 33, 7, 14, 13, 53, 195, 174, 159, 28, 253, 10, 89])
+2026-12-23T02:30:32.922642Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=11 size_bytes=724
+2026-12-23T02:30:33.166452Z  INFO sequencer_executor_actor::actor: Block created block_id=11 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:30:33.167411Z  INFO sequencer_core: Channel-config draft was completed by a peer, it needs no turn draft_tx_hash=0832f46ff5cedddc4475b398a6f9bfab95c64ab64ef25877bd010aec79184b7b
+2026-12-23T02:30:33.167806Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([8, 50, 244, 111, 245, 206, 221, 220, 68, 117, 179, 152, 166, 249, 191, 171, 149, 198, 74, 182, 78, 242, 88, 119, 189, 1, 10, 236, 121, 24, 75, 123])
+2026-12-23T02:30:35.401711Z  INFO sequencer_core::logging: Channel update adopted=none finalized=10..=10 (1) head=11
+2026-12-23T02:30:35.405751Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:30:35.405776Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3125002 ends_at_slot=3125062
+2026-12-23T02:30:39.386329Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:30:42.792113Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=9ca3b56f4b631485fb255328d95cfed1a048f86c614b59cd497eb093b15d3914
+2026-12-23T02:30:42.879963Z  INFO sequencer_core: Created block transactions=3 elapsed=198.667779ms
+2026-12-23T02:30:42.880013Z  INFO sequencer_core: Publishing block block_id=12 pin=da4ac26878f4da43f82bfd69fd73d67e03ed507e30aa7b44cf576b7469491026
+2026-12-23T02:30:43.035222Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([113, 114, 183, 210, 177, 15, 211, 225, 143, 251, 16, 205, 143, 229, 230, 134, 156, 72, 180, 50, 102, 11, 146, 222, 159, 251, 82, 21, 114, 109, 71, 157])
+2026-12-23T02:30:43.035261Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=12 size_bytes=1367
+2026-12-23T02:30:43.340628Z  INFO sequencer_executor_actor::actor: Block created block_id=12 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:30:43.485122Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:30:47.390805Z  INFO sequencer_core::logging: Channel update adopted=none finalized=11..=11 (1) head=12
+2026-12-23T02:30:52.769249Z  INFO sequencer_core: Created block transactions=2 elapsed=88.350585ms
+2026-12-23T02:30:52.769287Z  INFO sequencer_core: Publishing block block_id=13 pin=12cc63b1320e722a2aa282cf2034cdd3332f86593be8e261b42d044efd41e475
+2026-12-23T02:30:52.924210Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([100, 63, 247, 226, 21, 107, 43, 201, 138, 83, 250, 44, 197, 9, 21, 24, 248, 185, 41, 29, 53, 47, 156, 139, 31, 182, 38, 53, 16, 219, 220, 8])
+2026-12-23T02:30:52.924251Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=13 size_bytes=724
+2026-12-23T02:30:53.012487Z  INFO sequencer_executor_actor::actor: Block created block_id=13 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:30:55.395068Z  INFO sequencer_core::logging: Channel update adopted=none finalized=12..=12 (1) head=13
+2026-12-23T02:31:02.771139Z  INFO sequencer_core: Created block transactions=2 elapsed=89.803998ms
+2026-12-23T02:31:02.771181Z  INFO sequencer_core: Publishing block block_id=14 pin=c00aed35104a567e5dd3977cfb535d2b6d1872a3aa7f45eac8ab8b2089bf2f96
+2026-12-23T02:31:02.929316Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([129, 244, 33, 237, 35, 20, 209, 12, 162, 52, 93, 149, 183, 237, 88, 162, 47, 186, 5, 213, 35, 59, 32, 188, 228, 197, 45, 75, 28, 117, 122, 232])
+2026-12-23T02:31:02.929351Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=14 size_bytes=724
+2026-12-23T02:31:03.021727Z  INFO sequencer_executor_actor::actor: Block created block_id=14 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:31:11.390092Z  INFO sequencer_core::logging: Channel update adopted=none finalized=13..=13 (1) head=14
+2026-12-23T02:31:12.791827Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=a432ab8c0501d0a0c67778c73240e3512c6a1f8963a9152d02e3eccf894d64a4
+2026-12-23T02:31:12.878886Z  INFO sequencer_core: Created block transactions=3 elapsed=197.360879ms
+2026-12-23T02:31:12.878934Z  INFO sequencer_core: Publishing block block_id=15 pin=5c6e316c8f887c1c7c18d0990e1abaf18caa8f6f32f63e821fe2a6f5bcccd038
+2026-12-23T02:31:13.037047Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([109, 74, 151, 3, 56, 121, 134, 8, 12, 38, 28, 218, 209, 195, 245, 19, 51, 70, 15, 184, 38, 185, 150, 117, 120, 38, 252, 155, 127, 242, 190, 36])
+2026-12-23T02:31:13.037094Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=15 size_bytes=1367
+2026-12-23T02:31:13.236501Z  INFO sequencer_executor_actor::actor: Block created block_id=15 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:31:19.386867Z  INFO sequencer_core::logging: Channel update adopted=none finalized=14..=14 (1) head=15
+2026-12-23T02:31:22.768820Z  INFO sequencer_core: Created block transactions=2 elapsed=87.90415ms
+2026-12-23T02:31:22.768864Z  INFO sequencer_core: Publishing block block_id=16 pin=19b602cf0b626c97c0fa77398f2b3e8450b89675eb8db1b9d6191bde41f5a7bd
+2026-12-23T02:31:22.926284Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([167, 16, 206, 243, 85, 238, 231, 136, 194, 231, 215, 118, 214, 18, 253, 201, 127, 37, 66, 113, 243, 83, 235, 210, 116, 151, 73, 124, 22, 32, 213, 16])
+2026-12-23T02:31:22.926313Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=16 size_bytes=724
+2026-12-23T02:31:23.024180Z  INFO sequencer_executor_actor::actor: Block created block_id=16 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:31:27.389719Z  INFO sequencer_core::logging: Channel update adopted=none finalized=15..=15 (1) head=16
+2026-12-23T02:31:32.768920Z  INFO sequencer_core: Created block transactions=2 elapsed=87.433598ms
+2026-12-23T02:31:32.768963Z  INFO sequencer_core: Publishing block block_id=17 pin=36163744197b0ad4b1412103e6dae0e425f6128af2044161a15ced29f480e7e2
+2026-12-23T02:31:32.926447Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([237, 118, 134, 63, 249, 71, 61, 95, 59, 67, 51, 139, 169, 89, 225, 58, 245, 60, 219, 118, 55, 151, 67, 66, 216, 15, 238, 95, 191, 26, 242, 219])
+2026-12-23T02:31:32.926474Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=17 size_bytes=724
+2026-12-23T02:31:33.016194Z  INFO sequencer_executor_actor::actor: Block created block_id=17 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:31:35.400054Z  INFO sequencer_core::logging: Channel update adopted=none finalized=16..=16 (1) head=17
+2026-12-23T02:31:42.790616Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=c75bc0e730407864e9480ba739d1651920b64e9e77cb9bc9acdea9a220e90cb4
+2026-12-23T02:31:42.875332Z  INFO sequencer_core: Created block transactions=3 elapsed=194.411195ms
+2026-12-23T02:31:42.875372Z  INFO sequencer_core: Publishing block block_id=18 pin=3d9fee800150860abbe3d72ef0b2a69641cb94fd01eb087c745800e727c493f3
+2026-12-23T02:31:43.030260Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([7, 128, 248, 253, 97, 94, 3, 77, 89, 123, 155, 145, 200, 241, 190, 188, 207, 226, 235, 117, 47, 29, 60, 145, 211, 33, 184, 145, 160, 162, 103, 163])
+2026-12-23T02:31:43.030296Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=18 size_bytes=1367
+2026-12-23T02:31:43.321174Z  INFO sequencer_executor_actor::actor: Block created block_id=18 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:31:47.401872Z  INFO sequencer_core::logging: Channel update adopted=none finalized=17..=17 (1) head=18
+2026-12-23T02:31:52.768177Z  INFO sequencer_core: Created block transactions=2 elapsed=87.013897ms
+2026-12-23T02:31:52.768217Z  INFO sequencer_core: Publishing block block_id=19 pin=c0bb8adaa4976066e60b45675e9f701d542be1cc025623d8160a805ae6c88756
+2026-12-23T02:31:52.925305Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([229, 41, 230, 101, 22, 251, 160, 96, 217, 50, 20, 55, 162, 171, 58, 184, 166, 138, 159, 83, 36, 67, 83, 120, 94, 248, 178, 85, 85, 5, 11, 246])
+2026-12-23T02:31:52.925336Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=19 size_bytes=724
+2026-12-23T02:31:53.014233Z  INFO sequencer_executor_actor::actor: Block created block_id=19 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:31:55.400369Z  INFO sequencer_core::logging: Channel update adopted=none finalized=18..=18 (1) head=19
+2026-12-23T02:32:02.780138Z  INFO sequencer_core: Created block transactions=2 elapsed=99.436829ms
+2026-12-23T02:32:02.780182Z  INFO sequencer_core: Publishing block block_id=20 pin=b0f2ca531e2a52394f903a2a1afa74291c5b03b6f9ef87ddee44f515eb33aad6
+2026-12-23T02:32:02.938880Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([45, 14, 58, 132, 170, 138, 63, 214, 15, 109, 137, 84, 126, 47, 29, 159, 137, 95, 201, 134, 16, 28, 64, 187, 186, 131, 195, 58, 97, 180, 236, 192])
+2026-12-23T02:32:02.938911Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=20 size_bytes=724
+2026-12-23T02:32:03.466146Z  INFO sequencer_executor_actor::actor: Block created block_id=20 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:32:03.468839Z  INFO sequencer_core: Channel-config draft was completed by a peer, it needs no turn draft_tx_hash=c399fabe8eac11dabf95ec6296d458bb996d2af4fab621a52d538fbd3bf754af
+2026-12-23T02:32:03.469571Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([195, 153, 250, 190, 142, 172, 17, 218, 191, 149, 236, 98, 150, 212, 88, 187, 153, 109, 42, 244, 250, 182, 33, 165, 45, 83, 143, 189, 59, 247, 84, 175])
+2026-12-23T02:32:03.558392Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:32:03.558426Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3125024 ends_at_slot=3125114
+2026-12-23T02:32:07.391600Z  INFO sequencer_core::logging: Channel update adopted=none finalized=19..=19 (1) head=20
+2026-12-23T02:32:07.397992Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:32:11.392236Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:32:12.770141Z  INFO sequencer_core: Created block transactions=2 elapsed=89.077589ms
+2026-12-23T02:32:12.770192Z  INFO sequencer_core: Publishing block block_id=21 pin=e5f41d15c694c55bf0a6d4309558cabcb3da665e51ecce43914510963dab3aa9
+2026-12-23T02:32:12.954495Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([69, 182, 117, 195, 128, 129, 188, 145, 209, 75, 10, 43, 56, 50, 92, 230, 19, 99, 207, 57, 66, 179, 228, 181, 236, 144, 75, 126, 70, 219, 53, 201])
+2026-12-23T02:32:12.954530Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=21 size_bytes=724
+2026-12-23T02:32:13.048322Z  INFO sequencer_executor_actor::actor: Block created block_id=21 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:32:15.396010Z  INFO sequencer_core::logging: Channel update adopted=none finalized=20..=20 (1) head=21
+2026-12-23T02:32:22.681307Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=e0c54a97b69f7f92c3ce9298925761657ccac95b8547cf01a7a6e0fb1a914102
+2026-12-23T02:32:22.770999Z  INFO sequencer_core: Created block transactions=3 elapsed=90.178673ms
+2026-12-23T02:32:22.771051Z  INFO sequencer_core: Publishing block block_id=22 pin=1e8a0064aaef7f5ac827afaef1735995ac2a6920ae0f196aef1b3ed623106d11
+2026-12-23T02:32:22.929861Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([125, 111, 31, 157, 82, 247, 29, 163, 130, 195, 99, 218, 159, 144, 13, 27, 248, 123, 73, 6, 144, 252, 68, 192, 30, 41, 43, 224, 17, 15, 254, 152])
+2026-12-23T02:32:22.929897Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=22 size_bytes=1377
+2026-12-23T02:32:23.038547Z  INFO sequencer_executor_actor::actor: Block created block_id=22 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:32:27.396181Z  INFO sequencer_core::logging: Channel update adopted=none finalized=21..=21 (1) head=22
+2026-12-23T02:32:32.770373Z  INFO sequencer_core: Created block transactions=2 elapsed=88.739718ms
+2026-12-23T02:32:32.770415Z  INFO sequencer_core: Publishing block block_id=23 pin=da24625318be57c573597962334b33e7f36b9de08cc92927f0b6a014a51db85b
+2026-12-23T02:32:32.929167Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([5, 188, 209, 131, 209, 227, 179, 242, 32, 183, 243, 214, 216, 218, 191, 122, 226, 195, 128, 69, 59, 222, 242, 12, 189, 230, 243, 95, 212, 179, 27, 80])
+2026-12-23T02:32:32.929198Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=23 size_bytes=724
+2026-12-23T02:32:33.019396Z  INFO sequencer_executor_actor::actor: Block created block_id=23 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:32:35.401642Z  INFO sequencer_core::logging: Channel update adopted=none finalized=22..=22 (1) head=23
+2026-12-23T02:32:42.770119Z  INFO sequencer_core: Created block transactions=2 elapsed=88.678875ms
+2026-12-23T02:32:42.770161Z  INFO sequencer_core: Publishing block block_id=24 pin=4217d96a2851f3fafea908ba251a69d17d9874a2e9b5066fe0121ba9e2e20c0e
+2026-12-23T02:32:42.926039Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([20, 62, 0, 7, 182, 215, 121, 159, 205, 137, 234, 109, 195, 122, 59, 141, 239, 118, 119, 36, 148, 229, 99, 91, 204, 245, 212, 234, 26, 231, 239, 205])
+2026-12-23T02:32:42.926070Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=24 size_bytes=724
+2026-12-23T02:32:43.020049Z  INFO sequencer_executor_actor::actor: Block created block_id=24 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:32:47.400434Z  INFO sequencer_core::logging: Channel update adopted=none finalized=23..=23 (1) head=24
+2026-12-23T02:32:52.789616Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=8fcc5298ed09e64bc06b07e0b79af3d02ee9b214b03131a7af5f0f7f6f256b54
+2026-12-23T02:32:52.876898Z  INFO sequencer_core: Created block transactions=3 elapsed=196.131088ms
+2026-12-23T02:32:52.876948Z  INFO sequencer_core: Publishing block block_id=25 pin=bee153f6e631c1995a2c73c1cf790a14f0cde58ed826f658fa127ddd21e32e09
+2026-12-23T02:32:53.031856Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([2, 17, 248, 93, 2, 21, 10, 62, 48, 248, 22, 167, 219, 62, 229, 31, 64, 147, 23, 131, 245, 142, 32, 79, 18, 225, 213, 43, 129, 117, 98, 140])
+2026-12-23T02:32:53.031886Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=25 size_bytes=1375
+2026-12-23T02:32:53.230446Z  INFO sequencer_executor_actor::actor: Block created block_id=25 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:32:55.396116Z  INFO sequencer_core::logging: Channel update adopted=none finalized=24..=24 (1) head=25
+2026-12-23T02:33:02.770783Z  INFO sequencer_core: Created block transactions=2 elapsed=89.840689ms
+2026-12-23T02:33:02.770823Z  INFO sequencer_core: Publishing block block_id=26 pin=d71a1e220f8d5331609beaa5ce2c1f1a3011aa05e02a8a6ad6df6e854353bd1e
+2026-12-23T02:33:02.928174Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([16, 102, 163, 14, 32, 167, 217, 154, 68, 254, 130, 209, 74, 44, 197, 158, 184, 179, 117, 37, 198, 146, 67, 114, 111, 205, 222, 27, 118, 206, 130, 108])
+2026-12-23T02:33:02.928204Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=26 size_bytes=724
+2026-12-23T02:33:03.016295Z  INFO sequencer_executor_actor::actor: Block created block_id=26 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:33:07.400654Z  INFO sequencer_core::logging: Channel update adopted=none finalized=25..=25 (1) head=26
+2026-12-23T02:33:12.771383Z  INFO sequencer_core: Created block transactions=2 elapsed=90.559074ms
+2026-12-23T02:33:12.771427Z  INFO sequencer_core: Publishing block block_id=27 pin=95300bb35d94e953bac97fa33105f8e240ffd438bba45bfcbc79259d192da963
+2026-12-23T02:33:12.929019Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([225, 91, 10, 130, 79, 157, 108, 124, 135, 49, 175, 60, 130, 195, 89, 117, 218, 169, 116, 19, 8, 79, 235, 59, 226, 178, 182, 129, 124, 93, 170, 228])
+2026-12-23T02:33:12.929053Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=27 size_bytes=724
+2026-12-23T02:33:13.175897Z  INFO sequencer_executor_actor::actor: Block created block_id=27 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:33:13.177849Z  INFO sequencer_core: Channel-config draft was completed by a peer, it needs no turn draft_tx_hash=45df0016bb657df3f8a028d5606cb88c035641fb76dd20e702db73af62dbb54b
+2026-12-23T02:33:13.178258Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([69, 223, 0, 22, 187, 101, 125, 243, 248, 160, 40, 213, 96, 108, 184, 140, 3, 86, 65, 251, 118, 221, 32, 231, 2, 219, 115, 175, 98, 219, 181, 75])
+2026-12-23T02:33:15.397252Z  INFO sequencer_core::logging: Channel update adopted=none finalized=26..=26 (1) head=27
+2026-12-23T02:33:15.399806Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:33:15.399832Z  INFO bedrock_event{otel.name="bedrock.turn_notification"}: sequencer_bedrock_actor::actor::channel: Turn update our_turn=true starting_slot=3125042 ends_at_slot=3125132
+2026-12-23T02:33:19.400050Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:33:22.768986Z  INFO sequencer_core: Created block transactions=2 elapsed=87.870682ms
+2026-12-23T02:33:22.769024Z  INFO sequencer_core: Publishing block block_id=28 pin=9945f3129c513e85c7251db4919d80b4701dcdd7768785e3f3f9dfeeb24c6e39
+2026-12-23T02:33:22.926247Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([167, 100, 222, 95, 146, 237, 151, 180, 59, 227, 45, 183, 122, 147, 169, 194, 255, 147, 22, 219, 9, 156, 163, 244, 101, 144, 236, 100, 143, 184, 127, 204])
+2026-12-23T02:33:22.926281Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=28 size_bytes=724
+2026-12-23T02:33:23.015939Z  INFO sequencer_executor_actor::actor: Block created block_id=28 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:33:23.401561Z DEBUG sequencer_core: A channel config is still in flight, not targeting another
+2026-12-23T02:33:27.390612Z  INFO sequencer_core::logging: Channel update adopted=none finalized=27..=27 (1) head=28
+2026-12-23T02:33:32.772527Z  INFO sequencer_core: Created block transactions=2 elapsed=91.418866ms
+2026-12-23T02:33:32.772572Z  INFO sequencer_core: Publishing block block_id=29 pin=74c7c9ff17823691607eeae5c07ddb9f2ac608d049983df734d23b1660232374
+2026-12-23T02:33:32.930142Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([169, 224, 78, 201, 227, 71, 92, 248, 67, 66, 211, 134, 164, 188, 72, 93, 224, 7, 24, 228, 204, 237, 81, 174, 152, 136, 124, 245, 228, 155, 132, 86])
+2026-12-23T02:33:32.930178Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=29 size_bytes=724
+2026-12-23T02:33:33.021551Z  INFO sequencer_executor_actor::actor: Block created block_id=29 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:33:35.398544Z  INFO sequencer_core::logging: Channel update adopted=none finalized=28..=28 (1) head=29
+2026-12-23T02:33:42.771897Z  INFO sequencer_core: Created block transactions=2 elapsed=90.244545ms
+2026-12-23T02:33:42.771944Z  INFO sequencer_core: Publishing block block_id=30 pin=d6ecdb8d59c35cae157afee3a1bdc9db37ae218a1c56f913478aa377714295f1
+2026-12-23T02:33:42.925737Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([50, 154, 198, 63, 114, 223, 196, 50, 127, 226, 183, 99, 221, 91, 96, 37, 235, 131, 15, 222, 45, 149, 47, 213, 16, 136, 141, 9, 27, 203, 102, 151])
+2026-12-23T02:33:42.925772Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=30 size_bytes=724
+2026-12-23T02:33:43.019314Z  INFO sequencer_executor_actor::actor: Block created block_id=30 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:33:47.400441Z  INFO sequencer_core::logging: Channel update adopted=none finalized=29..=29 (1) head=30
+2026-12-23T02:33:52.768698Z  INFO sequencer_core: Created block transactions=2 elapsed=87.340231ms
+2026-12-23T02:33:52.768736Z  INFO sequencer_core: Publishing block block_id=31 pin=444c50c491bbb8f0664324dea283e28e6ceacdad4e89d67ee2a98ea52b963a69
+2026-12-23T02:33:52.926210Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([71, 138, 228, 21, 98, 251, 84, 189, 150, 245, 117, 56, 232, 248, 27, 18, 55, 89, 31, 197, 205, 168, 89, 136, 186, 186, 51, 118, 207, 100, 226, 150])
+2026-12-23T02:33:52.926240Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=31 size_bytes=724
+2026-12-23T02:33:53.015651Z  INFO sequencer_executor_actor::actor: Block created block_id=31 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:33:59.399794Z  INFO sequencer_core::logging: Channel update adopted=none finalized=30..=30 (1) head=31
+2026-12-23T02:34:02.771389Z  INFO sequencer_core: Created block transactions=2 elapsed=89.848784ms
+2026-12-23T02:34:02.771433Z  INFO sequencer_core: Publishing block block_id=32 pin=e73deea320d9a37cb93c1e0222fe7d38dc26bcccf13fd908be2d2856ca65e30d
+2026-12-23T02:34:02.929560Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([229, 176, 183, 252, 117, 186, 153, 92, 47, 240, 59, 209, 122, 253, 164, 186, 124, 110, 48, 181, 125, 80, 238, 97, 171, 17, 29, 218, 40, 217, 148, 147])
+2026-12-23T02:34:02.929588Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=32 size_bytes=724
+2026-12-23T02:34:03.024716Z  INFO sequencer_executor_actor::actor: Block created block_id=32 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:34:11.390729Z  INFO sequencer_core::logging: Channel update adopted=none finalized=31..=31 (1) head=32
+2026-12-23T02:34:12.771886Z  INFO sequencer_core: Created block transactions=2 elapsed=90.600665ms
+2026-12-23T02:34:12.771942Z  INFO sequencer_core: Publishing block block_id=33 pin=62751142670c9c7348404f56b2435f14e9e28c5d1b20b1703e9bd50684d637b9
+2026-12-23T02:34:12.929598Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([186, 142, 30, 239, 182, 132, 252, 170, 216, 80, 207, 17, 110, 0, 18, 53, 160, 56, 101, 182, 116, 46, 41, 50, 44, 133, 37, 26, 207, 118, 138, 85])
+2026-12-23T02:34:12.929626Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=33 size_bytes=724
+2026-12-23T02:34:13.020298Z  INFO sequencer_executor_actor::actor: Block created block_id=33 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:34:15.413070Z  INFO sequencer_core::logging: Channel update adopted=none finalized=32..=32 (1) head=33
+2026-12-23T02:34:22.771778Z  INFO sequencer_core: Created block transactions=2 elapsed=91.007535ms
+2026-12-23T02:34:22.771825Z  INFO sequencer_core: Publishing block block_id=34 pin=9552e1991739acd15667b07fa565c64fcfb7caf0fc80937cc3093eafc6a03e0e
+2026-12-23T02:34:22.926776Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([125, 39, 46, 202, 42, 175, 166, 147, 218, 197, 188, 188, 108, 25, 23, 133, 125, 51, 43, 227, 140, 15, 141, 145, 220, 32, 122, 180, 49, 244, 8, 151])
+2026-12-23T02:34:22.926811Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=34 size_bytes=724
+2026-12-23T02:34:23.019539Z  INFO sequencer_executor_actor::actor: Block created block_id=34 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:34:27.396094Z  INFO sequencer_core::logging: Channel update adopted=none finalized=33..=33 (1) head=34
+2026-12-23T02:34:32.770061Z  INFO sequencer_core: Created block transactions=2 elapsed=88.595751ms
+2026-12-23T02:34:32.770116Z  INFO sequencer_core: Publishing block block_id=35 pin=a7f4f19466886bf004ac5f0bdfa9e5435fb4a8e7c4b976577b6c7f324a42a880
+2026-12-23T02:34:32.926768Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([225, 82, 250, 105, 54, 241, 154, 152, 116, 118, 170, 180, 209, 222, 18, 73, 43, 178, 221, 166, 228, 205, 85, 168, 196, 11, 19, 77, 167, 133, 75, 225])
+2026-12-23T02:34:32.926795Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=35 size_bytes=724
+2026-12-23T02:34:33.016431Z  INFO sequencer_executor_actor::actor: Block created block_id=35 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:34:35.419754Z  INFO sequencer_core::logging: Channel update adopted=none finalized=34..=34 (1) head=35
+2026-12-23T02:34:42.768197Z  INFO sequencer_core: Created block transactions=2 elapsed=87.409072ms
+2026-12-23T02:34:42.768238Z  INFO sequencer_core: Publishing block block_id=36 pin=d4f953bebb777c684f9b5e26a484c1c3d86ee1c59679cc12c4e383a633234b59
+2026-12-23T02:34:42.926205Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([66, 122, 188, 61, 196, 47, 255, 28, 201, 20, 118, 252, 173, 132, 39, 213, 13, 246, 139, 58, 13, 142, 148, 79, 130, 49, 105, 35, 92, 196, 142, 22])
+2026-12-23T02:34:42.926232Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=36 size_bytes=724
+2026-12-23T02:34:43.014149Z  INFO sequencer_executor_actor::actor: Block created block_id=36 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:34:47.393511Z  INFO sequencer_core::logging: Channel update adopted=none finalized=35..=35 (1) head=36
+2026-12-23T02:34:52.770841Z  INFO sequencer_core: Created block transactions=2 elapsed=89.689304ms
+2026-12-23T02:34:52.770886Z  INFO sequencer_core: Publishing block block_id=37 pin=738f06358d0aab211121003db72ec3419a1c85aca160d01fd5e3f7ee86574490
+2026-12-23T02:34:52.929309Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([112, 231, 163, 35, 76, 80, 172, 233, 140, 28, 243, 7, 95, 50, 238, 55, 8, 72, 221, 66, 8, 135, 38, 97, 125, 252, 25, 121, 186, 103, 188, 22])
+2026-12-23T02:34:52.929343Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=37 size_bytes=724
+2026-12-23T02:34:53.019781Z  INFO sequencer_executor_actor::actor: Block created block_id=37 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:34:55.425365Z  INFO sequencer_core::logging: Channel update adopted=none finalized=36..=36 (1) head=37
+2026-12-23T02:35:02.769612Z  INFO sequencer_core: Created block transactions=2 elapsed=88.735934ms
+2026-12-23T02:35:02.769654Z  INFO sequencer_core: Publishing block block_id=38 pin=90be7efb6396bab41e1bef4cb8fa38565bc0cbe5fd34f3f4b9f13763444a974c
+2026-12-23T02:35:02.924255Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([163, 120, 181, 81, 253, 142, 219, 16, 100, 181, 197, 105, 161, 96, 199, 142, 125, 132, 22, 246, 188, 180, 21, 191, 70, 175, 135, 69, 186, 59, 255, 42])
+2026-12-23T02:35:02.924285Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=38 size_bytes=724
+2026-12-23T02:35:03.013745Z  INFO sequencer_executor_actor::actor: Block created block_id=38 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:35:07.407668Z  INFO sequencer_core::logging: Channel update adopted=none finalized=37..=37 (1) head=38
+2026-12-23T02:35:12.770024Z  INFO sequencer_core: Created block transactions=2 elapsed=88.901776ms
+2026-12-23T02:35:12.770068Z  INFO sequencer_core: Publishing block block_id=39 pin=56047a86e23219d02eb8b64a5d2f8a550906ed811caaf410959171a57aabb0b0
+2026-12-23T02:35:12.927182Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([85, 232, 89, 127, 198, 77, 0, 222, 196, 89, 206, 139, 139, 73, 92, 116, 241, 87, 164, 201, 194, 27, 192, 147, 161, 4, 15, 251, 160, 163, 66, 178])
+2026-12-23T02:35:12.927212Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=39 size_bytes=724
+2026-12-23T02:35:13.015955Z  INFO sequencer_executor_actor::actor: Block created block_id=39 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:35:22.769384Z  INFO sequencer_core: Created block transactions=2 elapsed=88.217628ms
+2026-12-23T02:35:22.769428Z  INFO sequencer_core: Publishing block block_id=40 pin=f30336c325398449dbcb6038182dbecaa0ce19540c693dd7291646afb5268635
+2026-12-23T02:35:22.926778Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([230, 165, 79, 103, 202, 36, 10, 83, 62, 150, 113, 102, 3, 18, 160, 210, 57, 72, 202, 234, 66, 164, 240, 112, 196, 189, 128, 5, 83, 250, 189, 177])
+2026-12-23T02:35:22.926812Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=40 size_bytes=724
+2026-12-23T02:35:23.015597Z  INFO sequencer_executor_actor::actor: Block created block_id=40 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:35:23.397896Z  INFO sequencer_core::logging: Channel update adopted=none finalized=38..=38 (1) head=40
+2026-12-23T02:35:31.391541Z  INFO sequencer_core::logging: Channel update adopted=none finalized=39..=39 (1) head=40
+2026-12-23T02:35:32.769025Z  INFO sequencer_core: Created block transactions=2 elapsed=88.287604ms
+2026-12-23T02:35:32.769064Z  INFO sequencer_core: Publishing block block_id=41 pin=c50daa2ce0cf1320aa612aa1ec477a0c98ca3841bdd484ad9e08222446d4b776
+2026-12-23T02:35:32.924364Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([201, 208, 200, 151, 78, 83, 223, 61, 187, 156, 228, 57, 44, 102, 142, 144, 132, 33, 87, 48, 206, 164, 69, 205, 251, 219, 61, 208, 119, 252, 235, 41])
+2026-12-23T02:35:32.924394Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=41 size_bytes=724
+2026-12-23T02:35:33.012459Z  INFO sequencer_executor_actor::actor: Block created block_id=41 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:35:35.397385Z  INFO sequencer_core::logging: Channel update adopted=none finalized=40..=40 (1) head=41
+2026-12-23T02:35:42.768668Z  INFO sequencer_core: Created block transactions=2 elapsed=87.551047ms
+2026-12-23T02:35:42.768719Z  INFO sequencer_core: Publishing block block_id=42 pin=1da56e1de56d074e8c38ee7b23984e4307f86feafebd84f9caa2ab4d8a8ef118
+2026-12-23T02:35:42.926320Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([113, 76, 133, 214, 108, 182, 167, 219, 133, 78, 129, 149, 138, 91, 130, 10, 130, 237, 146, 176, 243, 215, 83, 61, 254, 81, 99, 234, 189, 175, 222, 98])
+2026-12-23T02:35:42.926349Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=42 size_bytes=724
+2026-12-23T02:35:43.020097Z  INFO sequencer_executor_actor::actor: Block created block_id=42 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:35:47.392725Z  INFO sequencer_core::logging: Channel update adopted=none finalized=41..=41 (1) head=42
+2026-12-23T02:35:52.772112Z  INFO sequencer_core: Created block transactions=2 elapsed=91.058704ms
+2026-12-23T02:35:52.772156Z  INFO sequencer_core: Publishing block block_id=43 pin=0079c135a867342252c2a117f5bf15be3843ccd48047ce7f8544202d0c53ba07
+2026-12-23T02:35:52.927578Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([113, 132, 11, 207, 57, 158, 149, 46, 104, 37, 217, 132, 138, 55, 229, 243, 146, 21, 122, 8, 17, 70, 162, 74, 39, 188, 35, 159, 96, 65, 81, 61])
+2026-12-23T02:35:52.927614Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=43 size_bytes=724
+2026-12-23T02:35:53.018618Z  INFO sequencer_executor_actor::actor: Block created block_id=43 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:35:55.397172Z  INFO sequencer_core::logging: Channel update adopted=none finalized=42..=42 (1) head=43
+2026-12-23T02:36:02.770480Z  INFO sequencer_core: Created block transactions=2 elapsed=89.646782ms
+2026-12-23T02:36:02.770526Z  INFO sequencer_core: Publishing block block_id=44 pin=75b7d0d34e577f336faba0ba85f6b4254b89b099b7879bb9eb863ffaccdc5a9d
+2026-12-23T02:36:02.928755Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([221, 239, 172, 212, 125, 50, 194, 8, 230, 106, 155, 247, 93, 161, 66, 111, 45, 239, 66, 31, 27, 86, 234, 149, 130, 252, 245, 185, 122, 235, 43, 150])
+2026-12-23T02:36:02.928792Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=44 size_bytes=724
+2026-12-23T02:36:03.035503Z  INFO sequencer_executor_actor::actor: Block created block_id=44 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:36:11.397902Z  INFO sequencer_core::logging: Channel update adopted=none finalized=43..=43 (1) head=44
+2026-12-23T02:36:12.772402Z  INFO sequencer_core: Created block transactions=2 elapsed=91.129376ms
+2026-12-23T02:36:12.772448Z  INFO sequencer_core: Publishing block block_id=45 pin=d29b218aec51803b380b56758d80aa01f38c162db1054851ae514e7b4fc920ef
+2026-12-23T02:36:12.929765Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([90, 11, 141, 244, 69, 2, 245, 156, 20, 139, 132, 157, 124, 161, 189, 45, 7, 179, 54, 137, 58, 62, 14, 183, 91, 126, 243, 9, 119, 19, 86, 193])
+2026-12-23T02:36:12.929802Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=45 size_bytes=724
+2026-12-23T02:36:13.021220Z  INFO sequencer_executor_actor::actor: Block created block_id=45 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:36:22.772355Z  INFO sequencer_core: Created block transactions=2 elapsed=91.44805ms
+2026-12-23T02:36:22.772403Z  INFO sequencer_core: Publishing block block_id=46 pin=d2def2c1d2011c84bf8d63677891d100a67f564197a3ec2e644bad7a6d6c1330
+2026-12-23T02:36:22.928376Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([139, 167, 227, 69, 221, 178, 180, 7, 177, 181, 108, 16, 227, 218, 246, 98, 160, 24, 51, 103, 245, 216, 8, 203, 243, 109, 238, 221, 43, 84, 6, 240])
+2026-12-23T02:36:22.928416Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=46 size_bytes=724
+2026-12-23T02:36:23.037231Z  INFO sequencer_executor_actor::actor: Block created block_id=46 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:36:23.402067Z  INFO sequencer_core::logging: Channel update adopted=none finalized=44..=44 (1) head=46
+2026-12-23T02:36:32.771591Z  INFO sequencer_core: Created block transactions=2 elapsed=90.879441ms
+2026-12-23T02:36:32.771637Z  INFO sequencer_core: Publishing block block_id=47 pin=eae37fe14c31df9ade57e3986bdc4237a96f871c201f68c6179f0840271e7e52
+2026-12-23T02:36:32.929615Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([190, 161, 15, 220, 98, 70, 160, 33, 155, 221, 159, 161, 86, 48, 233, 8, 130, 188, 89, 179, 6, 225, 21, 12, 249, 230, 6, 204, 80, 79, 176, 176])
+2026-12-23T02:36:32.929653Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=47 size_bytes=724
+2026-12-23T02:36:33.022133Z  INFO sequencer_executor_actor::actor: Block created block_id=47 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:36:39.392125Z  INFO sequencer_core::logging: Channel update adopted=none finalized=45..=45 (1) head=47
+2026-12-23T02:36:42.772354Z  INFO sequencer_core: Created block transactions=2 elapsed=90.885281ms
+2026-12-23T02:36:42.772398Z  INFO sequencer_core: Publishing block block_id=48 pin=329c38493bddfcb53e52d1162545fd361a74fe0316beaf742fe10c1602d2d886
+2026-12-23T02:36:42.931762Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([120, 0, 184, 156, 187, 72, 144, 3, 22, 247, 49, 77, 47, 48, 173, 64, 79, 138, 70, 244, 155, 235, 106, 154, 68, 143, 47, 70, 199, 187, 172, 80])
+2026-12-23T02:36:42.931796Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=48 size_bytes=724
+2026-12-23T02:36:43.038495Z  INFO sequencer_executor_actor::actor: Block created block_id=48 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:36:43.411013Z  INFO sequencer_core::logging: Channel update adopted=none finalized=46..=46 (1) head=48
+2026-12-23T02:36:47.405214Z  INFO sequencer_core::logging: Channel update adopted=none finalized=47..=47 (1) head=48
+2026-12-23T02:36:52.776934Z  INFO sequencer_core: Created block transactions=2 elapsed=95.195837ms
+2026-12-23T02:36:52.776978Z  INFO sequencer_core: Publishing block block_id=49 pin=3d4c071c0fd06bc8766aae6842ce51a5cced895930ecc7a8b48d731744debe75
+2026-12-23T02:36:52.931894Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([18, 188, 167, 62, 224, 66, 233, 54, 22, 195, 17, 103, 206, 66, 154, 53, 239, 181, 247, 19, 44, 68, 56, 252, 248, 96, 177, 47, 67, 4, 46, 96])
+2026-12-23T02:36:52.931927Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=49 size_bytes=724
+2026-12-23T02:36:53.023004Z  INFO sequencer_executor_actor::actor: Block created block_id=49 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:36:55.402372Z  INFO sequencer_core::logging: Channel update adopted=none finalized=48..=48 (1) head=49
+2026-12-23T02:37:02.772524Z  INFO sequencer_core: Created block transactions=2 elapsed=91.34774ms
+2026-12-23T02:37:02.772569Z  INFO sequencer_core: Publishing block block_id=50 pin=5e5c2c443694d6d00431f4e45c9646bd7a1dd99ebcd0b425b56e3ecc3d854a3d
+2026-12-23T02:37:02.927037Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([34, 31, 252, 223, 97, 132, 213, 6, 190, 131, 229, 249, 207, 66, 14, 102, 93, 70, 232, 164, 154, 102, 105, 218, 115, 24, 154, 59, 174, 102, 139, 57])
+2026-12-23T02:37:02.927093Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=50 size_bytes=724
+2026-12-23T02:37:03.019103Z  INFO sequencer_executor_actor::actor: Block created block_id=50 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:37:07.433774Z  INFO sequencer_core::logging: Channel update adopted=none finalized=49..=49 (1) head=50
+2026-12-23T02:37:12.772578Z  INFO sequencer_core: Created block transactions=2 elapsed=91.379676ms
+2026-12-23T02:37:12.772632Z  INFO sequencer_core: Publishing block block_id=51 pin=9922c34d568628e20263abf8fae22b203c65e7fb36a771c9c9db05a0bc7812d5
+2026-12-23T02:37:12.927643Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([36, 150, 24, 45, 84, 20, 130, 74, 66, 164, 33, 37, 23, 230, 198, 226, 153, 90, 120, 102, 202, 162, 123, 115, 248, 49, 76, 174, 249, 27, 195, 205])
+2026-12-23T02:37:12.927680Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=51 size_bytes=724
+2026-12-23T02:37:13.018249Z  INFO sequencer_executor_actor::actor: Block created block_id=51 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:37:15.402322Z  INFO sequencer_core::logging: Channel update adopted=none finalized=50..=50 (1) head=51
+2026-12-23T02:37:22.772550Z  INFO sequencer_core: Created block transactions=2 elapsed=91.397789ms
+2026-12-23T02:37:22.772596Z  INFO sequencer_core: Publishing block block_id=52 pin=094f25798303b5ef9ecf6fc6bb609b421a67b53e57b53fa2f8ee462e9be97c3a
+2026-12-23T02:37:22.928762Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([202, 100, 90, 228, 23, 118, 244, 166, 122, 148, 158, 78, 146, 158, 75, 6, 41, 108, 73, 21, 32, 7, 160, 135, 245, 88, 216, 254, 66, 167, 116, 29])
+2026-12-23T02:37:22.928802Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=52 size_bytes=724
+2026-12-23T02:37:23.026635Z  INFO sequencer_executor_actor::actor: Block created block_id=52 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:37:27.402443Z  INFO sequencer_core::logging: Channel update adopted=none finalized=51..=51 (1) head=52
+2026-12-23T02:37:32.773394Z  INFO sequencer_core: Created block transactions=2 elapsed=91.830317ms
+2026-12-23T02:37:32.773438Z  INFO sequencer_core: Publishing block block_id=53 pin=e1673498816a9735c90fc561bf5e3510ea90b27a31ef1971ccc313b245a6ab87
+2026-12-23T02:37:32.929011Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([215, 244, 165, 197, 206, 64, 178, 157, 55, 33, 81, 145, 86, 93, 38, 123, 139, 114, 45, 180, 83, 117, 253, 173, 172, 65, 187, 212, 79, 26, 114, 63])
+2026-12-23T02:37:32.929045Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=53 size_bytes=724
+2026-12-23T02:37:33.020598Z  INFO sequencer_executor_actor::actor: Block created block_id=53 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:37:35.400661Z  INFO sequencer_core::logging: Channel update adopted=none finalized=52..=52 (1) head=53
+2026-12-23T02:37:42.773267Z  INFO sequencer_core: Created block transactions=2 elapsed=91.599071ms
+2026-12-23T02:37:42.773314Z  INFO sequencer_core: Publishing block block_id=54 pin=fdd9d1f51a623f922002f33ad3ac1a084e8d93319a3195700d62387fc3ad91af
+2026-12-23T02:37:42.928700Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([204, 248, 88, 71, 30, 85, 212, 82, 36, 116, 68, 81, 51, 248, 249, 168, 233, 217, 191, 247, 103, 52, 86, 212, 9, 68, 7, 185, 198, 109, 98, 195])
+2026-12-23T02:37:42.928742Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=54 size_bytes=724
+2026-12-23T02:37:43.023139Z  INFO sequencer_executor_actor::actor: Block created block_id=54 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:37:47.398363Z  INFO sequencer_core::logging: Channel update adopted=none finalized=53..=53 (1) head=54
+2026-12-23T02:37:52.772023Z  INFO sequencer_core: Created block transactions=2 elapsed=91.12381ms
+2026-12-23T02:37:52.772067Z  INFO sequencer_core: Publishing block block_id=55 pin=094259bc762f55566a686d6852a9f62bb691d1b2241d3fddfdcee1f00c2dbc68
+2026-12-23T02:37:52.931209Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([166, 179, 88, 193, 164, 7, 5, 19, 0, 169, 251, 183, 161, 14, 225, 187, 77, 3, 226, 154, 174, 0, 145, 206, 26, 78, 143, 123, 140, 109, 159, 172])
+2026-12-23T02:37:52.931256Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=55 size_bytes=724
+2026-12-23T02:37:53.022319Z  INFO sequencer_executor_actor::actor: Block created block_id=55 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:37:55.405992Z  INFO sequencer_core::logging: Channel update adopted=none finalized=54..=54 (1) head=55
+2026-12-23T02:38:02.772138Z  INFO sequencer_core: Created block transactions=2 elapsed=90.604817ms
+2026-12-23T02:38:02.772181Z  INFO sequencer_core: Publishing block block_id=56 pin=fb45c8756ccb453fd022a1ccf9a6eab86122aed4d5c3562e9296f1344e7d63e4
+2026-12-23T02:38:02.929649Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([161, 189, 174, 77, 73, 216, 194, 15, 46, 50, 239, 55, 3, 124, 252, 141, 110, 239, 41, 117, 83, 48, 70, 78, 246, 136, 57, 87, 67, 71, 91, 123])
+2026-12-23T02:38:02.929681Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=56 size_bytes=724
+2026-12-23T02:38:03.025015Z  INFO sequencer_executor_actor::actor: Block created block_id=56 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:38:07.396013Z  INFO sequencer_core::logging: Channel update adopted=none finalized=55..=55 (1) head=56
+2026-12-23T02:38:12.769338Z  INFO sequencer_core: Created block transactions=2 elapsed=87.830548ms
+2026-12-23T02:38:12.769376Z  INFO sequencer_core: Publishing block block_id=57 pin=3731652c90ace3f4af72dbf1715cc1d87892793dd0d54c349ba3a43b9e31a948
+2026-12-23T02:38:12.927920Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([9, 43, 191, 196, 8, 227, 17, 8, 63, 109, 246, 135, 72, 248, 87, 15, 188, 121, 20, 255, 166, 194, 98, 132, 13, 92, 93, 42, 181, 41, 14, 56])
+2026-12-23T02:38:12.927953Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=57 size_bytes=724
+2026-12-23T02:38:13.016242Z  INFO sequencer_executor_actor::actor: Block created block_id=57 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:38:15.399670Z  INFO sequencer_core::logging: Channel update adopted=none finalized=56..=56 (1) head=57
+2026-12-23T02:38:22.737629Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=5a5ae8e4f6efca52bb09820d3312ebd1f566231c9eeaab7798d2b9b3b698fc23
+2026-12-23T02:38:22.823064Z  INFO sequencer_core: Created block transactions=3 elapsed=142.140363ms
+2026-12-23T02:38:22.823116Z  INFO sequencer_core: Publishing block block_id=58 pin=994191156e57592b3db891caeae3146a093887697d4b5146f859a6095b660243
+2026-12-23T02:38:22.981637Z  INFO logos_blockchain::zone_sdk::sequencer: Submitted tx including inscription TxHash([15, 242, 242, 221, 200, 59, 81, 116, 14, 60, 168, 152, 240, 127, 49, 57, 238, 159, 147, 99, 122, 33, 251, 5, 212, 55, 236, 206, 205, 218, 36, 242])
+2026-12-23T02:38:22.981664Z  INFO sequencer_bedrock_actor::actor::channel: Published block block_id=58 size_bytes=1115
+2026-12-23T02:38:23.194980Z  INFO sequencer_executor_actor::actor: Block created block_id=58 producer=0145d211aa38dc6dedb1b1f7be7966b2f84de18de46c8e02f0e8e512189bb23c
+2026-12-23T02:38:27.401837Z  INFO sequencer_core::logging: Channel update adopted=none finalized=57..=57 (1) head=58
+2026-12-23T02:38:28.841776Z  INFO sequencer_service: Received SIGTERM
+2026-12-23T02:38:28.841852Z  INFO sequencer_service: Shutting down sequencer
+2026-12-23T02:38:28.842127Z  INFO sequencer_service::actor_handle: Stopping actor actor="kameo_actors::scheduler::Scheduler#9"
+2026-12-23T02:38:28.842263Z  INFO sequencer_service::actor_handle: Actor stopped actor="kameo_actors::scheduler::Scheduler#9"
+2026-12-23T02:38:28.842270Z  INFO sequencer_service::actor_handle: Killing actor actor="kameo_actors::scheduler::Scheduler#9"
+2026-12-23T02:38:28.842275Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-12-23T02:38:28.842660Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-12-23T02:38:28.842676Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-12-23T02:38:28.842680Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-12-23T02:38:28.843451Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-12-23T02:38:28.843457Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-12-23T02:38:28.843461Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-12-23T02:38:28.844026Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-12-23T02:38:28.844031Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-12-23T02:38:28.844034Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-12-23T02:38:28.844090Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-12-23T02:38:28.844096Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-12-23T02:38:28.844099Z  INFO sequencer_service::actor_handle: Stopping actor actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::actor::BedrockActor<sequencer_storage_actor::actor::StorageActor>, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-12-23T02:38:28.844236Z  INFO sequencer_service::actor_handle: Actor stopped actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::actor::BedrockActor<sequencer_storage_actor::actor::StorageActor>, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-12-23T02:38:28.844241Z  INFO sequencer_service::actor_handle: Killing actor actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::actor::BedrockActor<sequencer_storage_actor::actor::StorageActor>, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-12-23T02:38:28.844243Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-12-23T02:38:28.852840Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-12-23T02:38:28.852849Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-12-23T02:38:28.852857Z  INFO sequencer_service: Sequencer shutdown complete
