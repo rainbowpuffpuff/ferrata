@@ -411,11 +411,11 @@ async function choicesAgain(app) {
 // The positions read again (positions.recover) until `ok` holds: the view's call is cut at 20 s, and lez_core first syncs
 // the blocks made since its last read (190 after the fee's proof in bc041-9: "async callMethod timed out", the claim
 // then held as "waiting for the root import"). `ok` answers true, or what it saw.
-async function readPositions(app, ok, what, ms = 900000) {
+async function readPositions(app, ok, what, ms = 900000, button = "positions.recover") {
   let tries = 0;
   await waitFor(app, async () => {
     tries++;
-    await click(app, "positions.recover");
+    await click(app, button);
     await idle(app);
     const r = await ok();
     if (r !== true) throw new Error(`not yet, try ${tries}: ${r} (${await get(app, "lastError")})`);
@@ -818,8 +818,10 @@ step("the checkpoint: its real proof, then the relayer's submitCandidate and fin
 
 step("the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui", async (app) => {
   await tab(app, "redeem");
-  await click(app, "redeem.refresh");
-  await idle(app);
+  // Read again until the module answers: in a resumed Basecamp lez_core first syncs the blocks made since, and the view's
+  // first scan can be cut at 20 s (bc041-10, resume 2: "positions is null").
+  await readPositions(app, async () => (await get(app, "positions && positions.burns ? positions.burns.length : -1")) === 1 || `burns: ${await get(app, "positions && positions.burns ? positions.burns.length : 'none'")}`,
+    "the private burn (release)", 900000, "redeem.refresh");
   check((await get(app, "positions.burns.length")) === 1, "the private burn found from the seed");
   await click(app, "release.pick.0");
   check((await evalIn(app, "release.submit", "enabled")) === false, "the release is held by its random delay");
@@ -871,8 +873,7 @@ step("positions, registry and privacy after the round trip", async (app) => {
   check(has(s, "0 not released") && has(s, "0 not claimed"), `recovery from the seed: ${s}`);
   await picture(app, "b37-positions-after-the-round-trip");
   await tab(app, "registry");
-  await click(app, "registry.refresh");
-  await idle(app);
+  await readRegistry(app, "registry !== null && !!registry.tokens && registry.tokens.length > 0", "the registry after the round trip");
   writeJson("registry-after-the-round-trip.json", await getJson(app, "registry"));
   log({ registry_lez: await evalIn(app, "registry.lez.0", "text"), registry_eth: await evalIn(app, "registry.token.0", "text"), registry_vault: await evalIn(app, "registry.vault", "text") });
   await picture(app, "b38-registry-caps-and-utilisation-after-the-round-trip");
@@ -888,9 +889,11 @@ step("admin: the freeze authority revokes the finalized checkpoint from the admi
   check(fin.length === 1, `one finalized checkpoint on the vault (${fin.length})`);
   const index = Number(BigInt(fin[0].topics[0]));
   await tab(app, "admin");
-  await click(app, "admin.refresh");
-  await idle(app);
-  await waitFor(app, async () => { if ((await get(app, "admin !== null && !!admin.vault_roles")) !== true) throw new Error("no roles"); }, 60000, "the vault's roles read again");
+  await waitFor(app, async () => {   // clicked again until the module answers (a cut read leaves admin null)
+    await click(app, "admin.refresh");
+    await idle(app);
+    if ((await get(app, "admin !== null && !!admin.vault_roles")) !== true) throw new Error(`no roles (${await get(app, "lastError")})`);
+  }, 600000, "the vault's roles read again");
   const actions = await getJson(app, "vaultAction.model");
   const k = actions.indexOf("revoke_from");
   check(k >= 0, `the admin view offers revoke_from among ${actions.length} vault actions`);
