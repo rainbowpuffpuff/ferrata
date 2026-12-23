@@ -86,7 +86,11 @@ jq -n --argjson b "$blocks" --argjson k "$(jq -c .keys <<< "$att")" \
 
 cp_sig="(uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,uint32,uint32)"
 journal() { echo "(3,2,$1,$2,$(label "burn-root/$3"),$3,0,false,$zero,$3,$4,$5,$6)"; } # PARENT NEWSTATE TIPID TIPHASH N T
-submit() { cast send --unlocked --from "$prover" --rpc-url "$rpc" "$vault" "submitCandidate($cp_sig,bytes)" "$1" 0x > /dev/null; }
+submit() { # a fixed gas limit: an estimate made in the second of the vault's deployment (138,459) leaves a submission mined
+  # one second later (141,259: a timestamp the vault keeps changes) out of gas, and cast exits 0 on a revert
+  [ "$(cast send --unlocked --from "$prover" --rpc-url "$rpc" --gas-limit 1000000 --json "$vault" \
+    "submitCandidate($cp_sig,bytes)" "$1" 0x | jq -r .status)" = 0x1 ]
+}
 submitted_at() { cast call --rpc-url "$rpc" "$vault" "candidates(bytes32)(bytes32,bytes32,uint64,uint32,uint48,uint32,uint64,address)" "$1" | sed -n 5p | awk '{print $1}'; }
 check() { # NAME CONDITION
   if eval "$2"; then echo "- PASS $1" >> "$summary"; passes=$((passes + 1)); else echo "- FAIL $1" >> "$summary"; fails=$((fails + 1)); fi
@@ -208,8 +212,8 @@ sed -i -e 's#"file:[^"]*/monitor/\(results\|target\)/#"file:<checkout>/monitor/\
 } >> "$summary"
 cat "$summary"
 # On a failure, what the monitor and the stand-in said (they write to files the summary does not show), so that a CI
-# failure names its cause (28 November 2026: all ten checks failed once on GitHub, L1 without a request; the same
-# tree passed on GitHub on another branch and locally on anvil 1.3.6 and 1.5.1).
+# failure names its cause (28 November and 23 December 2026: all ten checks failed on GitHub, L1 without a request: the
+# estimated gas limit that submit() no longer uses; the same trees passed when run again).
 if [ "$fails" -gt 0 ]; then
   for f in monitor-stderr.log txsender-stderr.log anvil.log; do
     [ -s "$run/$f" ] && { echo; echo "--- last 40 lines of $f"; tail -n 40 "$run/$f" | while IFS= read -r l; do printf '%s\n' "${l//"$repo"/<checkout>}"; done; }

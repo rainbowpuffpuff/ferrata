@@ -98,7 +98,11 @@ jq -n --argjson b "$blocks" --argjson k "$(jq -c .keys <<< "$att")" --argjson a 
 cp_sig="(uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,uint32,uint32)"
 # journal PARENT NEWSTATE TIPID TIPHASH N T
 journal() { echo "(3,2,$1,$2,$(label "burn-root/$3"),$3,0,false,$zero,$3,$4,$5,$6)"; }
-submit() { cast send --unlocked --from "$prover" --rpc-url "$rpc" "$vault" "submitCandidate($cp_sig,bytes)" "$1" 0x > /dev/null; }
+submit() { # a fixed gas limit: an estimate made in the second of the vault's deployment (138,459) leaves a submission mined
+  # one second later (141,259: a timestamp the vault keeps changes) out of gas, and cast exits 0 on a revert
+  [ "$(cast send --unlocked --from "$prover" --rpc-url "$rpc" --gas-limit 1000000 --json "$vault" \
+    "submitCandidate($cp_sig,bytes)" "$1" 0x | jq -r .status)" = 0x1 ]
+}
 finalize() { cast send --unlocked --from "$anyone" --rpc-url "$rpc" "$vault" "finalizeAttested($cp_sig)" "$1" > /dev/null 2>&1; }
 submitted_at() { cast call --rpc-url "$rpc" "$vault" "candidates(bytes32)(bytes32,bytes32,uint64,uint32,uint48,uint32,uint64,address)" "$1" | sed -n 5p | awk '{print $1}'; }
 final_state() { cast call --rpc-url "$rpc" "$vault" "finalState()(bytes32)"; }
