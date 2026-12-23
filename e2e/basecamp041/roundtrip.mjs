@@ -396,6 +396,22 @@ step("connect: the account and both sides' balances", async (app) => {
   await picture(app, "b06-connected-account-and-balances");
 });
 
+// The positions read again (positions.recover) until `ok` holds: the view's call is cut at 20 s, and lez_core first syncs
+// the blocks made since its last read (190 after the fee's proof in bc041-9: "async callMethod timed out", the claim
+// then held as "waiting for the root import"). `ok` answers true, or what it saw.
+async function readPositions(app, ok, what, ms = 900000) {
+  let tries = 0;
+  await waitFor(app, async () => {
+    tries++;
+    await click(app, "positions.recover");
+    await idle(app);
+    const r = await ok();
+    if (r !== true) throw new Error(`not yet, try ${tries}: ${r} (${await get(app, "lastError")})`);
+  }, ms, what);
+  log({ positions_read: what, tries });
+}
+const depositStates = async (app) => get(app, "positions && positions.deposits ? positions.deposits.map(function (d) { return d.state; }).join(', ') : 'none'");
+
 // The registry read again until the module has answered: the view's call is cut at 20 s, and while lez_core first syncs
 // the zone (its wallet's first open in this Basecamp) the module's reads can take longer ("async callMethod timed out").
 async function readRegistry(app, ready, what) {
@@ -477,8 +493,7 @@ step("deposit: private, approved in evm_signer_ui", async (app) => {
 
 step("positions before the import (recovery from the seed)", async (app) => {
   await tab(app, "positions");
-  await click(app, "positions.recover");
-  await idle(app);
+  await readPositions(app, async () => (await depositStates(app)) === "waiting for the root import" || await depositStates(app), "the deposit found from the seed");
   const p = await getJson(app, "positions");
   check(p.deposits.length === 1 && p.deposits[0].state === "waiting for the root import", `the deposit found from the seed, waiting for the import (${p.deposits.length})`);
   check(p.deposits[0].leaf_index === st.leaf, `the recovered deposit is the vault's leaf ${st.leaf}`);
@@ -528,9 +543,7 @@ async function whileProving(app, kind, shotName) {
 
 step(GASDROP ? "the private claim through the network's gas drop, once its random delay has passed" : "the private claim, once its random delay has passed (proven by lez_core)", async (app) => {
   await tab(app, "positions");
-  await click(app, "positions.recover");
-  await idle(app);
-  await waitFor(app, async () => { const s = await get(app, "positions.deposits[0].state"); if (s !== "claimable") throw new Error(s); }, 120000, "claimable");
+  await readPositions(app, async () => (await depositStates(app)) === "claimable" || await depositStates(app), "the deposit claimable (the root imported)");
   await tab(app, "claim");
   await click(app, "claim.pick.0");
   check((await get(app, "claimMode")) === "private", "the private claim pre-selected");
@@ -828,8 +841,7 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
 
 step("positions, registry and privacy after the round trip", async (app) => {
   await tab(app, "positions");
-  await click(app, "positions.recover");
-  await idle(app);
+  await readPositions(app, async () => { const t = await evalIn(app, "positions.summary", "text"); return (has(t, "0 not released") && has(t, "0 not claimed")) || t; }, "the positions after the round trip");
   const s = await evalIn(app, "positions.summary", "text");
   check(has(s, "0 not released") && has(s, "0 not claimed"), `recovery from the seed: ${s}`);
   await picture(app, "b37-positions-after-the-round-trip");

@@ -131,8 +131,17 @@ step("connect and recover from the seed: the deposit claimed, the burn released"
   await click(app, "wallet.account.0");
   await waitFor(app, async () => { if (!(await get(app, "connectedAccount"))) throw new Error("not connected"); }, 10000, "connected");
   await tab(app, "positions");
-  await click(app, "positions.recover");
-  await idle(app);
+  // Read again until the module has answered with the claimed deposit: the view's call is cut at 20 s, and this Basecamp's
+  // lez_core first syncs the whole zone (its wallet a copy made at the run's start).
+  let tries = 0;
+  await waitFor(app, async () => {
+    tries++;
+    await click(app, "positions.recover");
+    await idle(app);
+    const d = await get(app, "positions && positions.deposits ? positions.deposits.map(function (x) { return x.state; }).join(', ') : 'none'");
+    if (d !== "claimed") throw new Error(`not yet, try ${tries}: ${d} (${await get(app, "lastError")})`);
+  }, 1800000, "the deposit recovered from the seed, claimed");
+  log({ positions_read_tries: tries });
   const p = await getJson(app, "positions");
   writeJson("positions.json", p);
   const s = await evalIn(app, "positions.summary", "text");
