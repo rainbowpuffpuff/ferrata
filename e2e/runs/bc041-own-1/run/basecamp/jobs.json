@@ -1,0 +1,128 @@
+{
+  "claim": null,
+  "burn": null,
+  "eth": {
+    "created_ms": 1798034282183,
+    "elapsed_ms": 6300,
+    "error": null,
+    "finished_ms": 1798034288483,
+    "id": 13,
+    "kind": "admin",
+    "params": {
+      "action": "set_token_deposits_frozen",
+      "params": {
+        "frozen": false,
+        "token": "0x0000000000000000000000000000000000000000"
+      }
+    },
+    "phases": [
+      {
+        "at_ms": 1798034282183,
+        "detail": {
+          "doing": "reading the chains, building the transaction"
+        },
+        "state": "queued"
+      },
+      {
+        "at_ms": 1798034282315,
+        "detail": {
+          "approve_in": "the Logos signer: evm_signer_ui in Basecamp (intent evm.signing.approve {handle}), or headless evm_signer_cli approve <handle> <bundle_id> @password-file",
+          "from": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+          "gas": [
+            {
+              "estimate": 33143,
+              "limit": 61428,
+              "source": "the stack's estimate (estimated) + 25% + 20000"
+            }
+          ],
+          "handle": "smh_695c48af4ce44765f327b8dff34174c88",
+          "requestId": "snd_smh_695c48af4ce44765f327b8dff34174c88",
+          "role": "freeze_authority"
+        },
+        "state": "awaiting_approval"
+      },
+      {
+        "at_ms": 1798034288470,
+        "detail": {
+          "by": "tx_sender_module (keystore_module signed after the approval; broadcast through eth_rpc_module)",
+          "tx_hash": "0x7289df937af0f47738a58ee9008b492ce31522bbbcfa038a0becab156b3cc9bd"
+        },
+        "state": "sent"
+      },
+      {
+        "at_ms": 1798034288483,
+        "state": "settled"
+      }
+    ],
+    "proving_ms": null,
+    "result": {
+      "block": 12399046,
+      "call": {
+        "data": "0x51539fab00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "function": "setTokenDepositsFrozen(address,bool)",
+        "role": "freeze_authority",
+        "to": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+        "value": "0",
+        "what": "unfreeze deposits of 0x0000000000000000000000000000000000000000"
+      },
+      "eth": {
+        "calls": 3,
+        "chain_id": 11155111,
+        "routes": [
+          "direct",
+          "direct",
+          "direct"
+        ],
+        "via": "eth_rpc_module"
+      },
+      "gas_used": "0x6eb7",
+      "send": {
+        "calls": [
+          {
+            "data": "0x51539fab00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "gasLimit": "61428",
+            "label": "Ferrata vault: unfreeze deposits of 0x0000000000000000000000000000000000000000",
+            "to": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+            "value": "0"
+          }
+        ],
+        "final": "broadcast",
+        "from": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+        "gas": [
+          {
+            "estimate": 33143,
+            "limit": 61428,
+            "source": "the stack's estimate (estimated) + 25% + 20000"
+          }
+        ],
+        "handle": "smh_695c48af4ce44765f327b8dff34174c88",
+        "hashes": [
+          "0x7289df937af0f47738a58ee9008b492ce31522bbbcfa038a0becab156b3cc9bd"
+        ],
+        "receipt_wait_s": 600,
+        "receipts": [
+          {
+            "block": 12399046,
+            "gas_limit": 61428,
+            "gas_used": 28343,
+            "hash": "0x7289df937af0f47738a58ee9008b492ce31522bbbcfa038a0becab156b3cc9bd",
+            "status": "success"
+          }
+        ],
+        "requestId": "snd_smh_695c48af4ce44765f327b8dff34174c88",
+        "statuses": [
+          "awaitingApproval",
+          "broadcast"
+        ],
+        "via": "tx_sender_module"
+      },
+      "settled": true,
+      "tx_hash": "0x7289df937af0f47738a58ee9008b492ce31522bbbcfa038a0becab156b3cc9bd",
+      "verdict": "settled"
+    },
+    "run_by": "a thread of ferrata_bridge_module (its Qt thread stays free for the view's calls)",
+    "running": false,
+    "state": "settled",
+    "tx_hash": "0x7289df937af0f47738a58ee9008b492ce31522bbbcfa038a0becab156b3cc9bd"
+  }
+}

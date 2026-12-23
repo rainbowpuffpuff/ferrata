@@ -1,0 +1,5 @@
+ferrata lez-version	0	this ferrata: LEZ v0.4.1 the sequencer at http://127.0.0.1:13440: LEZ v0.4.1 match: this ferrata may sign and send there 
+attest-monitor	-	skipped: TOOLS has no attest-monitor
+ferrata-relayer --sequencer	1	  Caused by:     No such file or directory (os error 2) 
+seqnet-chain	-	skipped: TOOLS has no seqnet-chain
+seqnet-chain	-	skipped: TOOLS has no seqnet-chain, or the round trip stopped before the vault and its mock

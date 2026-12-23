@@ -383,8 +383,7 @@ that start a Logos Core refuse a `TMPDIR` (or `LOGOS_TMPDIR`) longer than 62 byt
   (the key imported, unlocked for `tx_sender_module` without confirmation)
   ([`results/send-stack-2026-11-14/`](results/send-stack-2026-11-14/README.md): 7 of 7 daemon transactions equal on
   both paths on anvil). Left out of that: a public network (only anvil), `revokeFrom` (same code path, not run), the
-  verified route's `rpc` at run time (no beacon chain on a devnet), the bridge module's own Ethereum sends (the
-  mini-app's deposit goes through its stand-in chain service, `seqnet-chain`), and a deployment that does not rely on
+  verified route's `rpc` at run time (no beacon chain on a devnet), and a deployment that does not rely on
   `configure` being ungated (keystore PR #25 moves the grant to the access policy). In the end-to-end test the
   harness wraps the message in a LEZ transaction and executes it in LEZ's state machine in-process,
   not on a networked sequencer. The daemon modules likewise use no other Logos Core module: the attestor reads
@@ -399,20 +398,15 @@ that start a Logos Core refuse a `TMPDIR` (or `LOGOS_TMPDIR`) longer than 62 byt
   which comes in the request or through `lez_core` (`lez_read`); the dry run still lacks the program-only checks (`WRONG_INSTANCE` is shown by the program in
   `e2e.sh`); no history hops, batches, conditions or relations, no accumulator leaves; no `KeyValidate` on
   the committee (§11.4 of the attestation note).
-- **`ferrata_bridge_module`:** the private claim is built and checked by the module (`ClaimPrivately`),
-  but its private execution and proof are the LEZ wallet's (on the devnet, the harness proves and settles
-  it with the wallet's keys, as LEZ's wallet would); `import_root` takes the vault's `eth_getProof` and the
-  record in the request (on the devnet the block is a synthetic one holding the vault's real storage);
-  `prove_release` needs r0vm 3.0.5 on the module's host (`RISC0_SERVER_PATH`) and gives a succinct
-  receipt, not the Groth16 seal the vault takes (the relayer wraps it); the vault's `Deposit` events, the
-  program's burn records and every LEZ state come in the request. `wallet` (the mini-app's calls) runs these methods
-  over a chain service that reads both chains and signs and sends for it (`cli`'s `seqnet-chain`, a stand-in for
-  `eth_rpc_module`, `keystore_module`/`tx_sender_module` and `lez_core`: LEZ's wallet library, a keystore, the
-  relayer); so it ran the private round trip on a running LEZ sequencer (`e2e/seqnet/`, EVIDENCE row 103), and does
-  not read through `eth_rpc_module` yet. With `wallet lez` its LEZ side goes through Logos Core's `lez_core` instead
-  (every bridge state it reads, compared with the chain service's; the private holding; the private claim and burn,
-  proven by LEZ's wallet inside Logos Core), the chain service kept beside it and as the fallback
-  (`e2e/runs/seqnet-lezcore-1/`, EVIDENCE rows 113, 114).
+- **`ferrata_bridge_module`:** a private claim or burn is executed and proven by LEZ's wallet in `lez_core`, not by the
+  module, and `lez_core` needs our patches ([`patches/`](patches/)). `prove_release` needs r0vm on the module's host
+  (`RISC0_SERVER_PATH`; 3.0.5 for the committed build, 3.1.0 for the LEZ v0.4.1 one) and gives a succinct receipt, not
+  the Groth16 seal the vault takes (`ferrata_relayer_module` wraps it). The one-shot methods take the vault's proofs, the
+  LEZ states and the events in the request; `wallet` reads them itself. Its network session needs Logos modules only
+  ([ADR 0079](../docs/decisions/0079-the-network-session-needs-logos-modules-only.md), EVIDENCE row 364) but has no gas drop: a claim or burn
+  whose LEZ fee the network's relayer pays goes through a session of the chain service `seqnet-chain` (`cli`), a stand-in
+  that is no Logos module (EVIDENCE row 360; the runs through it before: rows 103, 113, 114, 356). LEZ `Pause` is refused:
+  no configuration names a watcher yet.
 - **`ferrata_attestor_module`:** attestations are published as files (`att-<tip>.json`, `latest.json`),
   not to a relay or a watcher feed, and the collector reads files; the loop asks its node for the whole
   final tier every round (from `slot_from`); the zone of the live run has one Logos Blockchain node that

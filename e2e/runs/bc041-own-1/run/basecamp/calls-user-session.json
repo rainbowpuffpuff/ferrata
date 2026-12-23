@@ -1,0 +1,63 @@
+{
+  "since_ms": 1798031912495,
+  "targets": {
+    "LEZ JSON-RPC": {
+      "calls": 268,
+      "methods": {
+        "getAccount": 181,
+        "getAccountBalance": 2,
+        "getAccountsNonces": 2,
+        "getBlockRange": 22,
+        "getFeeState": 4,
+        "getLastBlockId": 22,
+        "getSequencerStatus": 1,
+        "getTransaction": 9,
+        "getZoneId": 23,
+        "sendTransaction": 2
+      }
+    },
+    "eth_rpc_module": {
+      "calls": 205,
+      "methods": {
+        "get_chain_config": 5,
+        "raw_rpc eth_blockNumber": 27,
+        "raw_rpc eth_call": 89,
+        "raw_rpc eth_chainId": 1,
+        "raw_rpc eth_getBalance": 7,
+        "raw_rpc eth_getBlockByNumber": 50,
+        "raw_rpc eth_getCode": 1,
+        "raw_rpc eth_getLogs": 22,
+        "raw_rpc eth_getTransactionReceipt": 3
+      }
+    },
+    "ferrata_relayer_module": {
+      "calls": 45,
+      "methods": {
+        "status": 45
+      }
+    },
+    "lez_core": {
+      "calls": 269,
+      "methods": {
+        "get_account_private": 14,
+        "get_account_public": 175,
+        "get_current_block_height": 18,
+        "get_sequencer_addr": 19,
+        "list_accounts": 19,
+        "poll_transaction_status": 2,
+        "send_generic_private_transaction_with_accounts": 4,
+        "sync_to_block": 18
+      }
+    },
+    "tx_sender_module": {
+      "calls": 29,
+      "methods": {
+        "prepare": 2,
+        "send": 2,
+        "send_status": 25
+      }
+    }
+  },
+  "total": 816,
+  "what": "every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method"
+}

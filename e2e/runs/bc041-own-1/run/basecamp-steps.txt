@@ -1,0 +1,29 @@
+  [32m✓[0m Basecamp opens the mini-app
+  [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector); no chain service
+  [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys, lez_core's wallet from the phrase, the relayer
+  [32m✓[0m the user opens the network session with the phrase: the zone's deployment found by its zone id, every check passed
+  [32m✓[0m connect: the account and both sides' balances
+  [32m✓[0m registry: the vault's token and its LEZ side (Init and Register applied before the user opened)
+  [32m✓[0m deposit 1: to the user's private account, sent by tx_sender_module, approved in evm_signer_ui
+  [32m✓[0m deposit 2: to the user's public account /0 (its claim will be plaintext), approved in evm_signer_ui
+  [32m✓[0m the operator's import of the user's deposits (not the user's steps)
+  [32m✓[0m the private claim, once its random delay has passed (proven and sent by lez_core)
+  [32m✓[0m the plaintext claim of the public deposit to the user's public account /0
+  [32m✓[0m the private burn to a fresh Sepolia address (proven and sent by lez_core)
+  [32m✓[0m the public burn from public /0 to another fresh address
+  [32m✓[0m the checkpoint's input (the operator's burn, then both of the user's) and its real proof started (the operator's prover)
+  [32m✓[0m refused before anything is signed: a LEZ admin call from the user's phrase, which holds no role's account
+  [32m✓[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+  [32m✓[0m the release of the private burn: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui
+  [32m✓[0m positions and registry after the user's round trip
+  [32m✓[0m the admin opens a session with the admin phrase (it holds the LEZ roles' accounts)
+  [32m✓[0m admin: LEZ SetCap, prepared, shown, approved in the view, signed by the module as the admin's account
+  [32m✓[0m admin: LEZ Freeze, its lift and Tick (each approved in the view, timed by the newest attested record); Pause refused
+  [32m✓[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, sent by tx_sender_module, approved in evm_signer_ui
+  [32m✓[0m records: the module's calls by target and method (Logos modules and LEZ JSON-RPC only), the view's calls, the relayer's lines
+  [32m✓[0m a second, empty Basecamp opens the mini-app
+  [32m✓[0m the modules of the recovery loaded (Module Inspector); no chain service
+  [32m✓[0m the host's setup: the Ethereum endpoint, lez_core's wallet from the phrase, the module's host settings
+  [32m✓[0m the user opens the network session with the phrase
+  [32m✓[0m everything found again from the phrase: both deposits claimed, both burns, the private one released
+  [32m✓[0m the registry as the admin left it; the module's calls (Logos modules and LEZ JSON-RPC only)

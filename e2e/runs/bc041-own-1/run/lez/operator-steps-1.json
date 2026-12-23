@@ -1,0 +1,22 @@
+{
+  "blocks": {
+    "from": 23,
+    "to": 308
+  },
+  "configId": "0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc",
+  "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+  "steps": [
+    {
+      "step": "bridge ImportFees: ETH schedule 1 absent at n=3",
+      "status": "applied",
+      "block": "306",
+      "tx_hash": "f7c40e8c02e187e4e4fccaeda6db0a4d0567069ad49a47169b0854c72bc7cc87"
+    },
+    {
+      "step": "bridge ImportRoot n=3 (stage 2, block 12399038)",
+      "status": "applied",
+      "block": "308",
+      "tx_hash": "ba026b8c0c64c8b4485bdeb9d2055f18de63cc2852cef3f7ff4f85142354ca20"
+    }
+  ]
+}

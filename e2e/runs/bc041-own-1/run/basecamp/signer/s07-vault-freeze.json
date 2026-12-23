@@ -1,0 +1,61 @@
+{
+  "handle": "smh_103b3a69d423d923bc02f192b47c53767",
+  "bundle_id": "d2b7dffe1e1d62afc2faedaca56c03b7a42702e30dce9799b193aa8b0998c59c",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "vault-freeze",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T13:57:57.709Z",
+  "sections": {
+    "sectionRequester": [
+      "Requested by: tx_sender_module"
+    ],
+    "claimLine": [
+      "Purpose (claimed by the requester): Ferrata bridge admin (freeze_authority): freeze deposits of 0x0000000000000000000000000000000000000000 (vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516 on chain 11155111) [asked by ferrata_bridge_module]"
+    ],
+    "noClaimLine": [
+      ""
+    ],
+    "sectionSigned": [
+      "What you are signing"
+    ],
+    "renderLine": [
+      "Account: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+      "Commitment: d2b7dffe1e1d62afc2faedaca56c03b7a42702e30dce9799b193aa8b0998c59c",
+      "1 item(s) to sign:",
+      "  [1] Transaction on chain 11155111",
+      "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "      Value: 0x0 (0)",
+      "      Nonce: 0x77c4 (30660)",
+      "      Gas limit: 0x143cf (82895)",
+      "      Max fee per gas: 1000000014 wei (1.000000014 gwei)",
+      "      Max priority fee per gas: 1000000000 wei (1 gwei)",
+      "      Fee at most: 82895001160530 wei (0.00008289500116053 of the native coin)",
+      "      Selector: 0x51539fab",
+      "      Data: 0x51539fab00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ],
+    "sectionInterpretation": [
+      "What this signer makes of section 2"
+    ],
+    "interpretationLine": [
+      "Interpreted: unavailable — selector 0x51539fab could not be resolved",
+      "  ! Neither this contract nor this selector is known."
+    ],
+    "noInterpretationLine": [
+      ""
+    ],
+    "signerLine": [
+      "Signs with: This device (Keystore) — asks for the account's password"
+    ]
+  },
+  "view_named": "smh_103b3a69d423d923bc02f192b47c53767",
+  "same_as_the_view_named": true,
+  "after": {
+    "status": "Approved — 1 item signed",
+    "error": "",
+    "queue": 0
+  }
+}

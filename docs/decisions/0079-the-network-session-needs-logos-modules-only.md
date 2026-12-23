@@ -1,7 +1,7 @@
 # ADR 0079: The mini-app's network session needs Logos modules only: LEZ through `lez_core` and the module's own RPC reads, Ethereum through `eth_rpc_module` and `tx_sender_module`
 
 - **Date:** 23 December 2026
-- **Status:** accepted; built and tested natively; the public LEZ testnet opened read-only in Logos Basecamp; a run on a LEZ v0.4.1 sequencer under way
+- **Status:** accepted; built; the user's, the admin's and the recovery's session run in Logos Basecamp on a LEZ v0.4.1 sequencer with real proofs; LEZ's public testnet opened there read only
 - **Requirements:** RFP-022 U.1, U.2
 
 It amends ADR 0075 and ADR 0076: what the module asks of `lez_core`, `eth_rpc_module`, `tx_sender_module` and
@@ -112,4 +112,5 @@ Option 7:
 - `modules/ferrata_bridge_module/rust-lib/calls/tests/network_session.rs` (the session against stand-ins of both chains)
 - `modules/ferrata_bridge_ui/qml/Main.qml`, `modules/ferrata_bridge_ui/qmltest/tst_network.qml` (the view and its test)
 - `modules/ferrata_bridge_module/README.md`, `e2e/basecamp041/own/README.md`
+- `e2e/runs/bc041-own-1/README.md` (the run in one go: EVIDENCE row 364)
 - `e2e/basecamp041/own/records/d-public-open/public-open.json` (the public LEZ testnet opened in Basecamp, read only)

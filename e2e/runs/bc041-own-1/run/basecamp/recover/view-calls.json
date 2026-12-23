@@ -1,0 +1,86 @@
+[
+  {
+    "method": "jobs",
+    "ok": true,
+    "ms": 71,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "seal_key",
+    "ok": true,
+    "ms": 15,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "open_network",
+    "ok": true,
+    "ms": 170,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "info",
+    "ok": true,
+    "ms": 65,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "registry",
+    "ok": true,
+    "ms": 209,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "price",
+    "ok": true,
+    "ms": 51,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "info",
+    "ok": true,
+    "ms": 310,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "jobs",
+    "ok": true,
+    "ms": 309,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "scan",
+    "ok": true,
+    "ms": 194,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "scan",
+    "ok": true,
+    "ms": 129,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "registry",
+    "ok": true,
+    "ms": 10,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "info",
+    "ok": true,
+    "ms": 39,
+    "transport": "module",
+    "error": ""
+  }
+]

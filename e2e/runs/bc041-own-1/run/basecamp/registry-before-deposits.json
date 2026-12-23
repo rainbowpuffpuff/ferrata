@@ -1,0 +1,205 @@
+{
+  "eth": {
+    "calls": 5,
+    "chain_id": 11155111,
+    "routes": [
+      "direct",
+      "direct",
+      "direct",
+      "direct",
+      "direct"
+    ],
+    "via": "eth_rpc_module"
+  },
+  "imported_root": {
+    "block_number": 12396335,
+    "config_id": "0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc",
+    "evm_chain_id": 11155111,
+    "leaf_count": 1,
+    "record_slot": 11853952,
+    "root": "0xdfb851273a6e0ba80fc0ea23f80c719c78b0285c3fd06f26172da65893d3fe60",
+    "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516"
+  },
+  "lez_config": {
+    "attestation": "0x4c195568b5aa13c0ace3e66611f459ea92384143ad6016c2c977ef5cf3442f6e",
+    "attestation_root_id": "0x76f77ee34dd5992ccf45c0be293686b90e1784ddff8b416f8d949c3f1fed4ea7",
+    "bedrock_genesis_id": "0x83bf4c81b1a322aea90ad43db14f09fded4fe37ed63384abcd57a7a486bbd6f1",
+    "bridge_image_id": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+    "channel_id": "0x0101010101010101010101010101010101010101010101010101010101010101",
+    "config_id": "0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc",
+    "controls": {
+      "admin": "0xbdfdd8260088a38a76980969c97de2fc8b2263587d49416406755cb2950451bb",
+      "fee_recipient": "0x4cd28b62d00ee088394c6047a3306f730655f183a9bc1c1288d041ec453466de",
+      "floor": {
+        "capacity": "300000000",
+        "refill_per_second": "3473"
+      },
+      "freeze_authority": "0x1f401f92567f510a49229a82efdecc7baff3677d279df1a1a65d4125d35001ef",
+      "token_cap": {
+        "capacity": "30000000000",
+        "refill_per_second": "347223"
+      }
+    },
+    "evm_chain_id": 11155111,
+    "instance_id": "0x8931fd20864c5d25b3d639eb51ce806b18f2ec79c7f8a1de7585daa511d7150e",
+    "phase": "ready",
+    "sunset": false,
+    "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516"
+  },
+  "read_s_ago": 7,
+  "tokens": [
+    {
+      "decimals": 18,
+      "denominations": [
+        {
+          "amount": "1000000000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "1000000000000",
+          "index": 0,
+          "mint_fee": "0",
+          "relay_fee": "2000000000000"
+        },
+        {
+          "amount": "10000000000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "10000000000000",
+          "index": 1,
+          "mint_fee": "0",
+          "relay_fee": "20000000000000"
+        },
+        {
+          "amount": "100000000000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "100000000000000",
+          "index": 2,
+          "mint_fee": "0",
+          "relay_fee": "200000000000000"
+        }
+      ],
+      "deposits_enabled": true,
+      "deposits_frozen_until": "0",
+      "escrowed": "1002000000000000",
+      "fee_schedule": 0,
+      "fee_schedule_pending_at": 0,
+      "lez": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29997000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 1,
+        "mint_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29996994000",
+          "refill_per_second": "347223"
+        },
+        "mints_frozen_until_ms": 0,
+        "now_ms": 0
+      },
+      "lez_read_via": {
+        "equal": 3,
+        "reads": 3,
+        "unanswered": 0,
+        "via": "lez_core"
+      },
+      "lez_unit": "1000000000000",
+      "registered": true,
+      "release_delay_next": 120,
+      "releases_frozen_until": "0",
+      "symbol": "ETH",
+      "token": "0x0000000000000000000000000000000000000000",
+      "unit_weight": "3000",
+      "vault_deposit_cap": {
+        "available": "10000000000000000000",
+        "capacity": "10000000000000000000",
+        "refill_per_second": "115740740740741"
+      },
+      "vault_release_cap": {
+        "available": "10000000000000000000",
+        "capacity": "10000000000000000000",
+        "refill_per_second": "115740740740741"
+      }
+    },
+    {
+      "decimals": 6,
+      "denominations": [
+        {
+          "amount": "100000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "100000",
+          "index": 0,
+          "mint_fee": "0",
+          "relay_fee": "250000"
+        },
+        {
+          "amount": "1000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "1000000",
+          "index": 1,
+          "mint_fee": "0",
+          "relay_fee": "2500000"
+        },
+        {
+          "amount": "10000000000",
+          "burn_fee": "0",
+          "checkpoint_fee": "10000000",
+          "index": 2,
+          "mint_fee": "0",
+          "relay_fee": "25000000"
+        }
+      ],
+      "deposits_enabled": true,
+      "deposits_frozen_until": "0",
+      "escrowed": "0",
+      "fee_schedule": 0,
+      "fee_schedule_pending_at": 0,
+      "lez": null,
+      "lez_read_via": {
+        "equal": 2,
+        "reads": 3,
+        "unanswered": 1,
+        "via": "lez_core"
+      },
+      "lez_unit": "1",
+      "registered": true,
+      "release_delay_next": 120,
+      "releases_frozen_until": "0",
+      "symbol": "TUSD",
+      "token": "0x7aa40900a493bcb2140f441ed52b94b26e5e0688",
+      "unit_weight": "1",
+      "vault_deposit_cap": {
+        "available": "1000000000000",
+        "capacity": "1000000000000",
+        "refill_per_second": "11574075"
+      },
+      "vault_release_cap": {
+        "available": "1000000000000",
+        "capacity": "1000000000000",
+        "refill_per_second": "11574075"
+      }
+    }
+  ],
+  "vault": {
+    "checkpoints": "0",
+    "checkpoints_frozen_until": "0",
+    "deposits": 1,
+    "deposits_frozen_until": "0",
+    "global_deposit_cap": {
+      "available": "1030000000000",
+      "capacity": "1030000000000",
+      "refill_per_second": "11921297"
+    },
+    "global_release_cap": {
+      "available": "1030000000000",
+      "capacity": "1030000000000",
+      "refill_per_second": "11921297"
+    },
+    "releases_frozen_until": "0",
+    "retired": false
+  }
+}

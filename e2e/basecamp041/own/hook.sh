@@ -268,7 +268,7 @@ fi
 
 # ---- the records ---------------------------------------------------------------------------------------------------
 "$B/seqnet-txs" --sequencer "$SEQ" --home "$W/txs-wallet-end" --bridge-account "$BRIDGE" --attest-account "$ATTEST" > "$R/lez/transactions.tsv" 2> "$W/txs-end.err" || true
-python3 -I "$REPO/e2e/seqnet/ethtxs.py" --rpc "$RPC" --vault-out "$REPO/vault/out" \
+python3 -I "$REPO/e2e/seqnet/ethtxs.py" --rpc "$RPC" --vault-out "$REPO/vault/out" --from "$((FORK_BLOCK + 1))" \
   --names "deployer=$DEPLOYER,relayer=$RELAYER,user=$DEPOSITOR,vault=$VAULT,freeze authority=$FREEZER,Groth16 verifier=$G16" \
   > "$R/eth/transactions.tsv" 2> "$W/ethtxs.err" || say "ethtxs.py failed: $(tail -n 3 "$W/ethtxs.err")"
 # No process of a chain service ran (the run's own check, beside the module's call record).

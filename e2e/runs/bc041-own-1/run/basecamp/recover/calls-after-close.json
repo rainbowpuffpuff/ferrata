@@ -1,0 +1,41 @@
+{
+  "since_ms": 1798034309899,
+  "targets": {
+    "LEZ JSON-RPC": {
+      "calls": 46,
+      "methods": {
+        "getAccount": 29,
+        "getBlockRange": 5,
+        "getLastBlockId": 6,
+        "getSequencerStatus": 1,
+        "getZoneId": 5
+      }
+    },
+    "eth_rpc_module": {
+      "calls": 42,
+      "methods": {
+        "get_chain_config": 3,
+        "raw_rpc eth_blockNumber": 7,
+        "raw_rpc eth_call": 14,
+        "raw_rpc eth_chainId": 1,
+        "raw_rpc eth_getBalance": 3,
+        "raw_rpc eth_getBlockByNumber": 9,
+        "raw_rpc eth_getCode": 1,
+        "raw_rpc eth_getLogs": 4
+      }
+    },
+    "lez_core": {
+      "calls": 40,
+      "methods": {
+        "get_account_private": 2,
+        "get_account_public": 28,
+        "get_current_block_height": 2,
+        "get_sequencer_addr": 3,
+        "list_accounts": 3,
+        "sync_to_block": 2
+      }
+    }
+  },
+  "total": 128,
+  "what": "every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method"
+}

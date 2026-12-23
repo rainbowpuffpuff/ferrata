@@ -1,5 +1,18 @@
 # `ferrata_bridge_ui`: results
 
+## 23 December 2026: Logos modules only, in Logos Basecamp
+
+**The round trip, the admin's session and the recovery ran in the view inside Logos Basecamp with Logos modules only,
+with real proofs, in one go** (EVIDENCE row 364, [`e2e/runs/bc041-own-1/`](../../e2e/runs/bc041-own-1/README.md), ADR
+0079): the user types a phrase and an RPC address into the view; no Ferrata process runs beside Basecamp. A LEZ v0.4.1
+sequencer we ran, the vault on an anvil fork of Sepolia with RISC Zero's verifier 3.1.0. The same view opened LEZ's
+public testnet by its RPC address, read only: the registry of ETH and TUSD, every figure equal to the tokens' LEZ
+accounts as other code reads them ([`records/d-public-open/`](../../e2e/basecamp041/own/records/d-public-open/)).
+
+The same day, before it: the round trip with the session held by a stand-in service (row 356,
+[`e2e/runs/bc041-12/`](../../e2e/runs/bc041-12/README.md)), and with the network's relayer paying the LEZ fees of the
+claim and the burn (row 360, [`e2e/runs/bc041-gd-2/`](../../e2e/runs/bc041-gd-2/README.md)).
+
 ## 17 November 2026: real proofs inside Logos Basecamp, the claim and burn as jobs
 
 **With real proofs, the whole private round trip ran in the view inside Logos Basecamp, and no call of the view was

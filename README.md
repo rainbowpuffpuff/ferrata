@@ -79,10 +79,10 @@ Limits:
 ## For reviewers: four links
 
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
-   requirements of RFP-021 and the 68 of RFP-022, **54 and 58 are shown** under our strict rule; 4 and 9 in part,
+   requirements of RFP-021 and the 68 of RFP-022, **54 and 59 are shown** under our strict rule; 4 and 8 in part,
    1 and 1 not yet, 0 and 0 wait on Logos (23 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
-   the 168 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
+   the 169 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
    3.11, and Node or Foundry for a few, which skip without them); then `python3 -I scripts/verify.py --all --online`
    runs the 24 online checks, read-only.
 3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records, the one command that reads them
@@ -112,7 +112,7 @@ Ethereum header to a wrapped token on LEZ, and back to Ethereum.
 | What | Result | Where it ran | EVIDENCE rows |
 |---|---|---|---|
 | Both halves on the public LEZ testnet | The light client kept current, an attestation, the inbound leg, the return leg under rule (A), probes, freezes and 18 more crossings ([above](#live-on-the-public-lez-testnet-v041-since-18-december-2026)) | LEZ's public testnet (v0.4.1); Sepolia | [334–339, 341](docs/EVIDENCE.md) |
-| The mini-app inside Logos Basecamp | The whole round trip clicked with real proofs, through Logos's own modules and its approval app; the release sent by our relayer module, the admin actions of both chains, the recovery in a second, empty Basecamp; and once more with the network's relayer paying the LEZ fees | one headless Basecamp; a LEZ v0.4.1 sequencer we ran; an anvil fork of Sepolia | [356, 360](docs/EVIDENCE.md) |
+| The mini-app inside Logos Basecamp | The whole round trip, the admin's session and the recovery in a second, empty Basecamp, clicked with real proofs and with Logos modules only: no service of ours beside them; the release sent by our relayer module, every Ethereum send approved in Logos's own app. In another session, the network's relayer paid the LEZ fees | one headless Basecamp; a LEZ v0.4.1 sequencer we ran; an anvil fork of Sepolia | [364, 356, 360](docs/EVIDENCE.md) |
 | SPEL's released v0.8.1, unmodified | The attestation program's IDL from its source, the bridge's from a copy with one tuple named: 0 differences from ours. It decodes all 157 messages sent to the two programs on the public testnet. | LEZ v0.4.1's crates; the messages read from the public testnet | [333](docs/EVIDENCE.md) |
 | The light-client core | 52 of 52 official `sync` cases, Altair to Gloas; 33 of them step by step against Helios | laptop CPU, CI | [1](docs/EVIDENCE.md) |
 | The light client kept running ([the lab](lez/lab/README.md)) | Two instances following Sepolia and mainnet, unattended, eight days; each session's roots equal a second beacon provider's | a LEZ v0.4.0-rc1 sequencer we run | [21](docs/EVIDENCE.md) |
@@ -239,9 +239,10 @@ The design notes specify these; there is no code for them here. In short; in ful
   sends and the bridge module's user and admin sends go through Logos's send stack, inside Basecamp too), LEZ through an
   unpatched `lez_core` for the bridge and attestation modules (the bridge module's wallet session and, patched, the
   attestation module's reads and sends go through it; the three daemons' modules use it unpatched, row 355), verified reads beyond the attestation module's.
-- **The mini-app's session without a stand-in:** the round trip, the admin view and the recovery ran inside one headless
-  Basecamp through Logos Core's own modules ([row 356](docs/EVIDENCE.md)), but a service that is no Logos module still
-  gives the session its seed, the zone's history and the LEZ role wallet.
+- **All off-chain software as Logos modules:** the user's and the admin's side needs Logos modules only
+  ([row 364](docs/EVIDENCE.md)). The checkpoint's prover and rule (A)'s tools are still command-line programs, and a
+  claim or burn whose LEZ fee the network's relayer pays still goes through a stand-in service
+  ([row 360](docs/EVIDENCE.md)).
 - **Logos Blockchain 0.3.5-rc.1:** the bridge and a t-of-n checkpoint over a zone of several sequencers on it, Logos's
   devnet itself, and a Bedrock era change ([rows 129, 130, 206](docs/EVIDENCE.md)).
 - **From the v3 specification:** rule (A)'s Δ_g of 3 h when participation is partial.

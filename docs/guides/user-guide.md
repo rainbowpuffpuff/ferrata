@@ -528,7 +528,8 @@ for real through Logos Core (EVIDENCE row 93, `modules/results/complete-2026-11-
 vectors (row 59); `import_root` reading the vault itself through Logos Core's `eth_rpc_module` (row 109); the user's
 private round trip in the mini-app on its defaults, the view calling this module inside a headless Logos Core on a
 running LEZ sequencer (row 103), with its private claim and burn sent through Logos Core's `lez_core` (rows 113, 114)
-and inside Logos Basecamp with real proofs (rows 125, 126); the `ferrata` tool runs the same code (`cli/wallet`) in its
+and inside Logos Basecamp with real proofs (rows 125, 126); the whole user's and admin's side in Logos Basecamp with
+Logos modules only, from a typed phrase and RPC address (row 364); the `ferrata` tool runs the same code (`cli/wallet`) in its
 end-to-end test, which CI runs on every push (row 84).
 
 **Below the module**, for a client that builds its own transactions:
@@ -573,18 +574,13 @@ end-to-end test, which CI runs on every push (row 84).
 - a gas-drop relayer on a public network: the `ferrata` tool's and the mini-app's private claims and burns ask the
   network's relayer by default (EVIDENCE rows 345, 359, 360: LEZ v0.4.1, real proofs, sequencers we ran), and where the
   network publishes none, as LEZ's public testnet, your own private account pays the LEZ fee;
-- the relayer's root imports on a running LEZ sequencer through its Logos module (the standalone daemon ran them:
-  `e2e/runs/seqnet-robust-1/`; the module's ran on the mini-app's devnet: rows 106, 107);
 - a transfer that credits a private recipient privately (transfers between holders are built: rows 74, 75); the
   switch to LEZ's token program, when one is released;
-- a deployment of the bridge program since milestone B1, whose nullifier and holder accounts keyed by the
-  configuration close the two tenant issues of 18 November (row 136): built and tested, it needs a new vault; this
-  tree's tools speak only its accounts (§9);
 - a user-side proof on a laptop at the declared minimum: the owner's laptop proved the claim and burn below it (8 of
   its 16 threads: 55.2 and 46.7 min, row 264); at the minimum they were proven on cloud CPUs held to 8 and 16 cores
   and on M1 and M4 Mac minis under macOS (rows 33, 88);
-- the mini-app's session without a stand-in: inside Basecamp the round trip goes through Logos Core's own modules and
-  Logos's approval app `evm_signer_ui` (EVIDENCE row 356), but its seed, the zone's history and the LEZ role wallet come
-  from a service that is no Logos module (`seqnet-chain`);
-- a public LEZ network under the round trip: the v5 vault made the whole round trip on Sepolia on the final programs,
-  with LEZ as zones we ran (rows 91, 142); LEZ testnet 0.4 did not exist when this was written.
+- the gas drop in the mini-app's session with Logos modules only (EVIDENCE row 364): there your private account pays the
+  LEZ fee inside its proof; with the network's relayer paying, the claim and the burn go through a service that is no
+  Logos module (`seqnet-chain`, row 360);
+- a round trip from the mini-app on LEZ's public testnet: the view has only been opened there read only (row 364); the
+  round trips on that network and Sepolia, since 18 December 2026, were made with the `ferrata` tool (rows 335, 336, 341).

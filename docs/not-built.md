@@ -50,23 +50,16 @@ The design notes specify these; there is no code for them here:
   through `lez/updater/sequencer/`'s library, which the module ran inside a headless Logos Core on a crown zone
   following Sepolia, EVIDENCE row 104, and the binary for eight hours, row 99; the gate's
   three daemons are within the limit in process, row 200, and past it on a sequencer, 0.5342, row 361);
-- the user's round trip on a LEZ sequencer through Logos Core's own modules: on a running LEZ sequencer and
-  node (a devnet with the final programs, the vault on a local anvil) the private round trip has run through the
-  `ferrata` tool's sequencer path and through the mini-app driving `ferrata_bridge_module` inside a headless
-  Logos Core (`e2e/seqnet/RESULTS.md`, EVIDENCE rows 102, 103), and since with the module's Ethereum reads through
-  `eth_rpc_module` and its user and admin sends through `tx_sender_module`, driven headless (row 199); a stand-in
-  service (`seqnet-chain`, not a module) still gives the session's seed and accounts, the zone's history, the
-  release's stand-in prover and the LEZ admin signer (its LEZ reads and private sends go through `lez_core` when the
-  session says so, rows 113, 114); the view has run inside
-  Logos Basecamp (`b642a9a`) with `ferrata_bridge_module` and `lez_core` loaded there, the whole private round
-  trip clicked through Basecamp and checked on the chains (row 125,
-  [`modules/ferrata_bridge_ui/results-basecamp-roundtrip/`](../modules/ferrata_bridge_ui/results-basecamp-roundtrip/README.md)),
-  also with the private claim and burn proven for real by `lez_core` there (row 126), its Ethereum side through the
-  stand-in service there, and since 23 December 2026 through Logos Core's own modules, with the admin view and the recovery in a
-  second, empty Basecamp (row 356: real proofs, the vault with RISC Zero's verifier 3.1.0): Basecamp still cuts a view's
-  call to a core module at 20 s, so the module runs the two as jobs the view polls (an upstream fix in
-  logos-view-module-runtime would make that unnecessary); that devnet's Ethereum side is anvil finalized by a stand-in
-  committee, with the vault tests' mock verifier (no Groth16 proof) and a stand-in for the gas drop;
+- a gas-dropped claim or burn from the mini-app with Logos modules only. The user's round trip, the admin's session and
+  the recovery run inside Logos Basecamp with Logos modules only since 23 December 2026 (EVIDENCE row 364,
+  [`e2e/runs/bc041-own-1/`](../e2e/runs/bc041-own-1/README.md): real proofs, the vault with RISC Zero's verifier 3.1.0);
+  there the user's private account pays its LEZ fees, inside its proofs. A claim or burn that the network's relayer pays
+  is proven and sent by a stand-in service, `seqnet-chain` (row 360), because `lez_core`'s send names no other fee payer.
+  The earlier runs through that service: rows 102, 103, 113, 114, 125, 126, 199 and 356. In all of them the light
+  client's committee is a stand-in. Basecamp cuts a view's call to a core module at 20 s, so the module runs long calls
+  as jobs the view polls (an upstream fix in logos-view-module-runtime would make that unnecessary);
+- the checkpoint's prover and rule (A)'s tools for the public testnet as Logos modules: both are command-line programs
+  (`checkpoint/host`, `gpu-prover/`; `ferrata_rule_a` in `checkpoint/attestor`);
 - in the attestation program: consumers bound to the root id (the bridge, `ferrata_holdings` and the
   reference consumer still pin an instance). The F.8 full-diff test (`docs/design/attestation.md` §6.5) is built
   (EVIDENCE row 152). Chains of

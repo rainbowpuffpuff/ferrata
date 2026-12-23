@@ -1,0 +1,72 @@
+{
+  "init_defaults": {
+    "applied": true,
+    "ok": true,
+    "seeded": {
+      "1": [
+        "*"
+      ],
+      "560048": [
+        "*"
+      ],
+      "11155111": [
+        "*"
+      ]
+    }
+  },
+  "chain_config": true,
+  "chain_enabled": {
+    "chainId": 11155111,
+    "enabled": true,
+    "ok": true
+  },
+  "verify_chain_id": {
+    "chainId": 11155111,
+    "ok": true,
+    "route": "direct"
+  },
+  "lez_core_create_new": "a new wallet (it answered with a mnemonic of its own: not recorded, replaced by the restore)",
+  "lez_core_restore_ms": 25801,
+  "lez_core_restore_storage": {
+    "depth": 2,
+    "reply": 0
+  },
+  "lez_core_save": 0,
+  "lez_core_sequencer": "http://127.0.0.1:13440/",
+  "lez_core_accounts": [
+    {
+      "account_id": "695ce2601ccf9a3fb72972656d09e2f7e55c28a1b5dc1dab1f859723b55ce961",
+      "is_public": true
+    },
+    {
+      "account_id": "e391b0dee2172aaaf138a073b5b6f9019fba9ea4be6c62fd7ad19f7d92723666",
+      "is_public": true
+    },
+    {
+      "account_id": "eee03007cb2a2998d7c6b10226cfcc3456def3c363a19de57d2d30f730a9cf0d",
+      "is_public": false
+    },
+    {
+      "account_id": "34e91df3b9f4b025c5f7fd5e51e6b87e7c9c1ea97c51763feea711e9f5b13129",
+      "is_public": false
+    }
+  ],
+  "host": {
+    "ok": true,
+    "result": {
+      "host": {
+        "admin": null,
+        "freeze_authority": null,
+        "program_bin": "<tools>/ferrata_bridge.bin",
+        "relayer": {
+          "address": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+          "inbox": "<work>/relayer-inbox",
+          "module": "ferrata_relayer_module",
+          "release_program": "<tools>/release.bin",
+          "wait_s": 5400
+        }
+      },
+      "taken": "into the next network session when it opens, fixed for its life"
+    }
+  }
+}

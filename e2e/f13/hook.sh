@@ -549,7 +549,7 @@ ok "eth_call of the same release reverts with NullifierAlreadyUsed ($want_sel); 
 # ---- the records ---------------------------------------------------------------------------------------------------
 "$B/crown-driver" export --chain stand-in "${D[@]}" --out "$R/lez/export" > "$W/export.log" 2>&1 || say "crown-driver export failed: $(tail -n 3 "$W/export.log")"
 rm -f "$R/lez/export/blocks.borsh" "$R/lez/export/segments.tsv"
-python3 -I "$REPO/e2e/seqnet/ethtxs.py" --rpc "$RPC" --vault-out "$REPO/vault/out" \
+python3 -I "$REPO/e2e/seqnet/ethtxs.py" --rpc "$RPC" --vault-out "$REPO/vault/out" --from "$((FORK_BLOCK + 1))" \
   --names "deployer=$DEPLOYER,relayer=$RELAYER,user=$DEPOSITOR,vault=$VAULT,mock verifier=$MOCK" \
   > "$R/eth/transactions.tsv" 2> "$W/ethtxs.err" || say "ethtxs.py failed: $(tail -n 3 "$W/ethtxs.err")"
 jq -n --arg fb "$FORK_BLOCK" --arg fh "$FORK_HASH" --arg ft "$(date -u -d "@$FORK_TIME" +%FT%TZ)" --arg v "$VAULT" --arg c "$CID" \

@@ -1,0 +1,114 @@
+{
+  "status": "Open (Logos Core named this view as the caller: module:ferrata_bridge_ui). Deployment: named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships. Ethereum: Logos Core's eth_rpc_module (its endpoint for chain 11155111). Private claim and burn: through LEZ's wallet in lez_core. Checked: LEZ: http://127.0.0.1:13440 is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone; LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for; LEZ: the network's zone is 0x4a7bb8f6f4fd52650d0bd3f8d71719b03727bd7b928dc3c71dac96153c6ae490: the run's own zone (anvil fork of Sepolia) (named by this machine's settings) (named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships); every signature of this session is bound to this zone (LEZ #1168); Ethereum: Logos Core's eth_rpc_module (its endpoint for chain 11155111) answers chain 11155111; the vault holds this configuration (block 12399036); LEZ (head 260): the bridge program carries its image id 0xb6cafbf73b35…; its configuration is paired with this vault (as this host reports it); the bridge program's binary this machine names (<tools>/ferrata_bridge.bin) runs the deployment's image 0xb6cafbf73b35…: private calls are executed and proven with it.",
+  "session": {
+    "account0": "GKLQ34J9p4dywffveU3F5fam1RPfHBWqbyqxBfnPWzg5",
+    "address": "http://127.0.0.1:13440",
+    "chain_id": 11155111,
+    "checks": [
+      "LEZ: http://127.0.0.1:13440 is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone",
+      "LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for",
+      "LEZ: the network's zone is 0x4a7bb8f6f4fd52650d0bd3f8d71719b03727bd7b928dc3c71dac96153c6ae490: the run's own zone (anvil fork of Sepolia) (named by this machine's settings) (named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships); every signature of this session is bound to this zone (LEZ #1168)",
+      "Ethereum: Logos Core's eth_rpc_module (its endpoint for chain 11155111) answers chain 11155111; the vault holds this configuration (block 12399036)",
+      "LEZ (head 260): the bridge program carries its image id 0xb6cafbf73b35…; its configuration is paired with this vault (as this host reports it)",
+      "the bridge program's binary this machine names (<tools>/ferrata_bridge.bin) runs the deployment's image 0xb6cafbf73b35…: private calls are executed and proven with it"
+    ],
+    "config_id": "0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc",
+    "deployment_source": "named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships",
+    "depositor": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+    "eth_block": 12399036,
+    "eth_rpc": null,
+    "eth_sends": true,
+    "eth_via": "Logos Core's eth_rpc_module (its endpoint for chain 11155111)",
+    "faucet": false,
+    "idle_minutes": 15,
+    "lez_head": 260,
+    "lez_rpc": "http://127.0.0.1:13440",
+    "network": "the run's own zone (anvil fork of Sepolia) (named by this machine's settings)",
+    "network_kind": "lez_rpc",
+    "phrase": "your phrase reached ferrata_bridge_module sealed to its one-time key (never in clear on Logos Core's IPC), was opened there only to derive the keys of public accounts /0-/7 and the bridge keys, and was wiped; those keys stay in the module's memory (its process not dumpable or readable by other processes) until you close the session or quit Basecamp (a session left 15 minutes without a call ends at its next call). What you typed or pasted passed through Basecamp's window (its keyboard events, a paste through the clipboard), whose memory the module cannot wipe",
+    "private_accounts": [
+      {
+        "id": "0x34e91df3b9f4b025c5f7fd5e51e6b87e7c9c1ea97c51763feea711e9f5b13129",
+        "index": 0
+      },
+      {
+        "id": "0x2b6b410a8b93329b118b1a21692f886d15ef7ee777903e40cdff28b44ab394fd",
+        "index": 1
+      },
+      {
+        "id": "0x0e53968cb376f55082fa7916bac43f59b08c10fb857ad53165bb185791b7267c",
+        "index": 2
+      },
+      {
+        "id": "0x70a9ba8e8b9e64b01f2c662fd9f07ac73d89554f999c9578a7bca2988eb38b55",
+        "index": 3
+      },
+      {
+        "id": "0x98683c07133b9a0b08e5c4ab0809cbca7c26aac1ad1e60a66c547fe945b129f3",
+        "index": 4
+      },
+      {
+        "id": "0x8da38ffd18cdbd30a45b024de44940837abb924b172045e3d0f0dc4f7f4afd0d",
+        "index": 5
+      },
+      {
+        "id": "0xf8d2343c49830b80956eda53979abed76010058b897909c30a785628e0cccb30",
+        "index": 6
+      },
+      {
+        "id": "0xb259c34eb150fd4df6b57eb07d511244c99c1cb2dbca0daf4ce9cf61cd296ad0",
+        "index": 7
+      }
+    ],
+    "private_calls": {
+      "checked": {
+        "by": "LEZ's wallet in lez_core (opened or restored there from this phrase): no password and no phrase over Logos Core's IPC",
+        "image_id": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+        "program_bin": "<tools>/ferrata_bridge.bin",
+        "wallet": {
+          "holds_private_0": true,
+          "private_accounts": 2,
+          "sequencer": "http://127.0.0.1:13440/"
+        },
+        "zone": "0x4a7bb8f6f4fd52650d0bd3f8d71719b03727bd7b928dc3c71dac96153c6ae490"
+      },
+      "through": "LEZ's wallet in lez_core"
+    },
+    "program": "FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z",
+    "public_accounts": [
+      {
+        "id": "GKLQ34J9p4dywffveU3F5fam1RPfHBWqbyqxBfnPWzg5",
+        "index": 0
+      },
+      {
+        "id": "CcNjAQr7K2j7gpjyGkXyWXWd9c9VP647PxWHTwLSKSEC",
+        "index": 1
+      },
+      {
+        "id": "3NZLU2MykpDTMiPM1KoQxUqAsRpoZpu8wb4ks6Mofpsa",
+        "index": 2
+      },
+      {
+        "id": "BMJy4qkndJPcrpd6yBq7iCcBzT1XsvGvsBqnrgnq2MDp",
+        "index": 3
+      },
+      {
+        "id": "AMTmPNQYVcG5RrZt3hEMoR5BmDBX4pK7h3ShHiKRLnms",
+        "index": 4
+      },
+      {
+        "id": "ExWWH6wehMbTpHEnYigrDhoBTGVvSYrPGb5fwSVJNAo6",
+        "index": 5
+      },
+      {
+        "id": "Dc7L48sKgxuYuVFc7NTR8N7Sn3e4et7qkBykaXUes3PU",
+        "index": 6
+      },
+      {
+        "id": "5HEX6UkpPsoeaFeEVFNRW4nWK7miNW9kvENpfVS1Un7E",
+        "index": 7
+      }
+    ],
+    "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516"
+  }
+}

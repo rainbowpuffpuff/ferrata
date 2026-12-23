@@ -22,7 +22,7 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 168 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
+python3 -I scripts/verify.py --all             # the 169 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
 python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
@@ -240,8 +240,8 @@ They need their toolchains: Rust (`cargo`), Foundry (`forge`), RISC Zero (`r0vm`
 guests and LEZ v0.4.0's, 3.0.5 for LEZ's release candidates'; `scripts/ci/install-risc0.sh` installs both), LEZ's
 sources beside the repository (`scripts/fetch-upstream.sh`), the consensus vectors (`scripts/fetch-vectors.sh`);
 a missing tool is reported as a skip with the command to run once it is there. All of them take hours on one
-machine. CI's jobs run most of them (`scripts/ci/check-row-tests.py` shows which job runs which test); 43 run only on a
-build machine or by hand (their titles say "not in CI"); 17 are recipes `--tests` lists but never runs, because their
+machine. CI's jobs run most of them (`scripts/ci/check-row-tests.py` shows which job runs which test); 44 run only on a
+build machine or by hand (their titles say "not in CI"); 18 are recipes `--tests` lists but never runs, because their
 commands have placeholders to fill in or can send transactions (`ferrata-attest … --send`, the day-one kit's `go`):
 they print the recipe instead (titles marked "[by hand]").
 

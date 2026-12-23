@@ -1,0 +1,16 @@
+{
+  "loaded": {
+    "eth_rpc_module": {
+      "was": "Load",
+      "load_ms": 588
+    },
+    "lez_core": {
+      "was": "Load",
+      "load_ms": 565
+    },
+    "ferrata_bridge_module": {
+      "was": "Unload",
+      "load_ms": 35
+    }
+  }
+}

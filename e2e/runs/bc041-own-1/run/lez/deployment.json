@@ -1,0 +1,10 @@
+{
+  "name": "the run's own zone (anvil fork of Sepolia)",
+  "bridge_program": "FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z",
+  "bridge_image_id": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+  "config_id": "0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc",
+  "evm_chain_id": 11155111,
+  "vault": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+  "from_block": 12396326,
+  "zone_id": "4a7bb8f6f4fd52650d0bd3f8d71719b03727bd7b928dc3c71dac96153c6ae490"
+}

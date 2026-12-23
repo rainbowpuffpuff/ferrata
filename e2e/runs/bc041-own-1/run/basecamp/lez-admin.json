@@ -1,0 +1,176 @@
+{
+  "freeze": {
+    "state": "settled",
+    "error": null,
+    "tx": {
+      "block": 1030,
+      "tx": "f50356f8f73a00dd27fe86ec78c5e3a3a0d1302803f404dfe9fcc4a5ea1ddf54",
+      "kind": "public",
+      "reverted": false,
+      "program": "bridge",
+      "variant": "Freeze",
+      "visible": "-"
+    },
+    "result": {
+      "action": "lez_freeze",
+      "applied_per": "what its block says of it (getBlockRange)",
+      "approved": {
+        "message_hash": "0x281b7379ed7c7aa98030a31745b16dbbd44d8648bdf7bdc480ff347fcbce7722",
+        "pending_id": "5e7a7bb6794e069a3fe208d05cb76647"
+      },
+      "balance": "0",
+      "block": 1030,
+      "made_by": "ferrata_bridge_module admin (the message at the role's own actor), signed by public /2 (the role) and public /0 (the fee) with keys from your phrase after your approval, sent to the network's RPC",
+      "max_fee": "64100480",
+      "payer": "public /0",
+      "public_on_lez": [
+        "the role's account and the call",
+        "the configuration or token gate it changes"
+      ],
+      "reverted": false,
+      "role": "freeze_authority",
+      "settled": true,
+      "signer": "0x1f401f92567f510a49229a82efdecc7baff3677d279df1a1a65d4125d35001ef",
+      "tx_bytes": 1569,
+      "tx_hash": "f50356f8f73a00dd27fe86ec78c5e3a3a0d1302803f404dfe9fcc4a5ea1ddf54",
+      "what": "Freeze until 1798034566000 ms (LEZ admin, freeze_authority) (block 1030, transaction f50356f8f73a00dd27fe86ec78c5e3a3a0d1302803f404dfe9fcc4a5ea1ddf54)"
+    },
+    "gate_after": {
+      "burn_cap": {
+        "capacity": "30000000000",
+        "last_ms": 0,
+        "level": "29991000000",
+        "refill_per_second": "347223"
+      },
+      "burns_frozen_until_ms": 1798034566000,
+      "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+      "fee_schedules": 1,
+      "known_until_leaf": 3,
+      "mint_cap": {
+        "capacity": "12000000000",
+        "last_ms": 0,
+        "level": "12000000000",
+        "refill_per_second": "10000000"
+      },
+      "mints_frozen_until_ms": 1798034566000,
+      "now_ms": 1798030966000
+    }
+  },
+  "lift": {
+    "state": "settled",
+    "error": null,
+    "tx": {
+      "block": 1034,
+      "tx": "7397925d837ec11425da028a90dc16c239b01aa78de0ee93421c31b4332f1934",
+      "kind": "public",
+      "reverted": false,
+      "program": "bridge",
+      "variant": "Freeze",
+      "visible": "-"
+    },
+    "result": {
+      "action": "lez_freeze",
+      "applied_per": "what its block says of it (getBlockRange)",
+      "approved": {
+        "message_hash": "0x564bba98f0b2f157c9f5c9ef2ad87cd8c06bea1e7e7cc0d4e3882b60f4ae1c41",
+        "pending_id": "cc4715b9cfe42b1f1d8eb8b2b69bd2a2"
+      },
+      "balance": "0",
+      "block": 1034,
+      "made_by": "ferrata_bridge_module admin (the message at the role's own actor), signed by public /2 (the role) and public /0 (the fee) with keys from your phrase after your approval, sent to the network's RPC",
+      "max_fee": "64098368",
+      "payer": "public /0",
+      "public_on_lez": [
+        "the role's account and the call",
+        "the configuration or token gate it changes"
+      ],
+      "reverted": false,
+      "role": "freeze_authority",
+      "settled": true,
+      "signer": "0x1f401f92567f510a49229a82efdecc7baff3677d279df1a1a65d4125d35001ef",
+      "tx_bytes": 1536,
+      "tx_hash": "7397925d837ec11425da028a90dc16c239b01aa78de0ee93421c31b4332f1934",
+      "what": "Freeze lifted (LEZ admin, freeze_authority) (block 1034, transaction 7397925d837ec11425da028a90dc16c239b01aa78de0ee93421c31b4332f1934)"
+    },
+    "gate_after": {
+      "burn_cap": {
+        "capacity": "30000000000",
+        "last_ms": 0,
+        "level": "29991000000",
+        "refill_per_second": "347223"
+      },
+      "burns_frozen_until_ms": 0,
+      "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+      "fee_schedules": 1,
+      "known_until_leaf": 3,
+      "mint_cap": {
+        "capacity": "12000000000",
+        "last_ms": 0,
+        "level": "12000000000",
+        "refill_per_second": "10000000"
+      },
+      "mints_frozen_until_ms": 0,
+      "now_ms": 1798030966000
+    }
+  },
+  "tick": {
+    "state": "settled",
+    "error": null,
+    "tx": {
+      "block": 1038,
+      "tx": "87a7e9124466df1b2fb1d2be66b0659285a73b019c7171f0deb4daa777ee10ef",
+      "kind": "public",
+      "reverted": false,
+      "program": "bridge",
+      "variant": "Tick",
+      "visible": "-"
+    },
+    "result": {
+      "action": "lez_tick",
+      "applied_per": "what its block says of it (getBlockRange)",
+      "approved": {
+        "message_hash": "0x9c9d622f2104a7f61f2fdd30d8ff8c0814bb4eb081707487bcb61003fddd619a",
+        "pending_id": "ad4832fd4d0206069eef9433cf071fd8"
+      },
+      "balance": "0",
+      "block": 1038,
+      "made_by": "ferrata_bridge_module admin (the message at the role's own actor), signed by public /0 with keys from your phrase after your approval, sent to the network's RPC",
+      "max_fee": "64079936",
+      "payer": "public /0",
+      "public_on_lez": [
+        "the role's account and the call",
+        "the configuration or token gate it changes"
+      ],
+      "reverted": false,
+      "role": "anyone",
+      "settled": true,
+      "signer": null,
+      "tx_bytes": 1248,
+      "tx_hash": "87a7e9124466df1b2fb1d2be66b0659285a73b019c7171f0deb4daa777ee10ef",
+      "what": "Tick (LEZ admin, anyone) (block 1038, transaction 87a7e9124466df1b2fb1d2be66b0659285a73b019c7171f0deb4daa777ee10ef)"
+    },
+    "gate_after": {
+      "burn_cap": {
+        "capacity": "30000000000",
+        "last_ms": 0,
+        "level": "29991000000",
+        "refill_per_second": "347223"
+      },
+      "burns_frozen_until_ms": 0,
+      "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+      "fee_schedules": 1,
+      "known_until_leaf": 3,
+      "mint_cap": {
+        "capacity": "12000000000",
+        "last_ms": 0,
+        "level": "12000000000",
+        "refill_per_second": "10000000"
+      },
+      "mints_frozen_until_ms": 0,
+      "now_ms": 1798030966000
+    }
+  },
+  "pause": {
+    "refused": "refused before anything was signed or sent: a Pause is a watcher's call, and this configuration names no watcher (the zone has none): no account can sign it"
+  }
+}
