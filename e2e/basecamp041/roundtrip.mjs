@@ -292,6 +292,27 @@ async function viewSend(app, name, shotName) {
   return signerApprove(app, name, { wantHandle: m ? m[1].replace(/[.,]$/, "") : "" });
 }
 // A relayer send (not raised by the view): waits for its request in the Signer app, approves it.
+// The relayer's own send after a release: it withdraws what the vault credited it (relayerd.rs, a round's part 3,
+// `claimOwed`). It waits in the Signer app like any send and stands in front of the next request, so it is approved here
+// as the relayer's (bc041-11, resume 2: left unapproved, it held the relayer's inbox and was the request the Signer
+// app showed when the revocation's would come).
+async function approveRelayerFees(app, timeout) {
+  const t0 = Date.now();
+  for (;;) {
+    await relayerLines(app);
+    let s = null;
+    try { s = await signerState(app); } catch (e) { s = null; }
+    const q = s && s.ready ? (s.queue || []).find((e) => has(String(e.purpose || ""), "claimOwed")) : null;
+    if (q) {
+      check(has(String(q.purpose), "Ferrata relayer: claimOwed") && q.requester === "tx_sender_module", `the relayer's fee withdrawal in the Signer app: ${q.purpose}`);
+      const a = await signerApprove(app, "relayer-claimOwed", { timeout: 60000, wantHandle: q.handle });
+      st.feeApprovals = (st.feeApprovals || []).concat([a]);
+      return a;
+    }
+    if (Date.now() - t0 > timeout) { log({ relayer_fees: `no claimOwed request in the Signer app within ${timeout} ms` }); return null; }
+    await sleep(3000);
+  }
+}
 async function relayerSend(app, name, timeout) {
   await waitFor(app, async () => { await relayerLines(app); if (!(await signerHasRequest(app))) throw new Error("no request yet"); }, timeout, `the relayer's ${name} in the Signer app`);
   return signerApprove(app, name, { timeout: 60000 });
@@ -824,16 +845,16 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
     "the private burn (release)", 900000, "redeem.refresh");
   check((await get(app, "positions.burns.length")) === 1, "the private burn found from the seed");
   await click(app, "release.pick.0");
-  const heldUntil = await get(app, "releaseHeldUntil[0]");
+  const heldUntil = await get(app, "releaseHeldUntil[0]");   // null when the view holds nothing for it (get gives undefined as null)
   const heldNow = (await evalIn(app, "release.submit", "enabled")) === false;
-  if (heldUntil !== undefined && !heldNow && RESUME_FROM) {
+  if (heldUntil != null && !heldNow && RESUME_FROM) {
     // A Basecamp opened after the burn takes the hold from the burn's job again (Main.qml: burnFinished): in bc041-11's
     // resume 1 that hold was already over on the view's clock, so the button was enabled at once. Recorded, not waited.
     const nowMs = await get(app, "now()");
     st.releaseDelayNotHeld = `this Basecamp opened after the burn (resumed): the view took the burn's hold again as until ${heldUntil} ms (${new Date(Number(heldUntil)).toISOString()}), already past on its clock (${nowMs} ms), so the delay was not waited out here`;
     log({ release_delay: st.releaseDelayNotHeld, held_until_ms: heldUntil, view_now_ms: nowMs });
     await picture(app, "b32-release-hold-over-in-a-resumed-view");
-  } else if (heldUntil !== undefined) {
+  } else if (heldUntil != null) {
     check(heldNow, "the release is held by its random delay");
     await picture(app, "b32-release-held-by-its-delay");
     await userWaits(app, "releaseHeldUntil[0]");
@@ -878,6 +899,8 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
   check(BigInt(j.eth.fresh.balance_wei) <= amount - relayFee, `the fresh address got ${j.eth.fresh.balance_wei} of the Release log's ${amount} wei`);
   st.replay = ops(`replay ${res.tx_hash}`);
   check(st.replay.reverted && st.replay.nullifier_already_used, `the same release again reverts with NullifierAlreadyUsed() (${st.replay.selector})`);
+  await approveRelayerFees(app, 180000);
+  await openApp(app, "ferrata_bridge_ui");
   await click(app, "header.refresh");
   await idle(app);
   await toTop(app);
@@ -902,6 +925,8 @@ step("positions, registry and privacy after the round trip", async (app) => {
 step("admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui", async (app) => {
   // Reject-only (the vault's revokeFrom): the checkpoint stops counting and finalState returns to the state it was built
   // on; the release already paid stays paid (its nullifier stays used). Within the vault's revokeWindow (1 day here).
+  await approveRelayerFees(app, RESUME_FROM ? 120000 : 3000);   // one still waiting (a resumed relayer asks again) goes first
+  await openApp(app, "ferrata_bridge_ui");
   const before = chain("before the revocation");
   const fin = before.eth.logs.CheckpointFinalized || [];
   check(fin.length === 1, `one finalized checkpoint on the vault (${fin.length})`);
