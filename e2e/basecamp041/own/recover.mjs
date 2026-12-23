@@ -288,6 +288,57 @@ async function relayerSend(app, name, timeout) {
   return signerApprove(app, name, { timeout: 60000 });
 }
 
+// ---- from roundtrip.mjs's run section: reading positions and the registry again, a job's progress ----------------
+// The positions read again (positions.recover) until `ok` holds: the view's call is cut at 20 s, and lez_core first syncs
+// the blocks made since its last read (190 after the fee's proof in bc041-9: "async callMethod timed out", the claim
+// then held as "waiting for the root import"). `ok` answers true, or what it saw.
+async function readPositions(app, ok, what, ms = 900000, button = "positions.recover") {
+  let tries = 0;
+  await waitFor(app, async () => {
+    tries++;
+    await click(app, button);
+    await idle(app);
+    const r = await ok();
+    if (r !== true) throw new Error(`not yet, try ${tries}: ${r} (${await get(app, "lastError")})`);
+  }, ms, what);
+  log({ positions_read: what, tries });
+}
+const depositStates = async (app) => get(app, "positions && positions.deposits ? positions.deposits.map(function (d) { return d.state; }).join(', ') : 'none'");
+
+// The registry read again until the module has answered: the view's call is cut at 20 s, and while lez_core first syncs
+// the zone (its wallet's first open in this Basecamp) the module's reads can take longer ("async callMethod timed out").
+async function readRegistry(app, ready, what) {
+  let tries = 0;
+  await waitFor(app, async () => {
+    tries++;
+    await click(app, "registry.refresh");
+    await idle(app);
+    if ((await get(app, ready)) !== true) throw new Error(`not read yet, try ${tries} (${await get(app, "lastError")})`);
+  }, 600000, what);
+  log({ registry_read: what, tries });
+}
+async function jobOf(app, kind) {
+  await waitFor(app, async () => { if ((await get(app, `${kind}Job !== null`)) !== true) throw new Error(`no ${kind} job: ${await get(app, "lastError")}`); }, 60000, `the ${kind}'s job`);
+  return getJson(app, `${kind}Job`);
+}
+async function jobDone(app, kind) {
+  await waitFor(app, async () => { if ((await get(app, `jobOver(${kind}Job)`)) !== true) throw new Error(await get(app, `${kind}Job.state`)); }, WAIT, `the ${kind}'s job done`);
+  const j = await getJson(app, `${kind}Job`);
+  log({ job_done: kind, id: j.id, state: j.state, elapsed_ms: j.elapsed_ms, proving_ms: j.proving_ms, tx_hash: j.tx_hash, phases: j.phases.map((p) => p.state) });
+  check(j.state === "settled", `the ${kind}'s job ${j.id} settled (${j.state}${j.error ? ": " + j.error : ""}) after ${j.elapsed_ms} ms, its proof ${j.proving_ms} ms`);
+  return j;
+}
+async function whileProving(app, kind, shotName) {
+  await waitFor(app, async () => { const s = await get(app, `${kind}Job ? ${kind}Job.state : ""`); if (s === "" || s === "queued") throw new Error(s); }, 300000, `the ${kind}'s job past queued`);
+  const j = await getJson(app, `${kind}Job`);
+  if (j.state === "proving") {
+    check((await evalIn(app, `${kind}.submit`, "enabled")) === false, `while job ${j.id} proves, the view's ${kind} button is disabled`);
+    await sleep(4000);
+    log({ job_in_progress: kind, id: j.id, text: await evalIn(app, `${kind}.job`, "text") });
+    await shot(app, shotName);
+  } else log({ job_in_progress: kind, id: j.id, state: j.state });
+}
+
 // ---- the network session: what this run adds to roundtrip.mjs's helpers ------------------------------------------------
 // The phrase typed into the view's phrase field one character at a time (the field's own key handler, phraseChar): it
 // never sits in a text property, a log or this test's records.
