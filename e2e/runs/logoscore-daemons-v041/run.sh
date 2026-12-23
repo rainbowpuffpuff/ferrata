@@ -8,7 +8,8 @@
 # port and request rate). Nothing is sent to any public network. Ethereum reaches Logos Core through a stand-in endpoint
 # in front of the fork (chainproxy.py): it serves the captured block by the hash the stand-in light client recorded
 # (anvil's fork mode leaves blocks' state roots zero, so the capture rebuilds the header with the account trie's root)
-# and forwards every other request to anvil unchanged.
+# and the proof the capture took at that block (anvil's later proofs lead to another root), and forwards every other
+# request to anvil unchanged.
 #   A  root import    the relayer module imports the vault's deposit root through lez_core (send_generic_public_transaction
 #                     paid by its own LEZ account, then poll_transaction_status); root(cid, 1) holds it, and the user's
 #                     claim, an independent client reading the zone over the sequencer's RPC, is built on it
@@ -36,7 +37,7 @@
 # only this user reads: the keys this run makes), RISC0_HOME_LEZ, SOCKETS (a short directory: Logos Core's sockets).
 # Keys: the relayer's LEZ seed is random, made here, kept in KEYS and never printed; its public account is recorded. The
 # relayer's Ethereum key is anvil's published dev account 1 (the CI hook's relayer), the watcher's a random key made
-# here; both enter keystore_module through the modules' `custody` as file paths.
+# here; both enter keystore_module through the modules' `custody` as file paths, under a random password made here.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
@@ -295,7 +296,7 @@ begin "Ethereum in Logos Core: eth_rpc_module, keystore and signer roles, the da
 ( umask 077
   cast wallet private-key --mnemonic "$ANVIL_MNEMONIC" --mnemonic-index 1 > "$KEYS/relayer.key"
   cast wallet new | awk '/Private key/ {print $3}' > "$KEYS/watcher.key"
-  printf 'ferrata local run only\n' > "$KEYS/password" )
+  { head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n'; echo; } > "$KEYS/password" )
 [ "$(cast wallet address --private-key "$(cat "$KEYS/relayer.key")")" = "$RELAYER" ] || die "the relayer key is not anvil's account 1"
 WATCHER="$(cast wallet address --private-key "$(cat "$KEYS/watcher.key")")"
 cast rpc anvil_setBalance "$WATCHER" 0x56bc75e2d63100000 --rpc-url "$RPC" > /dev/null || die "anvil_setBalance (watcher)"
@@ -312,19 +313,11 @@ c eth_rpc_module set_chain_config "$CHAIN" "{\"endpoint\":\"$ETH_EP\",\"name\":\
 c eth_rpc_module block_number "$CHAIN" || die "eth_rpc_module block_number"
 c keystore_module configure '{"approvers":["evm_signer_ui"],"custodians":["evm_keystore_ui","ferrata_monitor_module","ferrata_relayer_module"],"managers":["signer_manager_module"]}' || die "keystore_module configure"
 c signer_manager_module configure '{"approvers":["evm_signer_ui"],"custodians":["evm_keystore_ui","ferrata_monitor_module","ferrata_relayer_module"],"signers":["keystore_module"]}' || die "signer_manager_module configure"
-# custody MODULE KEY-FILE: the module's custody, called again (at most 5 times, 2 s apart) only while its unlock answers
-# unknown_account: keystore_module enrols a key it imported with the signer manager in a thread of its own, and an
-# unlock that comes first finds no account (seen on 22 December 2026 in a fresh Logos Core, once in three). A second
-# call finds the key held already and unlocks it.
+# custody MODULE KEY-FILE: the module's custody. It waits itself while keystore_module seals a key it was just given
+# (be29181a). Run 13's modules were built before that: this function then called custody again on `unknown_account`.
 custody() {
-  local i
-  for i in 1 2 3 4 5; do
-    c "$1" custody "{\"key_file\":\"$2\",\"password_file\":\"$KEYS/password\",\"ttl_ms\":43200000}"
-    [ "$(jq -r .verdict <<< "$LAST")" = ok ] && return 0
-    [ "$(jq -r '.step + " " + (.reply.code // "")' <<< "$LAST")" = "unlock unknown_account" ] || return 1
-    say "custody of $1: the unlock found no account yet (call $i); again in 2 s"; sleep 2
-  done
-  return 1
+  c "$1" custody "{\"key_file\":\"$2\",\"password_file\":\"$KEYS/password\",\"ttl_ms\":43200000}"
+  [ "$(jq -r .verdict <<< "$LAST")" = ok ]
 }
 custody ferrata_relayer_module "$KEYS/relayer.key" || die "the relayer's custody: $LAST"
 custody ferrata_monitor_module "$KEYS/watcher.key" || die "the watcher's custody: $LAST"
