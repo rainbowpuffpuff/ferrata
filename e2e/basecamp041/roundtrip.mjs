@@ -836,7 +836,8 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
   // The proof, the hand-over, the relayer's wrap: the relayer's send then waits in the Signer app.
   await waitFor(app, async () => {
     await relayerLines(app);
-    if (has(await get(app, "releaseText"), "Not released")) throw new Error(`stop: ${await get(app, "releaseText")}`);
+    // "Not released" ends the wait (a throw here would only be retried until WAIT): the step then fails on it below.
+    if (has(await get(app, "releaseText"), "Not released")) return;
     if (!(await signerHasRequest(app))) throw new Error(`waiting: ${(await get(app, "approvalText")).slice(0, 120)}`);
   }, WAIT, "the relayer's release send in the Signer app");
   if (has(await get(app, "releaseText"), "Not released")) throw new Error(await get(app, "releaseText"));

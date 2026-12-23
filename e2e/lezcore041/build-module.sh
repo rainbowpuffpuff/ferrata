@@ -46,6 +46,22 @@ run stage env FERRATA_LEZ_TAG="$TAG" FERRATA_COMMIT="$COMMIT" python3 -I "$SRC/m
 run sdk nix build "$BUILDER#rust-sdk-src" -o "$M/logos-rust-sdk-src"
 # The lockfile follows the switched manifests (cargo keeps every version it can).
 run lockfile bash -c "cd '$M/rust-lib' && cargo metadata --format-version 1 > /dev/null && git -C '$REPO' diff --no-index --stat '$REPO/modules/ferrata_bridge_module/rust-lib/Cargo.lock' Cargo.lock || true"
+# ... but not the circuits: left to cargo, risc0-zkvm 3.1.0 takes risc0-circuit-* 4.2.0, whose recursion circuit has another
+# allowed control root than r0vm 3.1.0's (its own Cargo.lock: keccak, recursion and rv32im 4.1.0). A succinct receipt from
+# r0vm 3.1.0 then fails the module's own check, "receipt was produced for a version of the verifier with parameters digest
+# f57f355f... (4.1.0's); expected d6f799c1..." (run bc041-10's release, 23 Dec 2026), and a receipt the module took would be
+# neither the relayer's (ferrata-relayer, 4.1.0) nor the vault's Groth16 verifier's (3.1.0). The composite receipts of LEZ's
+# private transactions are not checked against that root: they passed either way. Pinned to r0vm 3.1.0's circuits.
+pin_circuits() {
+  cd "$M/rust-lib"
+  local c
+  for c in risc0-circuit-recursion risc0-circuit-keccak risc0-circuit-rv32im; do
+    cargo update --offline -p "$c" --precise 4.1.0 || cargo update -p "$c" --precise 4.1.0
+  done
+  grep -A1 -E '^name = "risc0-(circuit-(recursion|keccak|rv32im)|zkvm)"$' Cargo.lock
+  [ "$(grep -A1 -E '^name = "risc0-circuit-(recursion|keccak|rv32im)"$' Cargo.lock | grep -c '^version = "4\.1\.0"$')" = 3 ]
+}
+run pin-circuits pin_circuits
 # -p alone would leave out the feature the root package asks for (resolver 2): named here.
 run native-tests bash -c "cd '$M/rust-lib' && RISC0_DEV_MODE=1 cargo test --release --locked -p ferrata-bridge-calls --features lez-041"
 if [ "${UNTIL:-}" = native-tests ]; then say "stopped after the native tests (UNTIL=native-tests)"; exit 0; fi
