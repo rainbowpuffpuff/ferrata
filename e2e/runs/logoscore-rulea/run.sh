@@ -7,7 +7,7 @@
 # Nothing is sent to a public chain. Ethereum is two private copies of Sepolia (anvil --fork-block-number):
 #   A  before the block that took the first trip's candidate: the relayer finds burns the vault has not counted, the
 #      collector builds the checkpoint's input, the relayer proves it (r0vm its child), wraps it and submits the candidate
-#   B  before the block that finalised it: the wait is over, beacon 0 is recorded and its Echo is on LEZ; the collector
+#   B  before the block that finalised it: the wait is over, a beacon is recorded and its Echo is on LEZ; the collector
 #      builds the second input, the relayer proves, wraps and finalises; then the two releases of that day are paid
 # LEZ and its Bedrock channel are read as they stood then (view.py: the node's kept answers, the blocks from a synced
 # Logos Blockchain node of ours and from LEZ's public RPC). So each input can be compared with the one the public vault's
