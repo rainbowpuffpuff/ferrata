@@ -327,7 +327,9 @@ pub fn channel_key_sets(url: &str, channel: &H32, timeout: Duration) -> Result<V
         .iter()
         .map(|k| k.as_str().context("a key that is not a string")?.parse::<H32>())
         .collect::<Result<Vec<_>>>()?;
-    let posting_timeframe = ch["posting_timeframe"].as_u64().context("no posting_timeframe")? as u32;
+    let posting_timeframe = ch["posting_timeframe"].as_u64().context("no posting_timeframe")?;
+    let posting_timeframe =
+        u32::try_from(posting_timeframe).with_context(|| format!("a posting_timeframe of {posting_timeframe}, above 2^32"))?;
     Ok(vec![KeySet { from_block: 0, keys, posting_timeframe }])
 }
 
@@ -496,6 +498,75 @@ mod tests {
         let src = source("f", 1, 0);
         let mut node = Node::new(SEARCH + 50, 40, 0);
         assert_eq!(view(&src, &mut node).unwrap().final_height, 40);
+    }
+
+    /// The view `lez_core` gives goes through the founding-committee rule as any node's view does (ADR 0068,
+    /// `--founding-committee`): its key set is the channel's live one, read beside `lez_core`. A candidate that names the
+    /// vault's founding committee passes while the channel has every key of it and its posting timeframe; one key dropped,
+    /// or another timeframe, cancels it; the live committee stays acceptable and a third does not.
+    #[test]
+    fn a_lez_core_view_goes_through_the_founding_committee_rule() {
+        use crate::check::{audit_finalized, evaluate, evaluate_with, Candidate, Policy, Reason, Rule, Verdict};
+        let k = |i: u8| H32([i + 1; 32]);
+        let founding = KeySet { from_block: 0, keys: (0..4).map(k).collect(), posting_timeframe: 300 };
+        let src = source("founding", 3, 0);
+        let view_with = |keys: Vec<H32>, posting_timeframe: u32| {
+            let mut node = Node::new(40, 30, 0);
+            let mut lez = |m: &str, a: &Value| node.call(m, a);
+            let mut key_sets =
+                |_: &LezCoreSource| Ok(vec![KeySet { from_block: 0, keys: keys.clone(), posting_timeframe }]);
+            src.read_with(Reader { lez: &mut lez, key_sets: &mut key_sets }, Duration::from_secs(30)).unwrap()
+        };
+        let b = Policy { rule: Rule::B, turn_seconds: 0, b_lag_grace: 300, delta_g: 7200, margin: 120 };
+        let now = 1_000_000;
+        let cand = |n: u32, t: u32, tip_hash: H32| Candidate {
+            new_state: H32([0xaa; 32]),
+            parent_state: H32::default(),
+            burn_root: H32::default(),
+            burn_count: 0,
+            imported_leaf_count: 0,
+            sunset: false,
+            delta_at_submit: 3600,
+            tip_id: 25,
+            tip_hash,
+            n,
+            t,
+            submitted_at: now,
+        };
+        let one = |v: &NodeView| vec![v.clone()];
+        let grown = view_with((0..6).map(k).collect(), 300);
+        assert_eq!(grown.live_key_set(25).map(|s| (s.n(), s.t())), Some((6, 4)));
+        let c = cand(4, 3, h(25, 0));
+        // By the live set alone the founding committee's candidate is cancelled; with the rule it passes.
+        assert!(matches!(
+            evaluate(&b, &c, &one(&grown), now),
+            Verdict::Cancel { reason: Reason::KeySetNotLive { live_n: 6, candidate_n: 4, .. } }
+        ));
+        assert_eq!(evaluate_with(&b, Some(&founding), &c, &one(&grown), now), Verdict::Pass);
+        assert_eq!(audit_finalized(Some(&founding), &c, &one(&grown), now), None);
+        assert!(audit_finalized(None, &c, &one(&grown), now).is_some());
+        assert_eq!(evaluate_with(&b, Some(&founding), &cand(6, 4, h(25, 0)), &one(&grown), now), Verdict::Pass);
+        assert!(matches!(
+            evaluate_with(&b, Some(&founding), &cand(5, 4, h(25, 0)), &one(&grown), now),
+            Verdict::Cancel { reason: Reason::KeySetNotLive { .. } }
+        ));
+        // Another block at the tip is a conflict, under the founding committee too.
+        assert!(matches!(
+            evaluate_with(&b, Some(&founding), &cand(4, 3, h(25, 9)), &one(&grown), now),
+            Verdict::Cancel { reason: Reason::TipConflict { .. } }
+        ));
+        // A founding key the channel dropped, or another posting timeframe, ends it.
+        let dropped = view_with(vec![k(0), k(1), k(3), k(4), k(5)], 300);
+        assert!(matches!(
+            evaluate_with(&b, Some(&founding), &c, &one(&dropped), now),
+            Verdict::Cancel { reason: Reason::FoundingKeyNotLive { key, .. } } if key == k(2)
+        ));
+        assert!(audit_finalized(Some(&founding), &c, &one(&dropped), now).is_some());
+        let retimed = view_with((0..6).map(k).collect(), 900);
+        assert!(matches!(
+            evaluate_with(&b, Some(&founding), &c, &one(&retimed), now),
+            Verdict::Cancel { reason: Reason::FoundingTimeframeNotLive { live: 900, founding: 300, .. } }
+        ));
     }
 
     #[test]

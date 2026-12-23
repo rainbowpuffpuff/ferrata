@@ -119,7 +119,8 @@ w("- **The committee is the zone's 4 founding channel keys, with threshold t = 3
 w("- **It uses the channel's creation configuration, not the live one.** The live configuration has 5 keys (t = 4). "
   "Its fifth key, `431e4ff1…`, inscribed nothing in this run's scan, from LEZ 21826 on. Under the live set, rule (A) "
   "would refuse every tip. That was the owner's decision before the vault was deployed (run022, "
-  "`out/run022/NEEDS-OWNER.md` §1). The vault's lezConfigId pins this set. The builder refuses any span that contains a "
+  "`out/run022/NEEDS-OWNER.md` §1). The vault's genesis state binds this set (corrected on 22 December 2026: this line "
+  "first named its lezConfigId). The builder refuses any span that contains a "
   "configuration change, and the driver watched for one during the wait (`reads/watch.log`).")
 w("- **No key of ours can release anything.** A release needs a seal of the release guest over a burn root of a "
   "finalised checkpoint. A checkpoint is finalised only by two proofs over the zone's blocks under those channel "

@@ -1,0 +1,13 @@
+01-deposit	exit 0
+02-scan	exit 0
+03-claim-held	exit 1
+04-claim-opt-out	exit 1
+05-claim-dev-receipt	exit 1
+06-claim	exit 0
+07-recover	exit 0
+08-burn-dry-run	exit 0
+09-burn-dry-run-opt-out	exit 0
+10-burn-no-drop	exit 1
+11-burn	exit 0
+12-recover	exit 0
+13-burn-dry-run	exit 0

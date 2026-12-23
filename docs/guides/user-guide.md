@@ -198,10 +198,10 @@ The relayer daemon sends that sealed credit, and the `ferrata` tool's claim asks
 relayer the network publishes at its sequencer's origin (`/relayer/gas-drop`), or one you name (`--gas-drop-inbox`); the
 same drop's remainder pays a later private burn's fee. The claim names that relayer, so it is paid the deposit's
 registered relay fee (the same amount whoever is named). Only a network that publishes no relayer (an answer 404 or 410)
-leaves the fee to your own account; any other answer stops the claim until you add `--no-gas-drop` (run on LEZ
-v0.4.0-rc1's sequencer with dev-mode proofs, `e2e/runs/seqnet-gasdrop-4/`; not yet deployed on the test network). Where
-no relayer is published, or in the mini-app, a first claim still needs native LEZ from elsewhere: a correlation the
-client states ([`bridge.md`](../design/bridge.md) §6).
+leaves the fee to your own account; any other answer stops the claim until you add `--no-gas-drop` (run on LEZ v0.4.1's
+sequencer with real proofs, `e2e/runs/tool-gasdrop-v041-1/`; not yet deployed on the test network). The mini-app asks
+the same relayer by default. Where no relayer is published, a first claim still needs native LEZ from elsewhere: a
+correlation the client states ([`bridge.md`](../design/bridge.md) §6).
 
 **A refused claim changes nothing** and the deposit stays claimable (R.1): a refusal reverts the whole
 LEZ transaction, and a private claim that fails produces no receipt and no transaction
@@ -571,8 +571,8 @@ end-to-end test, which CI runs on every push (row 84).
 
 - a wallet integration beyond the mini-app; the anonymity-set view in a wallet (the `ferrata` tool shows it, §9);
 - a gas-drop relayer on the test network we run (its deploy is written out for the owner): the `ferrata` tool's and
-  the mini-app's private claims and burns ask the network's relayer by default (EVIDENCE rows 258, 345; the mini-app's
-  on LEZ v0.4.1 with real proofs), and where the network publishes none your own private account pays the LEZ fee;
+  the mini-app's private claims and burns ask the network's relayer by default (EVIDENCE rows 345, 359: LEZ v0.4.1, real
+  proofs), and where the network publishes none your own private account pays the LEZ fee;
 - the relayer's root imports on a running LEZ sequencer through its Logos module (the standalone daemon ran them:
   `e2e/runs/seqnet-robust-1/`; the module's ran on the mini-app's devnet: rows 106, 107);
 - a transfer that credits a private recipient privately (transfers between holders are built: rows 74, 75); the

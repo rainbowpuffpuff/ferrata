@@ -1,0 +1,69 @@
+# web/depositor with the real MetaMask extension, against a local anvil (chain id 31337)
+# run of 2026-12-22 (UTC); page web/depositor/index.html served by web/depositor/serve.py at http://127.0.0.1:18646/
+# MetaMask 13.61.1, its GitHub release for Chrome, SHA-256 8ca334c5d086f2b269c7f7f820b90ce631282d1074780127b0a06c673f3b3d1c
+# vault 0xd13ff7e92b58c0b221a612abbd33960e6f2d4d72, test token 0xa19dd5de999cc9976e5e6fd390b31bb6e75d0890; the wallet: anvil's and hardhat's public test phrase, account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+# the node holds no key of that account (eth_accounts): only MetaMask can sign for it
+# Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.0.0 Safari/537.36
+# the wallet says it is MetaMask/v13.61.1
+
+(1) connect on Ethereum mainnet; the ticket is for another chain
+    ok: 1: MetaMask asks its user whether this page may connect
+    screenshot: metamask-2026-12-22-connect.png
+    ok: 1: connected
+    ok: 1: the page names the account and chain 1
+    ok: 1: refused: the wallet is on another chain; nothing sent
+
+(2) the page asks MetaMask to switch
+    ok: 2: the button names the ticket's chain
+    ok: 2: MetaMask asks its user about the network for this page
+    ok: 2: switched, and the ticket checked again by itself
+    ok: 2: the summary stands, and the connection line names the new chain
+
+(3) an ETH deposit signed by MetaMask
+    ok: 3: the page accepts the ticket
+    ok: 3: the page's summary shows the calldata
+    ok: 3: MetaMask shows the vault (0xD13…0E6F2D4D72), 0.1001 ETH, the network and the page's address
+    ok: 3: MetaMask shows exactly the page's calldata
+    screenshot: metamask-2026-12-22-deposit.png
+    ok: 3: confirmed in MetaMask; the page reads its receipt
+    ok: 3: the page shows leaf index 0, its commitment and depositor checked
+    ok: 3: the vault's Deposit event is the ticket's
+    ok: 3: the mined transaction's signature recovers to the wallet's account
+    deposit tx 0xc666d8e005533302e7094fedbee04ca5ae3ae18a50c5bf389fe8100d260b94ef
+    raw, as MetaMask signed it: 0x02f8da827a6980844b46e557844b46e55783031caa94d13ff7e92b58c0b221a612abbd33960e6f2d4d72880163a06b6e044000b864f7edb85700000000000000000000000000000000000000000000000000000000000000005313ce75836a33254a757fdcec7cab0178201ec1c905468d426ee6a28d4ec5e70000000000000000000000000000000000000000000000000000000000000000c001a0acf1ca96d85443cdad63e51562edf99fe585af1cbfc7cbde38583c6b7fe98e9da0261be3a6b45066d38dc70e96e91c861d9f054d4df1e3201c96ae65a812cc5a9d
+
+(4) an ERC-20 deposit: the approval, then the deposit
+    ok: 4: the page accepts the ticket
+    ok: 4: MetaMask asks for a spending cap of 1.01, exactly the total, for the vault
+    screenshot: metamask-2026-12-22-approve.png
+    ok: 4: the allowance on the chain is exactly the total
+    ok: 4: MetaMask shows exactly the page's calldata
+    ok: 4: confirmed; the page reads its receipt
+    ok: 4: the vault's Deposit event is the ticket's, 1 TUSD at index 1
+    ok: 4: signed by the wallet's account; the allowance is spent to 0
+    deposit tx 0x3d0500c06e01e864c6dedc6f91c62080aac56b7259276ddc346857d7afda63da
+
+(5) the user cancels in MetaMask
+    ok: 5: the page accepts the ticket
+    ok: 5: the page says so, and that nothing was sent
+    ok: 5: no transaction: three in all (a deposit, an approval, a deposit)
+    ok: 5: no script error in the page ([])
+
+(6) a new wallet; MetaMask adds the network on this page's own request, then refuses its transactions
+    ok: 6: connected on mainnet
+    ok: 6: the page accepts the ticket: MetaMask lists the account
+    ok: 6: MetaMask refuses (4100); the page says to press Connect again
+    ok: 6: Connect, pressed again: MetaMask asks its user
+    ok: 6: connected again
+    ok: 6: the page accepts the ticket
+    ok: 6: the page's summary shows the calldata
+    ok: 6: MetaMask shows the vault (0xD13…0E6F2D4D72), 0.1001 ETH, the network and the page's address
+    ok: 6: MetaMask shows exactly the page's calldata
+    ok: 6: confirmed in MetaMask; the page reads its receipt
+    ok: 6: the page shows leaf index 2, its commitment and depositor checked
+    ok: 6: the vault's Deposit event is the ticket's
+    ok: 6: the mined transaction's signature recovers to the wallet's account
+    deposit tx 0x4787764785fab2b22bf755863920111766d7368b469b53c6bf296e518971d388
+    raw, as MetaMask signed it: 0x02f8da827a690384462659068446265906830219d094d13ff7e92b58c0b221a612abbd33960e6f2d4d72880163a06b6e044000b864f7edb85700000000000000000000000000000000000000000000000000000000000000006eb07713402696432b95991eb0d02b921cd6e266316b179344ee5cee43f206350000000000000000000000000000000000000000000000000000000000000002c001a065b58d82e939c522e11794187b4bd42ac224f62e83f2e86b18c4e3f517c14e70a00e32df883b82926a0477c1a63a4d4021e3c4e9ce951a29fe0389a99cd8df76b9
+
+all 6 case groups passed

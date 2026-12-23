@@ -1,0 +1,152 @@
+{
+ "metamask": "MetaMask 13.61.1, metamask-chrome-13.61.1.zip, SHA-256 8ca334c5d086f2b269c7f7f820b90ce631282d1074780127b0a06c673f3b3d1c",
+ "chain": "a local anvil, chain id 31337",
+ "passed": 22,
+ "failed": 0,
+ "metamask_asked": [
+  {
+   "on": "Connect",
+   "asked": "127.0.0.1 / Connect this website with MetaMask / Account / Account 1 / Permissions / See addresses, balances, and activity / Send requests for transactions / Cannot move funds without your permission / Cancel / Connect"
+  },
+  {
+   "on": "Connect: the network",
+   "asked": "Add Local anvil / A site is suggesting additional network details. / Request from / 127.0.0.1:18650 / Network / L / Local anvil / RPC / 127.0.0.1:18645 / Beware of network scams and security risks. / Cancel / Confirm"
+  },
+  {
+   "on": "Connect: the account on that network",
+   "asked": "127.0.0.1 / Connect this website with MetaMask / Account / Account 1 / Permissions / See addresses, balances, and activity / Send requests for transactions / Cannot move funds without your permission / Cancel / Connect"
+  },
+  {
+   "on": "the ETH deposit",
+   "asked": "Account 1 / Security check unavailable / We couldn't complete this safety check. Continue only if you trust the site and addresses involved. / Powered by Blockaid / Transaction request / Estimated changes / Unavailable /"
+  },
+  {
+   "on": "the approval",
+   "asked": "Account 1 / Security check unavailable / We couldn't complete this safety check. Continue only if you trust the site and addresses involved. / Powered by Blockaid / Spending cap request / This site wants permission to wi"
+  },
+  {
+   "on": "the token deposit",
+   "asked": "Account 1 / Security check unavailable / We couldn't complete this safety check. Continue only if you trust the site and addresses involved. / Powered by Blockaid / Transaction request / Estimated changes / Unavailable /"
+  },
+  {
+   "on": "a deposit declined",
+   "asked": "Account 1 / Security check unavailable / We couldn't complete this safety check. Continue only if you trust the site and addresses involved. / Powered by Blockaid / Transaction request / Estimated changes / Unavailable /"
+  },
+  {
+   "on": "Connect, once more",
+   "asked": "127.0.0.1 / Connect this website with MetaMask / Account / Account 1 / Permissions / See addresses, balances, and activity / Send requests for transactions / Cannot move funds without your permission / Cancel / Connect"
+  }
+ ],
+ "checks": [
+  {
+   "check": "the wallet in the page is MetaMask itself",
+   "ok": true,
+   "detail": "MetaMask/v13.61.1"
+  },
+  {
+   "check": "the node holds no key of MetaMask's account",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "MetaMask asks whether this page may connect",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "MetaMask asks whether to add the vault's network",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "MetaMask asks once more, for the account on the network just added",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "connected, on the vault's chain",
+   "ok": true,
+   "detail": "Connected 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 on chain 31337; your next deposit index j = 0."
+  },
+  {
+   "check": "the review's C is the ferrata tool's for this phrase, account and index",
+   "ok": true,
+   "detail": "0xd00585f29271beca3d3a480c78f293ba785b8ea540b3de6f1b31f8bf55f4c0f4"
+  },
+  {
+   "check": "MetaMask shows the vault, 0.1001 ETH and the network",
+   "ok": true,
+   "detail": "0xD13\u20260E6F2D4D72"
+  },
+  {
+   "check": "MetaMask shows exactly the reviewed calldata, C in it",
+   "ok": true,
+   "detail": "0xf7edb8570000000000000000000000000000000000000000000000000000000000000000d00585f29271beca3d3a480c78f293ba785b8ea540b3de6f1b31f8bf55f4c0f40000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "check": "MetaMask signed it, and the page checked the mined Deposit event",
+   "ok": true,
+   "detail": "Deposited: leaf 0 in block 12 (0xba8c4c9f8d01c03e5327b16d4e0bb139268c315ec06fbb05af696187a27b65c7). Next: the claim on LEZ, once the zone imports the vault's deposits."
+  },
+  {
+   "check": "the mined transaction's signature is MetaMask's account's",
+   "ok": true,
+   "detail": "0xba8c4c9f8d01c03e5327b16d4e0bb139268c315ec06fbb05af696187a27b65c7"
+  },
+  {
+   "check": "the token's review: C for index 1, and a separate approval of exactly the total",
+   "ok": true,
+   "detail": "first a separate transaction approving the vault for exactly 1.01 TUSD, then the deposit"
+  },
+  {
+   "check": "MetaMask asks for a spending cap of exactly the total, for the vault",
+   "ok": true,
+   "detail": "1.01"
+  },
+  {
+   "check": "MetaMask shows exactly the reviewed calldata, C in it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "MetaMask signed both, and the page checked the mined Deposit event",
+   "ok": true,
+   "detail": "Deposited: leaf 1 in block 14 (0x96a2599fe832d055ce5d86148d838c6b49714d1bb51b29709f3608d4b6a67eba). Next: the claim on LEZ, once the zone imports the vault's deposits."
+  },
+  {
+   "check": "the mined transaction's signature is MetaMask's account's",
+   "ok": true,
+   "detail": "0x96a2599fe832d055ce5d86148d838c6b49714d1bb51b29709f3608d4b6a67eba"
+  },
+  {
+   "check": "the vault logged both commitments for that account",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "declined in MetaMask: the page says so",
+   "ok": true,
+   "detail": "You declined it in your browser wallet, so it was not sent."
+  },
+  {
+   "check": "three transactions in all: a deposit, an approval, a deposit",
+   "ok": true,
+   "detail": "3"
+  },
+  {
+   "check": "Connect pressed once more: MetaMask asks its user again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "still connected",
+   "ok": true,
+   "detail": "Connected 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 on chain 31337; your next deposit index j = 2."
+  },
+  {
+   "check": "no script error in the page",
+   "ok": true,
+   "detail": "[]"
+  }
+ ]
+}

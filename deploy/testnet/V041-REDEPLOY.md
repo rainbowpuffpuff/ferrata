@@ -658,11 +658,11 @@ tree, and what is still the operator’s:
   One check the mode does not make either way: its
   `bridge-binaries` gate does not check that the staged `crown-driver` and `ferrata-relayer` are the v0.4.1 builds
   (§2.3 names the two and what would check them; only the operator’s pins do today).
-- **The v0.4.1 attest run and fork rehearsal are recorded; neither job has run on GitHub.**
+- **The v0.4.1 attest run and fork rehearsal are recorded.**
   `e2e/runs/ci-sequencer-attest-v041/` is CI’s `sequencer-attest-v041` job, its commands run on the build machine
   (1 December 2026; §2.0’s `private-attest` gate passes on it), and `vault/results/fork-rehearsal-v041-f1/` is the
   v0.4.0 redeploy’s recipe with the v0.4.1 zone round trip as its fixture (§2.0’s `post-f1-rehearsal` gate passes on
-  it). The CI jobs stay informational until a GitHub run of them passes (below).
+  it). GitHub runs the CI jobs too (below).
 - **The host’s install path and its tag-gated tools take v0.4.1.** `install.sh` (the host’s tag record, the
   gateway’s `FERRATA_LEZ_TAG` line, the `payer.key.tag` markers), `deploy.sh bundle`, `deploy-programs.sh` (this
   tree’s v0.4.1 bridge, not rc3’s B1, and the loader caps checked before anything is paid), `install-bridge.sh`,
@@ -687,9 +687,10 @@ tree, and what is still the operator’s:
   a v0.4.1 sequencer as the host runs them, the published-account sweep, the gas drop, the explorer’s recursion
   fallback, and `ferrata-status`/`ferrata-bridge-identity` against v0.4.1’s blocks.
 - **CI on GitHub.** The v0.4.1 jobs (ci.yml's `lez-041`, `lez-041-privacy`, `lez-041-guests`; sequencer.yml's
-  `sequencer-zone-v041`, `sequencer-attest-v041`, `sequencer-roundtrip-v041`) are `continue-on-error`
-  (informational): no GitHub run of them has passed; `scripts/verify.py lez041-image-ids`, `lez041-selector` and
-  `lez041-catalogue` pass offline on this tree.
+  `sequencer-zone-v041`, `sequencer-attest-v041`, `sequencer-roundtrip-v041`) gate since 23 December 2026: GitHub
+  passed ci.yml's in every recorded run since 2 December and sequencer.yml's in every one since 21 December
+  (`docs/port-v0.4.0/ci-*/run.json`); `scripts/verify.py lez041-image-ids`, `lez041-selector` and `lez041-catalogue`
+  pass offline on this tree.
 - [`V041-LIVE-ROUNDTRIP.md`](V041-LIVE-ROUNDTRIP.md) (`V040-LIVE-ROUNDTRIP.md`’s v0.4.1 deltas) is in the tree, its
   shell tested (`deploy/testnet/tests/test_live_roundtrip_v041.py`); it has never been run on a v0.4.1 network.
 - The runbook itself has never been executed; only its pins are tested

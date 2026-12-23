@@ -1,7 +1,7 @@
 # Pull request text for logos-co/logos-evm-beacon-api-module (not opened)
 
-For the owner to open, against `main` (`d0ac27d` on 27 November 2026; the patch was made on `aca138e` and applies to
-both). The patch is [`beacon_api_module-aca138e-verify-checkpoint.patch`](beacon_api_module-aca138e-verify-checkpoint.patch).
+For the owner to open, against `main` (`5914fdbb`, 0.2.1, on 22 December 2026; the patch was made on `aca138e` and applies
+to both). The patch is [`beacon_api_module-aca138e-verify-checkpoint.patch`](beacon_api_module-aca138e-verify-checkpoint.patch).
 
 ---
 
@@ -50,8 +50,9 @@ agreeing; another block at the slot, not finalized, another genesis, each one ba
 ids of one endpoint counted once and an unreachable provider not counted; plain-http agreement not counted by default;
 a provider without the root's slot disagrees and `min_providers: 0` is taken as 1).
 
-Tested: `cargo test --no-default-features` in `rust-lib/`, 34 passed (29 existing, 5 new) and one ignored,
+Tested on `5914fdbb`: `cargo test --no-default-features` in `rust-lib/`, 34 passed (29 existing, 5 new) and one ignored,
 `verify_checkpoint_live`, which asks the providers named in the environment (`BEACON_LIVE_PROVIDERS`, `BEACON_LIVE_ROOT`,
-`BEACON_LIVE_GVR`); run on 27 November 2026 against three https Sepolia providers of three operators and the
-plain-http Nimbus one: `ok`, 3 counted, Nimbus asked and not counted. Not tested here: the module builder's build of
-the glue and a call through `logosctl`.
+`BEACON_LIVE_GVR`). The module built with `nix build .#lgx` (x86_64-linux), installed and loaded in a headless Logos Core
+and called with `logosctl` on 22 December 2026, for a finalized Sepolia block: `ok` with three https providers of three
+operators added or built in, 3 counted, the plain-http Nimbus one asked and not counted; `failed` with the built-in
+providers alone, with another root, and with mainnet's `genesis_validators_root`.

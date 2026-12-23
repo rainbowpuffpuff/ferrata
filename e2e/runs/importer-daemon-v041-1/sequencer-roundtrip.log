@@ -1,0 +1,51 @@
+[15:22:04] == run: LEZ v0.4.1's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[15:22:04] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/importer-daemon-v041-1/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343), pid 24321, RPC 127.0.0.1:3171
+   head block 1, 3 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3171 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (15:22:08)
+[hook 15:22:08] == anvil (no fork)
+[hook 15:22:10] ok: anvil (no fork): anvil Version:, chain id 11155111, a block every 12 s, no fork
+[hook 15:22:10] == zone: programs and the stand-in instance
+[hook 15:23:17] ok: zone: programs and the stand-in instance: attestation program 0x2a01b42b09… and bridge program 0xb6cafbf73b… deployed through LEZ's loader; stand-in instance 0xb3bd7fedbc… (bootstrap slot 11845696); zone tip 23
+[hook 15:23:17] == vault deployed on the fork
+[hook 15:24:50] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 15:24:50] == deposit 1 and the operator (no ImportRoot)
+[hook 15:25:31] ok: deposit 1 and the operator (no ImportRoot): deposit 1 on anvil; the stand-in committee's record of its block, Init and Register applied (bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count))
+[hook 15:25:31] == the importer's LEZ account
+[hook 15:25:36] ok: the importer's LEZ account: the importer's public account 0xe92bd044e51f2dbbce05100b2264b2580d469f8eb34cd1352353dab883414206 funded (3000000000000 native LEZ) from the zone's genesis faucet
+[hook 15:25:36] == the importer as a daemon
+[hook 15:25:38] phase: daemon start
+[hook 15:42:36] phase: deposit 2 and its record
+[hook 15:59:16] phase: deposit 3 and its record
+[hook 16:16:03] phase: deposit 4 and its record
+[hook 16:33:04] phase: deposit 5 and its record
+[hook 16:49:37] phase: deposit 6 and its record
+[hook 17:06:08] phase: deposit 7 and its record
+[hook 17:23:02] phase: deposit 8 and its record
+[hook 17:39:11] phase: deposit 9 and its record
+[hook 17:40:41] phase: daemon stop (SIGTERM)
+[hook 17:40:41] phase: daemon stopped
+[hook 17:40:43] ok: the importer as a daemon: 8 more deposits and records in 135 min; the daemon imported 8 roots; stopped by SIGTERM: {"event":"stop","reason":"SIGTERM","rounds":615,"t":1797961241}
+<repo>/lez/live/run-live.sh: line 444: <scratch>/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-12-22T15:22:05Z, finished 2026-12-22T17:40:44Z (UTC); exit status of the phases: 0
+- phases: hook
+- LEZ: v0.4.1, commit 347821138182b9daf09b5a8472ef003d959f51b2, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at 9ab3f4932e504ced5d24a640d5e434fbb7a18e4b (uncommitted paths: 11)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4, scripted sha256 23e910c6d450daed22b23559fcc2cd404837a8b39da85ed1556e181995ae5679
+- machine: 20 CPUs visible, Intel(R) Core(TM) Ultra 7 265KF, 126 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3171, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18171
+- last block: 2772; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/importer-daemon-v041-1/zone
+[17:40:45] run done at 138 min

@@ -63,20 +63,27 @@ verdict **ok**, 3 counted, each at slot 11,562,112 with finalized slot 11,671,64
 the command). Nimbus's Sepolia host did not answer over https that day. The live run used the patch before the evening's two
 fixes (a missing slot, `min_providers` 0); both only add refusals, and every provider gave the root's slot.
 
-## What RFP-021 F.9 still lacks after `beacon_api_module` (27 November 2026)
+**In a headless Logos Core** (a Linux PC of ours, 22 December 2026, 21:46Z; reads only): the patch applied with `git
+apply` to upstream's newest commit, `5914fdbb` (0.2.1; since `aca138e` only its version and `docs/specs.md` changed), the
+module built by its own flake into its `.lgx`, installed and loaded in a headless Logos Core and called with `logosctl`.
+For the checkpoint our instance on LEZ's public testnet was initialised from (`0x7862f04d…f944`, slot 11,824,448):
+**ok**, Lodestar, publicnode and ethPandaOps over https agree and are counted, Nimbus's plain-http provider agrees and is
+not counted. Refused, each `failed`: the same root asked of the module's two built-in providers alone (1 of 3 needed), the
+root with its last digit changed, and the root under mainnet's `genesis_validators_root` (0 of 3, every provider
+disagrees). [`in-logos-core.sh`](in-logos-core.sh) does all of it; the record is
+[`results/in-logos-core-2026-12-22/`](results/in-logos-core-2026-12-22/README.md). The crate's own tests on that commit
+with the patch: 34 passed, the live one ignored.
+
+## What RFP-021 F.9 still lacks after `beacon_api_module` (22 December 2026)
 
 1. **Logos's module has no such method.** Nothing was sent upstream; the pull request's text is ready in
    [`PR-beacon_api_module.md`](PR-beacon_api_module.md), for the owner to open (the patch above is its content).
-2. **The method has not run inside a Logos Core.** It has run against public providers, as a crate test (above). Its
-   glue (`src/glue.rs`) is compiled only by the module builder,
-   which has not been run on the patched module: no `.lgx` of it was built, loaded or called with `logosctl`. What did
-   run in a headless Logos Core is our own module's `verify_checkpoint`, its beacon reads through
-   `beacon_api_module.raw_get` (EVIDENCE row 196).
-3. **The module's built-in providers cannot pass the check alone.** Version 0.2.0 seeds, for Sepolia, one https
+   Until 22 December the method had not run inside a Logos Core either; it has since (above, EVIDENCE row 357).
+2. **The module's built-in providers cannot pass the check alone.** Versions 0.2.0 and 0.2.1 seed, for Sepolia, one https
    provider (`lodestar`) and one plain-http (`nimbus-unstable`); for mainnet, one https (`lodestar`) and two plain-http
    (`nimbus-testing`, `nimbus-unstable`, one operator); `rust-lib/src/beacon.rs`, `DEFAULT_PROVIDERS`. With the
    default quorum of three agreeing https hosts, a caller must first add providers (`add_provider`), ideally of
    distinct operators; the pull request's text says so, and the defaults are the module owners' to change.
-4. **The instance's own parts stay ours.** The configuration, the instance id, the bootstrap's committee branch and
+3. **The instance's own parts stay ours.** The configuration, the instance id, the bootstrap's committee branch and
    `KeyValidate` need the attestation program's wire format, which an Ethereum module should not know:
    `ferrata_attest_module.verify_checkpoint` does them, and calls this check for the root.

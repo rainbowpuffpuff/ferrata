@@ -14,13 +14,16 @@ name: sequencer
 #                        3.1.0), then the standalone sequencer with LEZ's sealed wallet (a transfer and its receipt) and
 #                        a node with four sequencers and their committee's parameter vote (checkpoint/attestor/zone-v040.sh).
 #   sequencer-roundtrip-v040  sequencer-roundtrip's round trip with the v0.4.0 `ferrata` tool on LEZ v0.4.0's own
-#                        standalone sequencer (cli/v040/ci-roundtrip.sh); shown, not gating, until a run of it passes.
+#                        standalone sequencer (cli/v040/ci-roundtrip.sh);
+#   sequencer-attest-v041, sequencer-zone-v041, sequencer-roundtrip-v041  the same three on LEZ v0.4.1, the release LEZ's
+#                        public testnet runs.
 # The three v0.4.0 jobs ran beside rc3's with `continue-on-error` (their result shown, a failure not failing the
 # workflow; rc3 is what the test network runs). A job loses it once a run of it passes exactly as it is written here, on
 # a tree whose files the job reads equal this one's (verify.py lez040-ci-gates holds that). sequencer-zone-v040 and
 # sequencer-attest-v040 gate since the integration: every step of each passed on a build box at 61d40bde
 # (e2e/runs/ci-zone-v040-gate-2/, e2e/runs/ci-sequencer-attest-v040-gate-2/; `verify.py lez040-run-ci-zone-gate
-# lez040-run-sequencer-attest-gate`). sequencer-roundtrip-v040, the clients piece's, has had no such run and keeps it.
+# lez040-run-sequencer-attest-gate`). sequencer-roundtrip-v040 and the three v0.4.1 jobs gate since 23 December 2026:
+# GitHub passed all four in every recorded run since 21 December (docs/port-v0.4.0/ci-seq-3ddf5c24/ the first).
 # GitHub ran all three at 82594a81, every step passing (run 46193311538, docs/port-v0.4.0/ci-seq-82594a81/; verify.py
 # lez040-run-ci); on its 4-core runner one real LEZ proof took 2,927 s (run 45333224944).
 # Each job's data is fetched when it runs, so a run is never a replay that ages out of the attestation program's
@@ -273,10 +276,9 @@ jobs:
 
   # LEZ v0.4.1's twin of sequencer-attest-v040 (scripts/ci/sequencer-attest.sh with FERRATA_CI_LEZ_TAG=v0.4.1: v0.4.0's
   # generation, and stage check also holds the record to v0.4.1's commit, the channel id the driver replayed genesis in
-  # and a getZoneId call in the private transcript, LEZ #1168). Informational (continue-on-error) until a run passes.
+  # and a getZoneId call in the private transcript, LEZ #1168).
   sequencer-attest-v041:
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       FERRATA_CI_LEZ_TAG: v0.4.1
       FERRATA_RUSTC_CACHE: sccache
@@ -454,11 +456,10 @@ jobs:
   # sequencer-zone-v040's steps on LEZ v0.4.1 (released 30 November 2026, docs/port-v0.4.1.md): its bundle
   # (zone-bundle.sh v0.4.1: LEZ v0.4.1's binaries, the Logos Blockchain 0.4.0 node its resolver fetches), the standalone
   # sequencer with LEZ's sealed wallet and the four sequencers' parameter vote (zone-v040.sh with the v0.4.1 tree), the
-  # records checked and uploaded. Informational (job-level continue-on-error) until a GitHub run of it passes.
+  # records checked and uploaded.
   sequencer-zone-v041:
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    continue-on-error: true
     env:
       # No step here reads it: sequencer-roundtrip-v041's job env has it, and the two jobs build LEZ v0.4.1's bundle
       # under one key only if they build it alike (scripts/ci/artifact_cache.py compares the jobs' env).
@@ -548,12 +549,10 @@ jobs:
   # sequencer-roundtrip builds them, and, where the tree has them, the core piece's v0.4.0 checkpoint (ci_zone_040 and
   # the rule (B) guest checkpoint_b_lez040): with them the round trip goes on to the `ferrata` tool's release, as
   # e2e/runs/v040-roundtrip-2 ran on a laptop (without them it stops at the checkpoint journal, e2e/runs/v040-roundtrip-1).
-  # Shown, not gating: remove continue-on-error once a run passes here. Sizes: the bundle's build as
-  # sequencer-zone-v040's, the tools about 2 h uncached on this runner class (estimated, not yet run here), the round trip
-  # itself 3 min on a laptop.
+  # Sizes: the bundle's build as sequencer-zone-v040's, the tools about 2 h uncached on this runner class (estimated), the
+  # round trip itself 3 min on a laptop.
   sequencer-roundtrip-v040:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 355
     env:
       FERRATA_RUSTC_CACHE: sccache
@@ -666,10 +665,9 @@ jobs:
 
   # LEZ v0.4.1's twin of sequencer-roundtrip-v040 (cli/v040/ci-roundtrip.sh with FERRATA_CI_LEZ_TAG=v0.4.1: the v0.4.1
   # bundle, tools built with lez-select.sh v0.4.1 and the CLI's lez-041 feature, ci_zone_041 and the post-F-1 rule (B)
-  # guest). Informational (continue-on-error) until a run passes.
+  # guest).
   sequencer-roundtrip-v041:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 355
     env:
       FERRATA_CI_LEZ_TAG: v0.4.1

@@ -350,6 +350,18 @@ impl CustodyRequest {
     }
 }
 
+/// `unlock`'s answer while the keystore seals a wallet it was just given. It does so in its own thread, once the signer
+/// manager has the wallet, and puts the key that opens the wallet's records in place only after writing them
+/// (logos-evm-keystore-module e83a899, index.rs `open_seed`): between the two it holds the account and cannot name it.
+/// Asked then, `unlock` answers the keystore's `unknown_account`, or that no signer offers the account (signer manager
+/// bd5c84d, registry.rs `find`), though `accounts` listed it a moment before. On a busy disk that lasts long enough to
+/// be met. Every other refusal is an answer.
+fn not_there_yet(reply: &Value) -> bool {
+    reply.get("ok") != Some(&Value::Bool(true))
+        && (reply.get("code").and_then(Value::as_str) == Some("unknown_account")
+            || why(reply).contains("no signer offers the account"))
+}
+
 /// The custodian's two steps, made by the module that calls this (it must be a custodian of both
 /// `keystore_module` and `signer_manager_module`: their `configure`): `keystore_module.import_private_key`
 /// (tier D; the keystore enrols the new wallet with the signer manager itself), then, once the signer manager
@@ -420,10 +432,19 @@ pub fn custody(call: ModuleCall, req: &CustodyRequest) -> Value {
     let account = listed.get("id").and_then(Value::as_str).map_or_else(|| address.to_checksum(None), str::to_string);
     let terms = json!({ "account": account, "password": password, "ttlMs": req.ttl_ms,
                         "count": req.count, "apps": req.apps, "confirm": false });
-    let unlocked = match call(SIGNER_MANAGER, "unlock", &json!([terms.to_string()]), CALL_TIMEOUT) {
-        Ok(r) => parse(&r),
-        Err(e) => return json!({ "verdict": "error", "error": format!("{SIGNER_MANAGER}.unlock: {e}") }),
-    };
+    let mut unlocked = Value::Null;
+    for attempt in 0..100 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        unlocked = match call(SIGNER_MANAGER, "unlock", &json!([terms.to_string()]), CALL_TIMEOUT) {
+            Ok(r) => parse(&r),
+            Err(e) => return json!({ "verdict": "error", "error": format!("{SIGNER_MANAGER}.unlock: {e}") }),
+        };
+        if !not_there_yet(&unlocked) {
+            break;
+        }
+    }
     if unlocked.get("ok") != Some(&Value::Bool(true)) {
         return json!({ "verdict": "refused", "step": "unlock", "address": address.to_checksum(None),
                        "reply": unlocked });
@@ -734,6 +755,51 @@ mod tests {
             let r = custody(fake, &req);
             assert_eq!((r["verdict"].as_str(), r["step"].as_str()), (Some("refused"), Some("import_private_key")), "{r}");
             assert!(r["reply"]["error"].as_str().unwrap().contains(reason), "{r}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // The signer manager lists a new account before the keystore has sealed its wallet, and in between the keystore cannot
+    // name it: the relayer's first `custody` was refused so in the kill run of 22 December 2026 (its reply, word for
+    // word). `custody` asks again; a refusal of another kind is its answer at once.
+    #[test]
+    fn custody_waits_while_the_keystore_seals_the_new_wallet() {
+        let _g = lock(&SERIAL);
+        let dir = std::env::temp_dir().join(format!("ferrata-logos-send-custody-sealing-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (k, p) = (dir.join("k"), dir.join("p"));
+        std::fs::write(&k, "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d\n").unwrap();
+        std::fs::write(&p, "pw\n").unwrap();
+        let a = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+        let req = CustodyRequest { key_file: k, password_file: p, ttl_ms: 3_600_000, count: None, apps: CustodyRequest::apps() };
+        let listed = json!({ "ok": true, "accounts": [{ "id": a, "address": a, "family": "evm" }] });
+        let unknown = json!({ "ok": false, "code": "unknown_account",
+                              "error": format!("UnknownAccount: account not found: {a}") });
+        let unlisted = json!({ "ok": false, "error": format!("not found: no signer offers the account {a}") });
+        script(&[
+            ("import_private_key", json!({ "ok": true, "address": a })),
+            ("accounts", listed.clone()),
+            ("unlock", unknown),
+            ("unlock", unlisted),
+            ("unlock", json!({ "ok": true, "account": a, "expiresInMs": 3600000, "countLeft": null })),
+            ("history", json!({ "ok": true, "address": a, "transactions": [] })),
+        ]);
+        let r = custody(fake, &req);
+        assert_eq!((r["verdict"].as_str(), r["historyOpen"].as_bool()), (Some("ok"), Some(true)), "{r}");
+        assert_eq!(lock(&SEEN).iter().filter(|(_, m, _)| m == "unlock").count(), 3);
+        for refusal in [
+            json!({ "ok": false, "code": "wrong_secret", "error": "WrongSecret: the password is not correct" }),
+            json!({ "ok": false, "error": "not authorized" }),
+        ] {
+            script(&[
+                ("import_private_key", json!({ "ok": true, "address": a })),
+                ("accounts", listed.clone()),
+                ("unlock", refusal.clone()),
+            ]);
+            let r = custody(fake, &req);
+            assert_eq!((r["verdict"].as_str(), r["step"].as_str()), (Some("refused"), Some("unlock")), "{r}");
+            assert_eq!(r["reply"], refusal);
+            assert_eq!(lock(&SEEN).iter().filter(|(_, m, _)| m == "unlock").count(), 1);
         }
         std::fs::remove_dir_all(&dir).ok();
     }

@@ -408,8 +408,8 @@ jobs:
   # Gating since the integration: every step of these five shards, as written here, passed on the build box at
   # 992bdab0, whose files these jobs read equal this tree's (docs/port-v0.4.0/ci-box-992bdab0/; verify.py
   # lez040-ci-gates holds that);
-  # GitHub's run 46129891225 passed them at 6a539b7f (docs/port-v0.4.0/ci-6a539b7f/). The day1.rs step keeps
-  # step-level continue-on-error until a GitHub run of it passes. The sixth shard is the job lez-040-privacy below.
+  # GitHub's run 46129891225 passed them at 6a539b7f (docs/port-v0.4.0/ci-6a539b7f/). The day1.rs step gates since
+  # 23 December 2026 (it passed in every recorded GitHub run). The sixth shard is the job lez-040-privacy below.
   lez-040:
     name: lez-040 (${{ matrix.shard }})
     needs: changes
@@ -479,11 +479,9 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: scripts/ci/lez-harness.sh --shard "$SHARD"
-      # Shown, not gating, until a GitHub run of it passes: it builds LEZ v0.4.0's common/chain_state (zone-sdk, the
-      # Bedrock node with RocksDB), run so far on the build box.
+      # It builds LEZ v0.4.0's common/chain_state (zone-sdk, the Bedrock node with RocksDB).
       - name: The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)
         if: matrix.shard == 'updater-gate'
-        continue-on-error: true
         timeout-minutes: 45
         working-directory: lez/updater/sequencer
         run: cargo test --locked --lib
@@ -570,7 +568,7 @@ jobs:
   # scripts/guest-rustc), its image ids compared with the recorded ones (lez/results/v0.4.0/ids-v0.4.0.tsv, built on the
   # Modal build box and reproduced on a laptop); the release candidates' builds and ids are unchanged.
   # Gating since the integration: every step passed on the build box at 992bdab0 (docs/port-v0.4.0/ci-box-992bdab0/),
-  # as at 6a539b7f on GitHub (run 46129891225); the fidelity step keeps step-level continue-on-error until GitHub runs it.
+  # as at 6a539b7f on GitHub (run 46129891225); the fidelity step since 23 December 2026, after passing on GitHub.
   lez-040-guests:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
@@ -614,24 +612,23 @@ jobs:
       - name: The image ids as recorded (lez/results/v0.4.0/ids-v0.4.0.tsv)
         run: diff lez/results/v0.4.0/ids-v0.4.0.tsv "$RUNNER_TEMP/lez-040-ids/ids.tsv"
       # checkpoint-core's v0.4.0 parser and the calls it gives the rules, against LEZ v0.4.0's own decoder and encoder
-      # (its own workspace: LEZ's pruned lockfile, Rust 1.98.1; catalogue C6, C10, C17). Shown, not gating, until a
-      # GitHub run of it passes: it builds LEZ v0.4.0's common (zone-sdk, the Bedrock node), run so far on the build box.
+      # (its own workspace: LEZ's pruned lockfile, Rust 1.98.1; catalogue C6, C10, C17). It builds LEZ v0.4.0's common
+      # (zone-sdk, the Bedrock node).
       - name: checkpoint-core's v0.4.0 parser against LEZ v0.4.0's decoder (checkpoint/fidelity-lez-0-4-0)
-        continue-on-error: true
         timeout-minutes: 45
         working-directory: checkpoint/fidelity-lez-0-4-0
         run: cargo test --release --locked
 
   # LEZ v0.4.1 (released 30 November 2026; lez/scripts/lez-select.sh v0.4.1, feature lez-041, docs/port-v0.4.1.md):
-  # lez-040's shards, lez-040-privacy's and lez-040-guests' steps after selecting v0.4.1 (FERRATA_LEZ_TAG). Informational
-  # (job-level continue-on-error) until a GitHub run of them passes; v0.4.0's jobs above are unchanged and gate as before.
+  # lez-040's shards, lez-040-privacy's and lez-040-guests' steps after selecting v0.4.1 (FERRATA_LEZ_TAG), LEZ's public
+  # testnet's release. They gate since 23 December 2026: informational before, though GitHub had passed all seven since
+  # 2 December (run 46888000080, docs/port-v0.4.0/ci-f078d040/, and every recorded run after it).
   lez-041:
     name: lez-041 (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -698,7 +695,6 @@ jobs:
       # As lez-040's day1 step, on v0.4.1 (Logos Blockchain 0.4.0, zone-sdk v0.2.1 through LEZ's common/chain_state).
       - name: The updater's sequencer backend on LEZ v0.4.1 (day1.rs's loader path)
         if: matrix.shard == 'updater-gate'
-        continue-on-error: true
         timeout-minutes: 45
         working-directory: lez/updater/sequencer
         run: cargo test --locked --lib
@@ -710,7 +706,6 @@ jobs:
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -785,7 +780,6 @@ jobs:
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    continue-on-error: true
     env:
       FERRATA_RUSTC_CACHE: sccache
       SCCACHE_GHA_ENABLED: "true"
@@ -824,7 +818,7 @@ jobs:
       - name: The image ids as recorded (lez/results/v0.4.1/ids-v0.4.1.tsv)
         run: diff lez/results/v0.4.1/ids-v0.4.1.tsv "$RUNNER_TEMP/lez-041-ids/ids.tsv"
       # checkpoint-core's v0.4.0 parser against LEZ v0.4.1's own block decoder (its own workspace: LEZ v0.4.1's pruned
-      # lockfile, Rust 1.98.1), and ci_zone_041's tests; as the v0.4.0 crate's step above, run so far on the build box.
+      # lockfile, Rust 1.98.1), and ci_zone_041's tests.
       - name: checkpoint-core's v0.4.0 parser against LEZ v0.4.1's decoder (checkpoint/fidelity-lez-0-4-1)
         timeout-minutes: 45
         working-directory: checkpoint/fidelity-lez-0-4-1
@@ -1437,7 +1431,7 @@ jobs:
       - name: Every offline check of the quick tier
         run: python3 -I scripts/verify.py --all --offline --strict
       - name: The tamper tests of every check family
-        run: python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_zone_v040_realcl.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_rc5.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_lez040_device.py && python3 -I scripts/test_verify_privacy_real040.py && python3 -I scripts/test_verify_lez040_clients.py && python3 -I scripts/privacy/check-results.py --self-test && python3 -I scripts/privacy/test_v040.py && python3 -I scripts/privacy/test_lez040_layout.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py && python3 -I scripts/test_verify_lezcore.py && python3 -I scripts/test_verify_lez041.py
+        run: python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_zone_v040_realcl.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_rc5.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_lez040_device.py && python3 -I scripts/test_verify_privacy_real040.py && python3 -I scripts/test_verify_lez040_clients.py && python3 -I scripts/privacy/check-results.py --self-test && python3 -I scripts/privacy/test_v040.py && python3 -I scripts/privacy/test_lez040_layout.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py && python3 -I scripts/test_verify_lezcore.py && python3 -I scripts/test_verify_lez041.py && python3 -I scripts/test_verify_daemons.py && python3 -I scripts/test_verify_gasdrop.py
       - name: The checks and their tests left the tree as they found it
         if: always()
         run: |

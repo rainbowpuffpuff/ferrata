@@ -614,13 +614,18 @@ min from the burns to the first release ([`e2e/runs/crown-live-1/README.md`](../
 | the updater, whose records the root imports need | 0.043–0.092 of one core | 57.3–57.8 MiB peak | 10.3–10.4 MB from the beacon API in 31 min (gate G2, replayed about 122 times faster than the lab recorded them, 60 times the design's hourly cadence) | RFP-021 P.6 |
 | `monitor` and the relayer as Logos modules (`ferrata_monitor_module`, `ferrata_relayer_module` in one headless Logos Core), the same anvil run | monitor 0.33 CPU s in 1,278.5 s (0.0003 of a core); relayer 0.70 (0.0005) | 66.4 and 73.9 MiB resident (each host process, shared pages counted; about 57 MiB of it a host process's own) | JSON-RPC 86,279 / 254,039 B and 411,356 / 983,811 B, the binaries' to within 1% | measured (`modules/results/live-testnet-2026-11-23/`, `bench/perf/daemons-anvil-modules.sh`) |
 | `ferrata_attestor` (rule (B): an attestor beside every sequencer), four of them on LEZ v0.4.0-rc3's four-sequencer zone, 25 rounds each: 24 a minute apart (60–61 s), then the final round, whose attestations the checkpoint took | a round 0.17 CPU s and 0.19 s wall (medians; at most 0.36 and 0.94); 0.003 of a core at that cadence (*derived*) | **18.0 MiB peak** | 35,714 B read a round from its node and LEZ node (the first round 2.6 MB); about 314 MiB a day (*derived*) | measured (`e2e/runs/zone-bridge-rc3-multi/zone/attestor-*/resources.tsv`, `checkpoint/attestor/resources.py`; EVIDENCE row 266) |
+| `monitor` with its LEZ traffic, on LEZ's public testnet and Sepolia, 130 min (`--node cmd:` through `ferrata-bridge-nodeview`: one adapter process a poll, 497 calls) | 50.20 CPU s with its adapter calls (0.0064 of a core); the monitor alone 12.31 CPU s | the monitor's peak RSS 18.6 MiB; an adapter call 25.8 MiB at most | LEZ 5.8 MiB up and 54.8 MiB down a day; Sepolia 8.6 MiB up and 123.3 MiB down a day; the local node 1.0 and 5.0 MiB a day; the adapter's first start from T0 (no cache): 4,338 final blocks in 2,184.7 s, 26.2 MB down from LEZ | measured (`e2e/runs/monitor-public-v041-1/`, EVIDENCE row 343; `scripts/verify.py p6-daemons-resources`) |
+| the root importer as a daemon (`ferrata-relayer --import-roots`) on a LEZ v0.4.1 zone we ran, 135 min, 8 roots imported | 12.87 CPU s in 8,103 s (0.0016 of a core) | peak 83.1 MiB (at its start); RSS 36.9 MiB median | LEZ: a round's download 1.72 MB plus 1,006 B a block, because every round reads the zone from block 1 (1.98 GB down in all); Ethereum (anvil) 33.6 MiB up and 64.2 MiB down a day | measured (`e2e/runs/importer-daemon-v041-1/`, EVIDENCE row 344; `scripts/verify.py p6-daemons-resources`) |
+| the network's gas-drop relayer (`ferrata-relayer --gas-drops-only`, as `deploy/testnet041/gasdrop.sh` runs it), one drop in a 50-min run on LEZ v0.4.1 | its own 1.27 CPU s in 2,998 s; a drop is one LEZ private proof, the sealed credit (not sampled; the claim's proof on the same machine took 2,718.6 CPU s) | 32.0 MiB resident at most (high-water mark 84.1 MiB, at its start); the credit's prover not sampled (the claim's peaked at 9.18 GiB) | about 9.5 min from the job to the credit sent, on 6 prover threads of a shared machine; 253.8 s for the credit on LEZ v0.4.0-rc3 (EVIDENCE row 124) | measured (`e2e/runs/miniapp-gasdrop-v041-2/run/miniapp/samples.tsv`, `run/lez/gasdrop-relayer.jsonl`; EVIDENCE row 345) |
 
 Both Ethereum-side daemons ran against a local anvil with a rule (B) FerrataVault v5 (12-s blocks; ten idle minutes, a
-candidate checked and finalised, ten idle minutes). **Gaps:** the importer's LEZ-side work (the relayer's root imports,
-a prototype, EVIDENCE row 106) was not measured as a daemon (the relayer ran with `importRoots: false`); one import
-transaction is P.2's. `ferrata_attestor` was measured on a build-box zone, each round timed by GNU time and the bytes
-of its answers counted (the row above), not on a production host. `monitor`'s
-LEZ view came from a file (`--node file:`), so its traffic to a LEZ node is not measured.
+candidate checked and finalised, ten idle minutes); there `monitor`'s LEZ view came from a file (`--node file:`).
+Since, `monitor` ran with its LEZ view read from LEZ's public testnet through the watcher's adapter, and the importer
+as a daemon on a LEZ v0.4.1 zone we ran (the rows above, 22 December 2026). The importer's round reads the zone from
+block 1 (`cli/src/relayerd.rs` `round`, step 4), so its LEZ download grows with the zone (*derived*: about 30.7 MB a
+round at 28,800 blocks, a day of 3-s blocks). **Gaps:** `ferrata_attestor` was measured on a build-box zone, each
+round timed by GNU time and the bytes of its answers counted (the row above), not on a production host; the importer
+was not measured on a zone with busy blocks; the gas-drop relayer's credit proof was timed, not sampled.
 
 ### P.7 State growth at 1M and 10M operations
 
@@ -671,8 +676,7 @@ on the Apple M1 and on a laptop (RFP-021 P.4: measured at 16 and 8 CPUs; at most
 minimum, none on the M1, ADR 0056); `ferrata-attest` and `ferrata_attest_module` not measured,
 the §8 `monitor` not measured (RFP-021 P.6); the bridge's actions (RFP-022's program), the soft-requirement programs
 (`statements`, `rebate`) and the second consumer (`ferrata_holdings`) at different state sizes (programs of their own;
-every message of RFP-021's attestation program and of its reference consumer is measured, §P.9); A3's adversarial daemon at 100 updates on a sequencer (RFP-021 R.9; the two honest daemons at A3's size ran: EVIDENCE rows 275, 276); the importer's LEZ-side
-resources as a daemon and `monitor`'s LEZ traffic (RFP-022 P.6); v5's ERC-20 calls and refunds on Sepolia's gas rules
+every message of RFP-021's attestation program and of its reference consumer is measured, §P.9); A3's adversarial daemon at 100 updates on a sequencer (RFP-021 R.9; the two honest daemons at A3's size ran: EVIDENCE rows 275, 276); v5's ERC-20 calls and refunds on Sepolia's gas rules
 (RFP-022 P.3); the source-chain finality of LEZ testnet 0.4 (RFP-022 P.5's outbound leg ran on a devnet; the return
 leg on LEZ's public testnet, LEZ v0.4.1, of 19–20 December 2026 has its steps timed in its record, EVIDENCE row 336,
 not yet here). Every one is a milestone

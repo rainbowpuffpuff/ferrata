@@ -319,9 +319,11 @@ two-hour cadence (§2).
   What still counts rounds is the failure handling (a step held after a refusal, the breaker, a demoted source), which
   decides nothing between daemons whose steps land. Operators should poll at least once a block (`poll_secs` at most
   the chain's block interval); the example configuration's 12 s, a beacon slot, is a little slower than LEZ's 10-s
-  blocks. The reads are of final blocks, so two daemons collide when their turns fall within the finality delay (about
-  6 s on the gate's zone, under a block). It does not open a job, or send a step of one, while another job open on the
-  instance's store leads it (join or wait, below).
+  blocks. The reads are of final blocks, and a newer block still stops a send: a step it holds has changed the account
+  the sequencer serves, which then no longer matches the one read, and before an `Open` the updater looks in the newer
+  blocks for another party's ([ADR 0077](../decisions/0077-an-open-waits-for-opens-not-final-yet.md)). So two daemons
+  collide only when both send into one block. It does not open a job, or send a step of one, while another job open on
+  the instance's store leads it (join or wait, below).
 - **The strategy's effect, measured on a running LEZ v0.4.0-rc1 sequencer** (21 and 26 November 2026;
   [`perf-gate-sequencer.md`](../../lez/results/perf-gate-sequencer.md) for G2–G5,
   [`perf-gate-sequencer-100.md`](../../lez/results/perf-gate-sequencer-100.md) for G6 and G7,
@@ -362,8 +364,7 @@ two-hour cadence (§2).
   turn being a 10-s block rather than a round of about 6 s. With copies (G23) every abandoned job was left at its
   `Open`,
   opened before the other's `Open` was in a final block: 5 in the same block, 1 ambiguous, and 4 (0.017 of the completed
-  jobs' gas) once the other's block was published, which a read of the newest block would have stopped (the daemon reads
-  final blocks); A3's ratio there counts refused steps only, and the duplicates show as abandoned gas (0.042). A3's
+  jobs' gas) once the other's block was published, which that build did not read (it does since ADR 0077); A3's ratio there counts refused steps only, and the duplicates show as abandoned gas (0.042). A3's
   adversary (G24), never deferring and polling every 2 s, sent almost every step, and the honest daemons' few sends lost
   their races: A3's ratio 0.9529, outside its limit.
 

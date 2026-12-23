@@ -1,0 +1,11 @@
+1797953138	daemon start
+1797954156	deposit 2 and its record
+1797955156	deposit 3 and its record
+1797956163	deposit 4 and its record
+1797957184	deposit 5 and its record
+1797958177	deposit 6 and its record
+1797959168	deposit 7 and its record
+1797960182	deposit 8 and its record
+1797961151	deposit 9 and its record
+1797961241	daemon stop (SIGTERM)
+1797961241	daemon stopped

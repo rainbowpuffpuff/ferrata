@@ -1,0 +1,14 @@
+{
+ "artifact": "v040-tools",
+ "built": {
+  "attempt": "1",
+  "commit": "f4ec1aac1fe45af23f945cbfd885283979bba9bc",
+  "job": "sequencer-roundtrip-v040",
+  "ref": "refs/heads/testnet-041",
+  "run": "51138914693",
+  "time": "2026-12-22T20:18:55Z"
+ },
+ "bytes": 207564800,
+ "key": "v040-tools-a62743831a5e9e21c93044b88bbc85488c24f1f399cf807c5f3e23a03b3f71ed",
+ "sha256": "eaf9daf62c83f1bc0dd88ca91cf44bf12fd7b70f0b259bb12fcc175402f3d4fb"
+}

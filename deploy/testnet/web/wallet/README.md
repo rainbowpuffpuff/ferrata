@@ -35,10 +35,11 @@ The page's Content-Security-Policy allows scripts, styles and connections to its
 ## Tests
 
 ```sh
-node --test test/*.test.mjs                       # 135: LEZ's pinned vectors (rc3, v0.4.0 and v0.4.1's zone-bound signing), recorded Attest messages, SPEC-v2 and IDL vectors, the PWA list, the review's findings, the bridge tab's plain words, the v0.4.0 codec (vectors of LEZ v0.4.0's crates, a real v0.4.0 sequencer's blocks, the storage it charged a transfer: its size, as the wallet prices it), the network choice (net.js; a failed version read keeps the accounts and signs nothing until a re-read) and the private tab's cost text per network version
+node --test test/*.test.mjs                       # 137: LEZ's pinned vectors (rc3, v0.4.0 and v0.4.1's zone-bound signing), recorded Attest messages, SPEC-v2 and IDL vectors, the PWA list, the review's findings, the bridge tab's plain words, the v0.4.0 codec (vectors of LEZ v0.4.0's crates, a real v0.4.0 sequencer's blocks, the storage it charged a transfer: its size, as the wallet prices it), the network choice (net.js; a failed version read keeps the accounts and signs nothing until a re-read) and the private tab's cost text per network version
 bash test/box.sh build                            # LEZ rc3's sequencer + wallet CLI (LEZ's source beside the repository)
 bash test/box.sh e2e NAME                         # with Foundry and vault/lib present, the bridge steps too
 bash test/box.sh testers NAME                     # the host's layout (serve.py --site): the testers' path from the build page
+bash test/box.sh metamask NAME                    # the bridge tab with the real MetaMask extension (needs no build)
 ```
 
 `box.sh` keeps its build in `WALLET_WORK` (default `ferrata-scratch/wallet/box` beside the repository); on a build
@@ -62,6 +63,15 @@ machine that saves only some directories between runs, point `WALLET_WORK` at on
   its gas) refused at the review, Review pressed while a deposit waits for the wallet's signature (the controls stay
   locked and the reviewed plan is sent), "Find my deposits". Not the claim: that needs the attestation and bridge
   programs on the zone (the record says so).
+- `test/metamask_test.py` (`box.sh metamask`): the bridge tab with MetaMask's own release (13.61.1, checked by its
+  SHA-256) in headless Chromium, against anvil (chain id 31337, which holds no key of MetaMask's account), driven through
+  MetaMask's own screens by `web/depositor/test/metamask.py`. A new MetaMask does not know the vault's network: the page
+  has it added and then asks once more for the account, because MetaMask keeps that permission per network and refuses
+  every transaction (4100) on a network a page had it add. Then an ETH deposit and a test-token deposit (approval of
+  exactly the total first), each compared with what MetaMask shows before it signs, with `C` recomputed from the phrase,
+  with the vault's event and by the mined transaction's signature; a deposit declined in MetaMask; Connect pressed once
+  more. Record `test/results/metamask-2026-12-22/record.json`: **22 of 22**. The page as it was before 22 December fails
+  this path: the deposit is refused, and its "connect again" asked MetaMask nothing.
 - `test/review.test.mjs`: the findings of the independent review that unit tests can hold: amounts with a comma are
   refused, a transaction missing from its block is "outcome unknown", EIP-55 (the EIP's own examples), a record past
   200 KB, the record's iteration count kept on save, no second wallet over the first, embedded trie nodes (a forged

@@ -126,6 +126,20 @@ check("trace: lez-harness runs vault/test/PrivacySuite.t.sol (updater-privacy sh
       runs("lez-harness", "vault/test/PrivacySuite.t.sol"))
 check("trace: lez-harness does not run lez/harness/tests/residue_experimental.rs (feature residue-experimental)",
       not runs("lez-harness", "lez/harness/tests/residue_experimental.rs"))
+check("trace: a test compiled only for LEZ v0.4.1 runs in lez-041 alone (FERRATA_LEZ_TAG, lez-select.sh's feature)",
+      runs("lez-041", "lez/harness/tests/lez041_notes.rs")
+      and not runs("lez-040", "lez/harness/tests/lez041_notes.rs")
+      and not runs("lez-harness", "lez/harness/tests/lez041_notes.rs"))
+check("trace: a test compiled for LEZ v0.4.0 runs in lez-040 and lez-041 (lez-041 implies lez-040), not on rc1",
+      runs("lez-040", "lez/harness/tests/lez040.rs") and runs("lez-041", "lez/harness/tests/lez040.rs")
+      and not runs("lez-harness", "lez/harness/tests/lez040.rs"))
+check("features: a tag's default from lez-select.sh, with what it implies; the committed default without a tag",
+      ci_model.lez_tag_features("v0.4.1") == {"lez-041"} and ci_model.lez_tag_features("v0.4.0-rc1") == set()
+      and ci_model.lez_tag_features("v0.4.0") == {"lez-040"}
+      and {"lez-041", "lez-040", "lez-rc3", "lez-rc2"} == ci_model.enabled_features(
+          ROOT / "lez/harness", ci_model._toml(ROOT / "lez/harness/Cargo.toml"), [], set(), {"FERRATA_LEZ_TAG": "v0.4.1"})
+      and ci_model.enabled_features(ROOT / "lez/harness", ci_model._toml(ROOT / "lez/harness/Cargo.toml"), [], set(), {})
+      == set())
 check("jobs: lez-full.yml's lez-harness-full is scheduled/manual only (not on_change CI)",
       jobs["lez-harness-full"].workflow.name == "lez-full.yml"
       and not jobs["lez-harness-full"].on_change

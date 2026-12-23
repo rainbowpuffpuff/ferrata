@@ -1,0 +1,35 @@
+{
+ "by": {
+  "eth_call": {
+   "down": 5637,
+   "errors": 0,
+   "n": 10,
+   "up": 2645
+  },
+  "eth_chainId": {
+   "down": 489,
+   "errors": 0,
+   "n": 1,
+   "up": 154
+  },
+  "eth_getBlockByNumber": {
+   "down": 479357,
+   "errors": 0,
+   "n": 28,
+   "up": 5318
+  },
+  "eth_getLogs": {
+   "down": 7095,
+   "errors": 0,
+   "n": 13,
+   "up": 7241
+  }
+ },
+ "down": 492578,
+ "errors": 0,
+ "requests": 52,
+ "seconds": 2345.8,
+ "started": 1797952421.8910737,
+ "to": "https://ethereum-sepolia-rpc.publicnode.com/",
+ "up": 15358
+}

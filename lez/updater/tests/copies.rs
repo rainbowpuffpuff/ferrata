@@ -26,7 +26,7 @@ use ferrata_updater::{
     config::{Fees, Policy},
     ledger::{HarnessLedger, Ledger, Tx},
     source::{lab_record, load_entries, Clock, Entry, Recorded, Source},
-    updater::{Instance, Plan, Step, Updater, MAX_LEARN_PER_ROUND, MAX_PENDING_OPENS},
+    updater::{Instance, Plan, Step, Updater, JOIN_WAIT_CAP, MAX_LEARN_PER_ROUND, MAX_PENDING_OPENS},
 };
 
 fn key(b: u8) -> PayerKey {
@@ -794,4 +794,146 @@ fn unread_transactions_are_reported_by_health() {
     assert!(why.iter().any(|w| w.contains("transactions could not be read")), "{why:?}");
     assert_ne!(status, "ok");
     assert!(a.render_metrics().contains("ferrata_updater_transactions_unread_rounds{daemon=\"a\",chain=\"mainnet\"} "));
+}
+
+/// The in-process chain as the sequencer backend shows one whose newest blocks are not final yet: heights and
+/// `messages_to` end at the last final block, an account that a later block changed cannot be read (the sequencer and the
+/// follower of the final blocks disagree on it), and `messages_ahead` gives the later blocks' messages (`says` off: not,
+/// as before this check). A transaction this updater sends is final when `submit` returns, and so is all before it.
+struct Unfinal {
+    inner: HarnessLedger,
+    last_final: u64,
+    final_state: lee::V03State,
+    says: bool,
+}
+
+impl Unfinal {
+    fn new(inner: HarnessLedger) -> Self {
+        let (last_final, final_state) = (inner.block_id - 1, inner.state.clone());
+        Self { inner, last_final, final_state, says: true }
+    }
+
+    fn finalise(&mut self) {
+        (self.last_final, self.final_state) = (self.inner.block_id - 1, self.inner.state.clone());
+    }
+}
+
+impl Ledger for Unfinal {
+    fn actor_state(&self, actor: lee::Actor) -> anyhow::Result<Vec<u8>> {
+        let read = |state: &lee::V03State| {
+            state.get_account_by_id(actor.account_id).data.actor_state(actor.program_account_id).to_vec()
+        };
+        let followed = read(&self.final_state);
+        anyhow::ensure!(read(&self.inner.state) == followed, "the sequencer and the follower disagree");
+        Ok(followed)
+    }
+    fn submit(
+        &mut self,
+        payer: &PayerKey,
+        tx: &Tx,
+        gas_limit: u64,
+        max_fee: u128,
+    ) -> anyhow::Result<ferrata_updater::ledger::TxOutcome> {
+        let out = self.inner.submit(payer, tx, gas_limit, max_fee)?;
+        self.finalise();
+        Ok(out)
+    }
+    fn height(&self) -> Option<u64> {
+        Some(self.last_final)
+    }
+    fn messages_to(&self, root: lee::Actor, after: u64) -> anyhow::Result<Option<(Vec<Vec<u8>>, u64)>> {
+        let seen = |(b, r, _): &&(u64, lee::Actor, Vec<u8>)| *b > after && *b <= self.last_final && *r == root;
+        let messages = self.inner.applied.iter().filter(seen).map(|(_, _, m)| m.clone()).collect();
+        Ok(Some((messages, self.last_final.max(after))))
+    }
+    fn messages_ahead(&self, root: lee::Actor) -> anyhow::Result<Vec<Vec<u8>>> {
+        let ahead = |(b, r, _): &&(u64, lee::Actor, Vec<u8>)| self.says && *b > self.last_final && *r == root;
+        Ok(self.inner.applied.iter().filter(ahead).map(|(_, _, m)| m.clone()).collect())
+    }
+}
+
+/// `b` caught up to clock `c` on a chain of its own, the clock moved to the next finality update.
+fn waiting_to_open(fx: &Fx, c: usize, keys: &[PayerKey]) -> (Updater, Unfinal) {
+    let mut l = HarnessLedger::new(keys);
+    let mut b = fx.updater("b", keys[0].clone(), false);
+    catch_up(fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+    (b, Unfinal::new(l))
+}
+
+/// Another party's `Open` of a copy of U is in a block published but not final yet when `b`'s turn to open U's job comes
+/// (RFP-021 R.9: checked immediately before submitting). `b` sends nothing until the block is final, then joins that
+/// job. Where the backend does not say what the newer blocks hold (the updater before), `b` opens a second job.
+#[test]
+fn an_open_in_a_block_not_final_yet_is_waited_for_and_joined() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    for says in [true, false] {
+        let (kb, opener) = (key(0xa1), key(0xa2));
+        let (mut b, mut l) = waiting_to_open(&fx, c, &[kb, opener.clone()]);
+        l.says = says;
+        let opened = opens_sent(&b);
+        let (update, _) = decode_finality_update(&copy_of(&fx.entries[c].bytes, false, &fx.config), &fx.config).unwrap();
+        let open = b.open_unchecked(&l, &update).unwrap();
+        assert!(l.inner.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap().applied, "the other party's Open");
+        let sent = l.inner.log.len();
+        let first = b.tick(&mut l).unwrap();
+        if !says {
+            assert!(matches!(&first, Plan::Send(x) if x.step == Step::Open), "a second job: {}", show(&first));
+            continue;
+        }
+        for _ in 0..3 {
+            let plan = b.tick(&mut l).unwrap();
+            assert!(matches!(plan, Plan::Deferred(Step::Open)), "b waits: {}", show(&plan));
+            assert!(b.metrics.last_plan.contains("not final yet"), "{}", b.metrics.last_plan);
+        }
+        assert_eq!((l.inner.log.len(), b.metrics.waits_for_opens_ahead), (sent, 4), "nothing paid");
+        l.finalise();
+        let joined = b.tick(&mut l).unwrap();
+        assert!(
+            matches!(&joined, Plan::Send(x) if x.step == Step::Miller && x.tx.root == open.actors[1]),
+            "b joins the job: {}",
+            show(&joined)
+        );
+        assert_eq!((opens_sent(&b), b.metrics.jobs_joined), (opened, 1), "b opened none: {:?}", b.metrics.tx);
+        assert!(b.render_metrics().contains("ferrata_updater_waits_for_opens_ahead_total{daemon=\"b\",chain=\"mainnet\"} 4"));
+    }
+}
+
+/// A party whose `Open`s (of updates that would move the store, their jobs open nowhere) fill every new block holds
+/// `b`'s own `Open` for [`JOIN_WAIT_CAP`] times `join_wait_rounds` blocks on one state of the instance, no longer.
+#[test]
+fn opens_in_every_new_block_hold_an_open_no_longer_than_the_cap() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (mut b, mut l) = waiting_to_open(&fx, c, &[key(0xa3)]);
+    let cap = JOIN_WAIT_CAP * b.policy.join_wait();
+    let start = l.last_final;
+    loop {
+        l.finalise();
+        inject(&mut l.inner, &b, vec![withheld(&fx, c, l.last_final as u8)]);
+        let held = l.last_final - start;
+        let plan = b.tick(&mut l).unwrap();
+        if matches!(&plan, Plan::Send(x) if x.step == Step::Open) {
+            println!("sent after {held} blocks");
+            assert_eq!(held, cap, "the cap");
+            break;
+        }
+        assert!(matches!(plan, Plan::Deferred(Step::Open)), "{}", show(&plan));
+        assert!(held < cap, "held past the cap");
+    }
+    assert_eq!(b.metrics.wait_caps, 1);
+}
+
+/// `Open`s in the newer blocks whose updates no longer move the store hold nothing.
+#[test]
+fn an_open_ahead_of_an_earlier_store_holds_no_send() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (mut b, mut l) = waiting_to_open(&fx, c, &[key(0xa4)]);
+    let (u, layout) = decode_finality_update(&fx.entries[1].bytes, &fx.config).unwrap();
+    inject(&mut l.inner, &b, vec![CompactUpdate::of(&u).encode(layout)]);
+    let plan = b.tick(&mut l).unwrap();
+    assert!(matches!(&plan, Plan::Send(x) if x.step == Step::Open), "{}", show(&plan));
+    assert_eq!(b.metrics.waits_for_opens_ahead, 0);
 }

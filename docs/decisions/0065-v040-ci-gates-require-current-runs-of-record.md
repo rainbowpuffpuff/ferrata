@@ -1,7 +1,7 @@
 # ADR 0065: Gate a v0.4.0 CI job only on a passing run of record matching its current steps and inputs
 
 - **Date:** 28–29 November 2026
-- **Status:** accepted; built and checked in CI; at `9652f97c` the five job groups passed it on GitHub runs of record (of `8489a055` and `e7583f49`); a tree whose job inputs changed since needs new ones; the round-trip job and two steps remain non-gating
+- **Status:** accepted; built and checked in CI; at `9652f97c` the five job groups passed it on GitHub runs of record (of `8489a055` and `e7583f49`); a tree whose job inputs changed since needs new ones; since 23 December 2026 the round-trip job and the two steps gate too
 - **Requirements:** RFP-021 R.12; RFP-022 R.11
 
 ## Context
@@ -38,6 +38,10 @@ finally `8489a055` for the CI jobs and `e7583f49` for the sequencer jobs after F
 qualification rather than silently inheriting an older green run. `sequencer-roundtrip-v040`, the updater's day1 step
 and the guests' fidelity step remain non-gating even where a successful informational run exists.
 
+Added on 23 December 2026: these three gate as well. GitHub passed each of them in every recorded run since
+21 December, in the job and step they gate in now. LEZ v0.4.1's jobs (ADR 0067) gate from the same day on the same
+ground, without the mechanical recheck: `lez040-ci-gates` covers v0.4.0's jobs only.
+
 ## Rationale and trade-offs
 
 This policy separates gradual port integration from unverifiable claims of continuous integration. A precise run of
@@ -64,4 +68,4 @@ gating; a later tree that changes those jobs' inputs fails the check until new r
 - Commits `88b1f6fb`, `55ae5059`, `9128e3a6`, `3aa88715` and `e93fe010`; docs/port-v0.4.0/ci-82594a81/README.md,
   docs/port-v0.4.0/ci-8489a055/README.md and docs/port-v0.4.0/ci-seq-e7583f49/README.md (GitHub runs of record)
 - .github/workflows/ci.yml and .github/workflows/sequencer.yml (the three gated CI groups, two gated sequencer jobs,
-  and retained job- and step-level `continue-on-error` flags)
+  and, until 23 December 2026, retained job- and step-level `continue-on-error` flags)

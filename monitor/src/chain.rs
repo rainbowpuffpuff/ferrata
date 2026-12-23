@@ -85,6 +85,7 @@ sol! {
         function revokeWindow() external view returns (uint256);
         function checkpointsFrozenUntil() external view returns (uint256);
         function lezConfigId() external view returns (bytes32);
+        function genesisState() external view returns (bytes32);
         function nMin() external view returns (uint32);
         function tMin() external view returns (uint32);
         function cancelCandidate(bytes32 newState) external;
@@ -483,6 +484,11 @@ impl Chain {
 
     pub async fn lez_config_id(&self) -> Result<H32> {
         Ok(h(self.view(IFerrataVault::lezConfigIdCall {}).await?))
+    }
+
+    /// The checkpoint state the vault was deployed with: it binds the channel's keys at T0.
+    pub async fn genesis_state(&self) -> Result<H32> {
+        Ok(h(self.view(IFerrataVault::genesisStateCall {}).await?))
     }
 
     /// The vault's immutables a candidate's journal digest covers ([`JournalBinding`]).

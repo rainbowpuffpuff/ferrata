@@ -1,0 +1,6 @@
+ rust-lib/src/beacon.rs     |  16 ++++-
+ rust-lib/src/checkpoint.rs | 170 +++++++++++++++++++++++++++++++++++++++++++++
+ rust-lib/src/glue.rs       |  19 +++++
+ rust-lib/src/lib.rs        |   2 +
+ rust-lib/src/tests.rs      | 153 ++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 359 insertions(+), 1 deletion(-)

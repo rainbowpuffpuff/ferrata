@@ -1,0 +1,2 @@
+relayer LEZ public account /0: 0xb6a1c56c61962959f7485ceed962f7972b4c72e4bf74b3b79a4ce8282c8890ee
+its typed initial key: 00ec899225db0c843ce624482256087840127ef54b980dd7d649f76d4e7726d52a (a first transfer to it names it: ferrata-day1 transfer --to-pk)

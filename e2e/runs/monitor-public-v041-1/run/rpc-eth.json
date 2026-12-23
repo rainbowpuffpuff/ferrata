@@ -1,0 +1,35 @@
+{
+ "by": {
+  "eth_call": {
+   "down": 2162333,
+   "errors": 0,
+   "n": 1484,
+   "up": 432082
+  },
+  "eth_chainId": {
+   "down": 1001,
+   "errors": 0,
+   "n": 1,
+   "up": 154
+  },
+  "eth_getBlockByNumber": {
+   "down": 9076732,
+   "errors": 0,
+   "n": 538,
+   "up": 103057
+  },
+  "eth_getLogs": {
+   "down": 525974,
+   "errors": 0,
+   "n": 505,
+   "up": 282073
+  }
+ },
+ "down": 11766040,
+ "errors": 0,
+ "requests": 2528,
+ "seconds": 7833.7,
+ "started": 1797954782.2393508,
+ "to": "https://rpc.sepolia.ethpandaops.io/",
+ "up": 817366
+}
