@@ -53,4 +53,4 @@ Transaction is included in block 23
 [crown-a] crown STAND-IN Init adopt 1/2                              applied        gas   3396726 block   25 +  6.0s cff4fbbfac20119c893c1c8a021947aba94bacd226a73d749cca0c9b23b45c8f
 [crown-a] crown STAND-IN Init adopt 2/2                              applied        gas   3481335 block   26 +  8.2s f852201fcc0495d13668241f19591d31665511ea9e5a2a689319047aed1fb9c5
 [crown-a] the channel accredits 1 key(s)
-[crown-a] T0 = block 26 0x78ff5d355db1070c00824baff33344a670ec399d9626142a184fec884ad5a266; identity written to /home/q/ferrata-testnet041/tmp/u3/accept-14-work/hook/session-a.json
+[crown-a] T0 = block 26 0x78ff5d355db1070c00824baff33344a670ec399d9626142a184fec884ad5a266; identity written to $W/tmp/u3/accept-14-work/hook/session-a.json

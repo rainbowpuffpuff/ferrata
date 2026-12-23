@@ -1,4 +1,4 @@
-==> /home/q/ferrata-testnet041/tmp/u3/accept-13-work/core/logs/daemon_20261223_025439.log <==
+==> $W/tmp/u3/accept-13-work/core/logs/daemon_20261223_025439.log <==
 [2026-12-23 02:54:39.870] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
 [2026-12-23 02:54:39.998] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
 [2026-12-23 02:54:40.034] [out] [capability_module] [2026-12-23 02:54:40.034] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
@@ -12,20 +12,20 @@
 [2026-12-23 02:54:41.460] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 [2026-12-23 02:54:41.461] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 Logosctl daemon started (pid 2974908, instance 9f9eba77cbfc)
-Daemon state: /home/q/ferrata-testnet041/tmp/u3/accept-13-work/core/daemon/state.json
-Local client config: /home/q/ferrata-testnet041/tmp/u3/accept-13-work/core/client/config.yaml
-[2026-12-23 02:54:46.630] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-lezcore041/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
-[2026-12-23 02:54:52.034] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-beacon_api_module//logos-beacon_api_module-module-lib.lgx
-[2026-12-23 02:54:55.392] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-eth_rpc_module//logos-eth_rpc_module-module-lib.lgx
-[2026-12-23 02:54:58.117] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-evm_keystore_cli//logos-evm_keystore_cli-module-lib.lgx
-[2026-12-23 02:55:01.251] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-evm_signer_cli//logos-evm_signer_cli-module-lib.lgx
-[2026-12-23 02:55:03.694] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-fee_module//logos-fee_module-module-lib.lgx
-[2026-12-23 02:55:06.862] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-keystore_module//logos-keystore_module-module-lib.lgx
-[2026-12-23 02:55:10.241] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-signer_manager_module//logos-signer_manager_module-module-lib.lgx
-[2026-12-23 02:55:13.680] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-tx_sender_module//logos-tx_sender_module-module-lib.lgx
-[2026-12-23 02:55:16.662] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-verified_proxy_module//logos-verified_proxy_module-module-lib.lgx
-[2026-12-23 02:55:21.190] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/u3/modules/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
-[2026-12-23 02:55:25.034] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/u3/modules/lgx-ferrata_monitor_module/logos-ferrata_monitor_module-module-lib.lgx
+Daemon state: $W/tmp/u3/accept-13-work/core/daemon/state.json
+Local client config: $W/tmp/u3/accept-13-work/core/client/config.yaml
+[2026-12-23 02:54:46.630] [warning] [logos] [package_manager] Warning: Package is unsigned: $LEZCORE/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
+[2026-12-23 02:54:52.034] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-beacon_api_module//logos-beacon_api_module-module-lib.lgx
+[2026-12-23 02:54:55.392] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-eth_rpc_module//logos-eth_rpc_module-module-lib.lgx
+[2026-12-23 02:54:58.117] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-evm_keystore_cli//logos-evm_keystore_cli-module-lib.lgx
+[2026-12-23 02:55:01.251] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-evm_signer_cli//logos-evm_signer_cli-module-lib.lgx
+[2026-12-23 02:55:03.694] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-fee_module//logos-fee_module-module-lib.lgx
+[2026-12-23 02:55:06.862] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-keystore_module//logos-keystore_module-module-lib.lgx
+[2026-12-23 02:55:10.241] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-signer_manager_module//logos-signer_manager_module-module-lib.lgx
+[2026-12-23 02:55:13.680] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-tx_sender_module//logos-tx_sender_module-module-lib.lgx
+[2026-12-23 02:55:16.662] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-verified_proxy_module//logos-verified_proxy_module-module-lib.lgx
+[2026-12-23 02:55:21.190] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/u3/modules/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+[2026-12-23 02:55:25.034] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/u3/modules/lgx-ferrata_monitor_module/logos-ferrata_monitor_module-module-lib.lgx
 [2026-12-23 02:55:27.330] [info] [logos] Module loaded: lez_core
 [2026-12-23 02:55:27.365] [info] [logos] Optional dependency 'keycard_module' of 'signer_manager_module' is not installed; loading without it
 [2026-12-23 02:55:27.365] [info] [logos] Optional dependency 'keycard_shell_module' of 'signer_manager_module' is not installed; loading without it
@@ -714,7 +714,7 @@ Shutting down logosctl daemon...
 [2026-12-23 03:02:09.402] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keystore_module"::"signer_accounts_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
 [2026-12-23 03:02:09.402] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keystore_module"::"sign_progress"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
 
-==> /home/q/ferrata-testnet041/tmp/u3/accept-13-work/core/logs/daemon.log <==
+==> $W/tmp/u3/accept-13-work/core/logs/daemon.log <==
 [2026-12-23 02:54:39.870] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
 [2026-12-23 02:54:39.998] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
 [2026-12-23 02:54:40.034] [out] [capability_module] [2026-12-23 02:54:40.034] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
@@ -728,20 +728,20 @@ Shutting down logosctl daemon...
 [2026-12-23 02:54:41.460] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 [2026-12-23 02:54:41.461] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 Logosctl daemon started (pid 2974908, instance 9f9eba77cbfc)
-Daemon state: /home/q/ferrata-testnet041/tmp/u3/accept-13-work/core/daemon/state.json
-Local client config: /home/q/ferrata-testnet041/tmp/u3/accept-13-work/core/client/config.yaml
-[2026-12-23 02:54:46.630] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-lezcore041/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
-[2026-12-23 02:54:52.034] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-beacon_api_module//logos-beacon_api_module-module-lib.lgx
-[2026-12-23 02:54:55.392] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-eth_rpc_module//logos-eth_rpc_module-module-lib.lgx
-[2026-12-23 02:54:58.117] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-evm_keystore_cli//logos-evm_keystore_cli-module-lib.lgx
-[2026-12-23 02:55:01.251] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-evm_signer_cli//logos-evm_signer_cli-module-lib.lgx
-[2026-12-23 02:55:03.694] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-fee_module//logos-fee_module-module-lib.lgx
-[2026-12-23 02:55:06.862] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-keystore_module//logos-keystore_module-module-lib.lgx
-[2026-12-23 02:55:10.241] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-signer_manager_module//logos-signer_manager_module-module-lib.lgx
-[2026-12-23 02:55:13.680] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-tx_sender_module//logos-tx_sender_module-module-lib.lgx
-[2026-12-23 02:55:16.662] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/trips/r6/stack/lgx-verified_proxy_module//logos-verified_proxy_module-module-lib.lgx
-[2026-12-23 02:55:21.190] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/u3/modules/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
-[2026-12-23 02:55:25.034] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/u3/modules/lgx-ferrata_monitor_module/logos-ferrata_monitor_module-module-lib.lgx
+Daemon state: $W/tmp/u3/accept-13-work/core/daemon/state.json
+Local client config: $W/tmp/u3/accept-13-work/core/client/config.yaml
+[2026-12-23 02:54:46.630] [warning] [logos] [package_manager] Warning: Package is unsigned: $LEZCORE/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
+[2026-12-23 02:54:52.034] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-beacon_api_module//logos-beacon_api_module-module-lib.lgx
+[2026-12-23 02:54:55.392] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-eth_rpc_module//logos-eth_rpc_module-module-lib.lgx
+[2026-12-23 02:54:58.117] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-evm_keystore_cli//logos-evm_keystore_cli-module-lib.lgx
+[2026-12-23 02:55:01.251] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-evm_signer_cli//logos-evm_signer_cli-module-lib.lgx
+[2026-12-23 02:55:03.694] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-fee_module//logos-fee_module-module-lib.lgx
+[2026-12-23 02:55:06.862] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-keystore_module//logos-keystore_module-module-lib.lgx
+[2026-12-23 02:55:10.241] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-signer_manager_module//logos-signer_manager_module-module-lib.lgx
+[2026-12-23 02:55:13.680] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-tx_sender_module//logos-tx_sender_module-module-lib.lgx
+[2026-12-23 02:55:16.662] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/trips/r6/stack/lgx-verified_proxy_module//logos-verified_proxy_module-module-lib.lgx
+[2026-12-23 02:55:21.190] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/u3/modules/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+[2026-12-23 02:55:25.034] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/u3/modules/lgx-ferrata_monitor_module/logos-ferrata_monitor_module-module-lib.lgx
 [2026-12-23 02:55:27.330] [info] [logos] Module loaded: lez_core
 [2026-12-23 02:55:27.365] [info] [logos] Optional dependency 'keycard_module' of 'signer_manager_module' is not installed; loading without it
 [2026-12-23 02:55:27.365] [info] [logos] Optional dependency 'keycard_shell_module' of 'signer_manager_module' is not installed; loading without it

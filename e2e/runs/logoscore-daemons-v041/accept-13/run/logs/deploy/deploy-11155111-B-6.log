@@ -13,7 +13,7 @@ SKIPPING ON CHAIN SIMULATION.
 
 ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
 
-Transactions saved to: /home/q/ferrata-v041/wt-testnet041-u3/vault/broadcast/DeployVault.s.sol/11155111/run-latest.json
+Transactions saved to: vault/broadcast/DeployVault.s.sol/11155111/run-latest.json
 
-Sensitive values saved to: /home/q/ferrata-v041/wt-testnet041-u3/vault/cache/DeployVault.s.sol/11155111/run-latest.json
+Sensitive values saved to: vault/cache/DeployVault.s.sol/11155111/run-latest.json
 

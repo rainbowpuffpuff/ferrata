@@ -24,7 +24,7 @@ the zone's bundle was built from.
 
 `logos-blockchain/logos-execution-zone-module`, `src/lez_core_module.cpp`, at `0fd84176` (version 0.8.0, lines
 1577–1606) and `8f165ae2` (0.8.2, lines 1587–1616, the same code); the package the runs load is 0.8.1, built from
-upstream's `5abb4403` (`/home/q/ferrata-lezcore041/logos/lgx-lez_core-main`, `669efff5…`). `LEZCoreModule::getBlockById`
+upstream's `5abb4403` (`$LEZCORE/logos/lgx-lez_core-main`, `669efff5…`). `LEZCoreModule::getBlockById`
 returns an empty string when the sequencer is not started, when the id does not parse, when
 `sequencer_ffi_query_block` fails, and when the block is not found ("block with id %s not found" goes to stderr
 only); otherwise the block as JSON (`ffiBlockToJson`), with the stored hash and `bedrock_status`. It does not

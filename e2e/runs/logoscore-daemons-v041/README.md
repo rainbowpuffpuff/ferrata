@@ -17,6 +17,9 @@ only through `eth_rpc_module` (reads) and Logos's send stack (`tx_sender_module`
 `signer_manager_module`: sends). The Logos Blockchain node is read over its HTTP API where a module needs it: no Logos
 module serves a channel's inscriptions and their finality for a node it does not run itself (ADR 0075).
 
+The records write this machine's folders as `$W` (its working folder), `$V` (where LEZ v0.4.1's builds are) and
+`$LEZCORE` (`lez_core`'s build), and a path inside the repository from its root (`scripts/scrub_records.py`).
+
 Stand-ins, as in CI's round trip (`scripts/ci/sequencer-roundtrip-hook.sh`, whose fork, programs, vault and deposit
 steps `run.sh` runs unchanged but for anvil's port and request rate):
 

@@ -7,4 +7,4 @@
 [crown-b] bridge Register ETH (registry entry, schedules 0 and 1, leaf count) applied        gas    464974 block   63 + 27.1s ae2f0ae6786896081d92612a42db09b337cd5f5d42ea167120b168baeca65010
 [crown-b] token(cid, ETH): 1 schedule(s), known until leaf 1
 [crown-b] ImportRoot n=1 left to the relayer daemon (--import-roots no)
-[crown-b] blocks 29..=64 (T1 0x3e7145848ecba150843746349c8dca308feac5bfefee7ecc9937c21da0bfb420); 0 burn note(s) written to /home/q/ferrata-testnet041/tmp/u3/accept-13-work/hook/notes.json
+[crown-b] blocks 29..=64 (T1 0x3e7145848ecba150843746349c8dca308feac5bfefee7ecc9937c21da0bfb420); 0 burn note(s) written to $W/tmp/u3/accept-13-work/hook/notes.json

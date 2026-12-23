@@ -1,4 +1,4 @@
-==> /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/logs/daemon_20261223_032925.log <==
+==> $W/tmp/u3/attestor-2-work/core/logs/daemon_20261223_032925.log <==
 [2026-12-23 03:29:25.607] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
 [2026-12-23 03:29:25.764] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
 [2026-12-23 03:29:25.880] [out] [capability_module] [2026-12-23 03:29:25.878] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
@@ -12,10 +12,10 @@
 [2026-12-23 03:29:26.452] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 [2026-12-23 03:29:26.453] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 Logosctl daemon started (pid 3503566, instance 32a4f4325b04)
-Daemon state: /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/daemon/state.json
-Local client config: /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/client/config.yaml
-[2026-12-23 03:29:31.682] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-lezcore041/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
-[2026-12-23 03:29:35.143] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/u3/modules-attestor/lgx-ferrata_attestor_module/logos-ferrata_attestor_module-module-lib.lgx
+Daemon state: $W/tmp/u3/attestor-2-work/core/daemon/state.json
+Local client config: $W/tmp/u3/attestor-2-work/core/client/config.yaml
+[2026-12-23 03:29:31.682] [warning] [logos] [package_manager] Warning: Package is unsigned: $LEZCORE/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
+[2026-12-23 03:29:35.143] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/u3/modules-attestor/lgx-ferrata_attestor_module/logos-ferrata_attestor_module-module-lib.lgx
 [2026-12-23 03:29:35.749] [info] [logos] Module loaded: lez_core
 [2026-12-23 03:29:35.904] [info] [logos] Module loaded: ferrata_attestor_module
 [2026-12-23 03:29:38.894] [info] [logos] [lez_core] getLastFinalizedBlockId failed : sequencer not started 
@@ -138,7 +138,7 @@ Local client config: /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/clie
 [2026-12-23 03:30:20.178] [info] [logos] [lez_core] 2026-12-23T02:30:20.166246Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_storage_actor::actor::StorageActor#0"
 Shutting down logosctl daemon...
 
-==> /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/logs/daemon.log <==
+==> $W/tmp/u3/attestor-2-work/core/logs/daemon.log <==
 [2026-12-23 03:29:25.607] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
 [2026-12-23 03:29:25.764] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
 [2026-12-23 03:29:25.880] [out] [capability_module] [2026-12-23 03:29:25.878] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
@@ -152,10 +152,10 @@ Shutting down logosctl daemon...
 [2026-12-23 03:29:26.452] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 [2026-12-23 03:29:26.453] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
 Logosctl daemon started (pid 3503566, instance 32a4f4325b04)
-Daemon state: /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/daemon/state.json
-Local client config: /home/q/ferrata-testnet041/tmp/u3/attestor-2-work/core/client/config.yaml
-[2026-12-23 03:29:31.682] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-lezcore041/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
-[2026-12-23 03:29:35.143] [warning] [logos] [package_manager] Warning: Package is unsigned: /home/q/ferrata-testnet041/out/u3/modules-attestor/lgx-ferrata_attestor_module/logos-ferrata_attestor_module-module-lib.lgx
+Daemon state: $W/tmp/u3/attestor-2-work/core/daemon/state.json
+Local client config: $W/tmp/u3/attestor-2-work/core/client/config.yaml
+[2026-12-23 03:29:31.682] [warning] [logos] [package_manager] Warning: Package is unsigned: $LEZCORE/logos/lgx-lez_core-main/logos-lez_core-module-lib.lgx
+[2026-12-23 03:29:35.143] [warning] [logos] [package_manager] Warning: Package is unsigned: $W/out/u3/modules-attestor/lgx-ferrata_attestor_module/logos-ferrata_attestor_module-module-lib.lgx
 [2026-12-23 03:29:35.749] [info] [logos] Module loaded: lez_core
 [2026-12-23 03:29:35.904] [info] [logos] Module loaded: ferrata_attestor_module
 [2026-12-23 03:29:38.894] [info] [logos] [lez_core] getLastFinalizedBlockId failed : sequencer not started 

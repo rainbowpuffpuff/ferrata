@@ -23,7 +23,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -46,7 +46,7 @@ BrokenPipeError: [Errno 32] Broken pipe
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -69,7 +69,7 @@ BrokenPipeError: [Errno 32] Broken pipe
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -95,7 +95,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -121,7 +121,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -147,7 +147,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -173,7 +173,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -199,7 +199,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -225,7 +225,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -252,7 +252,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -277,7 +277,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -306,7 +306,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -331,7 +331,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -355,7 +355,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -390,7 +390,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -425,7 +425,7 @@ BrokenPipeError: [Errno 32] Broken pipe
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -433,7 +433,7 @@ BrokenPipeError: [Errno 32] Broken pipe
     ~~~~~~~~~~~~~~~~~~^^^
 BrokenPipeError: [Errno 32] Broken pipe
 ----------------------------------------
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -495,13 +495,13 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write
@@ -537,7 +537,7 @@ Traceback (most recent call last):
   File "/usr/lib64/python3.15/http/server.py", line 462, in handle_one_request
     method()
     ~~~~~~^^
-  File "/home/q/ferrata-v041/wt-testnet041-u3/scripts/pubnet.py", line 1323, in do_POST
+  File "scripts/pubnet.py", line 1323, in do_POST
     self.wfile.write(body)
     ~~~~~~~~~~~~~~~~^^^^^^
   File "/usr/lib64/python3.15/socketserver.py", line 842, in write

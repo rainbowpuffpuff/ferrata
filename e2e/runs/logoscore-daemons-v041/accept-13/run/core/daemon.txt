@@ -1,3 +1,3 @@
 Daemon started (pid 2974908)
-Logs: /home/q/ferrata-testnet041/tmp/u3/accept-13-work/core/logs/daemon.log
+Logs: $W/tmp/u3/accept-13-work/core/logs/daemon.log
 {"message":"Daemon shutting down.","status":"ok"}
