@@ -396,10 +396,22 @@ step("connect: the account and both sides' balances", async (app) => {
   await picture(app, "b06-connected-account-and-balances");
 });
 
+// The registry read again until the module has answered: the view's call is cut at 20 s, and while lez_core first syncs
+// the zone (its wallet's first open in this Basecamp) the module's reads can take longer ("async callMethod timed out").
+async function readRegistry(app, ready, what) {
+  let tries = 0;
+  await waitFor(app, async () => {
+    tries++;
+    await click(app, "registry.refresh");
+    await idle(app);
+    if ((await get(app, ready)) !== true) throw new Error(`not read yet, try ${tries} (${await get(app, "lastError")})`);
+  }, 600000, what);
+  log({ registry_read: what, tries });
+}
+
 step("registry before the operator's first import", async (app) => {
   await tab(app, "registry");
-  await click(app, "registry.refresh");
-  await idle(app);
+  await readRegistry(app, "registry !== null && !!registry.tokens && registry.tokens.length > 0", "the registry through the module (lez_core's first sync of the zone may hold it)");
   check(has(await evalIn(app, "registry.token.0", "text"), "ETH  registered"), "ETH registered on the vault");
   check((await evalIn(app, "registry.lez.0", "visible")) === false, "no LEZ side before the operator's first import");
   await picture(app, "b07-registry-before-the-import");

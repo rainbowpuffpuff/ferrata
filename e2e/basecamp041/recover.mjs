@@ -148,8 +148,15 @@ step("connect and recover from the seed: the deposit claimed, the burn released"
 
 step("the registry: caps and utilisation, read again in the second Basecamp", async (app) => {
   await tab(app, "registry");
-  await click(app, "registry.refresh");
-  await idle(app);
+  // Read again until the module has answered (the view's call is cut at 20 s; lez_core's first sync can hold it).
+  let tries = 0;
+  await waitFor(app, async () => {
+    tries++;
+    await click(app, "registry.refresh");
+    await idle(app);
+    if ((await get(app, "registry !== null && !!registry.tokens && !!registry.tokens[0] && !!registry.tokens[0].lez")) !== true) throw new Error(`not read yet, try ${tries} (${await get(app, "lastError")})`);
+  }, 600000, "the registry with its LEZ side, through the module");
+  log({ registry_read_tries: tries });
   const r = await getJson(app, "registry");
   writeJson("registry.json", r);
   log({ registry_lez: await evalIn(app, "registry.lez.0", "text"), registry_eth: await evalIn(app, "registry.token.0", "text"), registry_vault: await evalIn(app, "registry.vault", "text") });
