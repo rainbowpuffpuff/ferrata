@@ -968,6 +968,7 @@ mod tests {
     /// The zone of four's saved answers (checkpoint/attestor/runs/zone): through these functions, the
     /// collector's 3 of 4 is the input `attestor/zone-attest.sh` wrote and the checkpoint program proved.
     #[test]
+    #[cfg(not(feature = "lez-0-4-0"))]
     fn the_zone_replayed_gives_the_proven_input() {
         let zone = repo().join("checkpoint/attestor/runs/zone");
         let dev = repo().join("../upstream/lez-v0.4.0-rc1/lez/configs/docker-all-in-one/devnet");
@@ -1117,6 +1118,7 @@ mod tests {
     /// Review L4: against live nodes, `attest` requires a state file (the CLI requires `--state` with `--node`),
     /// and a LEZ node that does not answer is an `error` (the daemon's and the CLI's classification), not a refusal.
     #[test]
+    #[cfg(not(feature = "lez-0-4-0"))]
     fn a_live_attest_keeps_a_state_and_a_silent_lez_node_is_an_error() {
         let zone = repo().join("checkpoint/attestor/runs/zone");
         let dev = repo().join("../upstream/lez-v0.4.0-rc1/lez/configs/docker-all-in-one/devnet");

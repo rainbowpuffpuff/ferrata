@@ -4,7 +4,9 @@
 //! `lez_core` that reports another hash, another block id or a status below final, or that refuses or stays silent:
 //! every round refused or in error, nothing signed, recorded or published. The honest one: the tip signed and
 //! published, the calls counted. A round inside a held call: `stop` replies at once (`stopping`), and the loop ends
-//! once the call returns. Its own test binary: the module call is installed once per process.
+//! once the call returns. Its own test binary: the module call is installed once per process. The recorded zone is a
+//! release candidate's: not for the LEZ v0.4.x build.
+#![cfg(not(feature = "lez-0-4-0"))]
 
 use std::collections::BTreeMap;
 use std::fs;
