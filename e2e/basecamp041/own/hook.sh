@@ -162,11 +162,13 @@ lezcore_dir() { rm -rf "$1"; ( umask 077; mkdir -p "$1" ); cp "$U/lez-wallet/wal
 ( cd "$BC_ROOT" && find modules plugins -maxdepth 2 -name manifest.json | sort | while read -r f; do printf '%s %s\n' "$f" "$(jq -c '{name, version}' "$f")"; done; cat VERSIONS ) > "$M/modules-root.txt" 2>&1
 CORE1="keystore_module signer_manager_module eth_rpc_module fee_module tx_sender_module evm_keystore_cli lez_core ferrata_relayer_module ferrata_bridge_module"
 basecamp() {   # basecamp N HOME OUT TEST [VAR=VALUE...]
+  # FERRATA_DEPLOYMENTS: the vault the person running Logos Core lets the module send to (send.rs, as ../hook.sh sets it;
+  # without it deposit 1 was refused before anything was asked, abc-3). FERRATA_DEPLOYMENT: the zone's deployment.
   local n="$1" home="$2" out="$3" t="$4"; shift 4
   ( cd "$HERE" && env -u RISC0_DEV_MODE -u FERRATA_SEQUENCER -u FERRATA_ETH_RPC -u FERRATA_VAULT -u FERRATA_FROM_BLOCK \
       -u FERRATA_BRIDGE_ACCOUNT RISC0_SERVER_PATH="$R0VM_MOD" PATH="$(dirname "$R0VM"):$PATH" RAYON_NUM_THREADS=5 FERRATA_RPC_PACE_MS=0 \
       TMPDIR="$LT" HOME="$home" QML_INSPECTOR_PORT="$INSPECTOR_PORT" LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-36000}" \
-      FERRATA_DEPLOYMENT="$DEPLOYMENT" BASECAMP_OUT="$out" BC041_ENV="$W/bc041.env" BC041_OPS="bash $HERE/ops.sh" \
+      FERRATA_DEPLOYMENTS="$CHAIN:$VAULT" FERRATA_DEPLOYMENT="$DEPLOYMENT" BASECAMP_OUT="$out" BC041_ENV="$W/bc041.env" BC041_OPS="bash $HERE/ops.sh" \
       BC041_RELAYER_CFG="$RELAYER_CFG" BC041_LEZCORE_PASSWORD_FILE="$KD/lezcore.pass" BC041_USER_PHRASE_FILE="$KD/user.phrase" "$@" \
       "$BC_DEV/bin/logos-basecamp-dev" --module "$BC_UI" --modules-dir "$BC_ROOT" --width 1440 --height 1300 --test "$HERE/$t" ) > "$out/basecamp-run.log" 2>&1
 }
