@@ -34,9 +34,12 @@ mod send;
 mod session;
 mod user;
 mod wallet;
+mod zone;
 
 pub use lez::{set_lez_core, LezCoreCall};
 pub use rpc::{set_eth_rpc_module, EthRpcModuleCall};
+/// Every Ethereum call is counted (outcalls.rs), and one to a public endpoint waits for its turn (net.rs).
+pub(crate) const RPC_HOOKS: rpc::Hooks = rpc::Hooks { count: outcalls::count, pace: net::pace };
 pub use send::{set_module_call, ModuleCall};
 pub use session::{ViewClient, NATIVE};
 

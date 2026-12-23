@@ -305,6 +305,9 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
     if method == "host" {
         return host_settings(params);
     }
+    if method == "reading" {
+        return crate::net::reading();
+    }
     if method == "jobs" {
         // The view asks this first, on load: with it, whether Qt's debug logging is on in this process (Basecamp's
         // environment), which writes every key typed in Basecamp's window to its log: the view then warns before the
@@ -977,6 +980,7 @@ fn open_network(params: &Value) -> Result<Value, String> {
     };
     let chain = format!("network:{}", s["network"].as_str().unwrap_or(""));
     *SESSION.lock().unwrap_or_else(|p| p.into_inner()) = Some(Session { chain, s, calls: 0 });
+    crate::net::read_ahead();
     if qt_debug_logging() {
         if let Some(c) = summary["checks"].as_array_mut() {
             c.push(json!(QT_LOG_NOTE));
@@ -1025,6 +1029,21 @@ fn close() -> Value {
 const DEPOSITS_IN_THE_WEB_WALLET: &str = "refused: deposits are made in the network's web wallet (its /wallet/ page, Bridge \
 tab) with this phrase, to one of its public accounts: this Basecamp has no Logos signer for Sepolia (Logos Core's \
 tx_sender_module, keystore_module and a signer), so this module cannot have one signed; claim and burn it here afterwards";
+
+/// The place of a burn LEZ refused: none in the zone's order.
+const REFUSED: u64 = u64::MAX;
+
+/// Every burn the zone's blocks publish, as `recover` takes them (each note's fields beside its place): the applied ones
+/// by their place, and the refused ones, whose tags are used, at [`REFUSED`].
+fn published_burns(inputs: &Value) -> Value {
+    let list = |key: &str| inputs[key].as_array().into_iter().flatten();
+    let applied = list("burns").map(|b| (b["burn_index"].clone(), &b["note"]));
+    let refused = list("refused_burns").map(|b| (json!(REFUSED), &b["note"]));
+    applied
+        .chain(refused)
+        .map(|(k, n)| json!({ "burn_index": k, "r": n["r"], "memo": n["memo"], "mac": n["mac"], "token": n["token"], "amount": n["amount"], "c_out": n["c_out"] }))
+        .collect()
+}
 
 struct Chain {
     url: String,
@@ -1100,6 +1119,21 @@ impl Chain {
         }))
     }
 
+    /// The burn counter of the network session's next burn: the first one no burn of this phrase has used, applied or
+    /// refused, found in the zone's blocks, all of them read first (an error before anything is signed when they cannot
+    /// be), and above every burn this session has sent.
+    fn unused_burn_counter(&self) -> Result<u64, String> {
+        let zone = crate::net::read_zone(crate::net::Reach::Head)
+            .map_err(|e| format!("nothing was signed: a burn's tag must be one no earlier burn has used, and {e}"))?;
+        let mut req = self.seed_fields();
+        req["deposits"] = json!([]);
+        req["burns"] = zone.scan.applied.iter().chain(&zone.scan.refused).map(|n| {
+            json!({ "burn_index": REFUSED, "r": hex(&n.r), "memo": hex(&n.memo), "mac": hex(&n.mac), "token": hex(&n.token),
+                    "amount": hex(&n.amount), "c_out": hex(&n.c_out) })
+        }).collect();
+        crate::net::unused_burn_counter(crate::recover_of(&req)?["next_i"].as_u64().ok_or("recover: next_i")?)
+    }
+
     /// A burn from public account `/a`'s holding (the network session; the web wallet's public burn): the note and
     /// `Burn` message of the module, as a public call of that account, built for the person's approval (`to_approve`);
     /// `confirm` signs it. The release's address is the person's, entered in its checksummed form (review M3).
@@ -1111,7 +1145,7 @@ impl Chain {
         if held < amount {
             return Err(format!("refused: LEZ bridge program exit code 254 INSUFFICIENT_BALANCE (checked before sending: public /{a} holds {held} base units on the bridge)"));
         }
-        let (i, _) = crate::net::own_burns()?;
+        let i = self.unused_burn_counter()?;
         let mut req = self.seed_fields();
         req["i"] = json!(i);
         req["recipient"] = json!(hex(&recipient));
@@ -1165,10 +1199,11 @@ impl Chain {
     /// from the same phrase; then a relayer (or the person) presents it to the vault once a checkpoint holds the burn
     /// and its delay has passed. Nothing is sent from here.
     fn release_handoff(&self, params: &Value) -> Result<Value, String> {
-        let i = params["i"].as_u64().or_else(|| params["burn_index"].as_u64()).ok_or("release needs the burn's counter i")?;
-        let inputs = self.inputs(json!({ "token": ETH }))?;
+        // To the zone's head: the burn may be in its newest block.
+        let inputs = self.inputs(json!({ "token": ETH, "zone": "head" }))?;
         let (_, _, burns) = self.positions(&inputs)?;
-        let b = burns.iter().find(|b| b["i"].as_u64() == Some(i)).ok_or("not a burn of this wallet")?;
+        let b = burn_named(params, &burns)?;
+        let i = b["i"].as_u64().ok_or("the burn's counter")?;
         Ok(json!({
             "settled": false,
             "handoff": true,
@@ -1461,7 +1496,7 @@ impl Chain {
     /// each with its denominations (the permitted amounts), fees, caps and their use and freezes, its symbol and
     /// decimals read from the token, and its LEZ side (token(cid, token)'s gate) when the bridge program has one.
     fn registry_logos(&self, e: &Value) -> Result<Value, String> {
-        let mut v = self.vault(e)?;
+        let mut v = self.vault_listing(e)?;
         let mut tokens = Vec::new();
         let mut vault_side = Value::Null;
         let (mut lez_config, mut imported_root) = (Value::Null, Value::Null);
@@ -1541,19 +1576,7 @@ impl Chain {
         req["gap"] = json!(gap);
         req["destinations"] = json!(dests);
         req["deposits"] = inputs["deposits"].clone();
-        // `recover` takes each published burn's note fields beside its index (the chain service nests them).
-        req["burns"] = Value::Array(
-            inputs["burns"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|b| {
-                    let n = &b["note"];
-                    json!({ "burn_index": b["burn_index"], "r": n["r"], "memo": n["memo"], "mac": n["mac"],
-                            "token": n["token"], "amount": n["amount"], "c_out": n["c_out"] })
-                })
-                .collect(),
-        );
+        req["burns"] = published_burns(inputs);
         let rec = crate::recover_of(&req)?;
         let program = self.program()?;
         let cid = self.cid()?;
@@ -1564,20 +1587,23 @@ impl Chain {
         let refunded: Vec<u64> = inputs["refunded_leaves"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
         let released: Vec<String> = inputs["released_nullifiers"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_lowercase)).collect();
         let imported = inputs["imported"].as_array().into_iter().flatten().filter_map(Value::as_u64).max().unwrap_or(0);
+        // While the zone's blocks are being read, a deposit's claim may be in the rest.
+        let reading = inputs["zone_read"]["whole"] == false;
         let mut deposits = Vec::new();
         for d in rec["deposits"].as_array().into_iter().flatten() {
             let n: Hash = fixed(&d["nullifier"], "nullifier")?;
             let n_account = hex(bw::nullifier_actor(program, &cid, chain_id, &vault, &n).account_id.value()).to_lowercase();
             let leaf = d["leaf_index"].as_u64().unwrap_or(0);
-            let spent_on_lez = self.network() && crate::net::exists(&bw::nullifier_actor(program, &cid, chain_id, &vault, &n))?;
-            let state = if claimed.contains(&hex(&n).to_lowercase()) || touched.contains(&n_account) || spent_on_lez {
+            let state = if claimed.contains(&hex(&n).to_lowercase()) || touched.contains(&n_account) {
                 "claimed"
             } else if refunded.contains(&leaf) {
                 "refunded"
-            } else if leaf < imported {
-                "claimable"
-            } else {
+            } else if leaf >= imported {
                 "waiting for the root import"
+            } else if reading {
+                "checking"
+            } else {
+                "claimable"
             };
             deposits.push(json!({
                 "leaf_index": leaf,
@@ -1593,11 +1619,10 @@ impl Chain {
             }));
         }
         let mut burns = Vec::new();
-        for b in rec["burns"].as_array().into_iter().flatten() {
+        for b in rec["burns"].as_array().into_iter().flatten().filter(|b| b["burn_index"].as_u64() != Some(REFUSED)) {
             let n = b["nullifier"].as_str().unwrap_or("").to_lowercase();
             burns.push(json!({
-                // In the network session the zone's own burn index is not read (it needs the zone's history): the counter.
-                "burn_index": if self.network() && inputs["burns_read_by"].is_null() { Value::Null } else { b["burn_index"].clone() },
+                "burn_index": b["burn_index"],
                 "i": b["i"],
                 "amount": word_dec(&b["amount"])?,
                 "recipient": b["recipient"],
@@ -1634,7 +1659,7 @@ impl Chain {
     fn scan(&self) -> Result<Value, String> {
         let gap = self.s["gap"].as_u64().unwrap_or(8);
         let publics: Vec<Value> = (0..gap).map(|a| self.account("public", a).map(Value::from)).collect::<Result<_, _>>()?;
-        let inputs = self.inputs(json!({ "token": ETH, "public_holders": publics }))?;
+        let inputs = self.inputs(json!({ "token": ETH, "public_holders": publics, "zone": "soon" }))?;
         let (rec, deposits, burns) = self.positions(&inputs)?;
         let mut holdings = Vec::new();
         let (held, _) = self.private_holding(0)?;
@@ -1658,8 +1683,9 @@ impl Chain {
             "holdings": holdings,
             "vault_deposits": inputs["deposits"].as_array().map(|a| a.len()),
             "imported_roots": inputs["imported"],
+            "zone_read": inputs["zone_read"],
             "how": if self.network() {
-                "ferrata_bridge_module recover over the vault's whole deposit list (checked against depositRoot) and your burns found by their tags; claims read from their nullifier accounts on LEZ"
+                "ferrata_bridge_module recover over the vault's whole deposit list (checked against depositRoot) and the zone's blocks, read through the network's RPC and parsed as the checkpoint program parses them: no per-item query"
             } else {
                 "ferrata_bridge_module recover over the whole deposit list (checked against depositRoot by the chain service) and the zone's applied calls: no per-item query"
             },
@@ -1852,9 +1878,15 @@ impl Chain {
         if held < amount {
             return Err(format!("refused: LEZ bridge program exit code 254 INSUFFICIENT_BALANCE (checked before sending: the private holding of /{a} is {held} base units)"));
         }
-        let inputs = self.inputs(json!({ "token": ETH }))?;
-        let (rec, _, _) = self.positions(&inputs)?;
-        let i = rec["next_i"].as_u64().unwrap_or(0);
+        // The burn's place among the zone's: known here on the chain service's path only (in the network session the
+        // positions show it once its block is read).
+        let (i, burn_index) = if self.network() {
+            (self.unused_burn_counter()?, 0)
+        } else {
+            let inputs = self.inputs(json!({ "token": ETH }))?;
+            let (rec, _, _) = self.positions(&inputs)?;
+            (rec["next_i"].as_u64().unwrap_or(0), inputs["burns"].as_array().map_or(0, |v| v.len()))
+        };
         let mut req = self.seed_fields();
         req["i"] = json!(i);
         req["recipient"] = json!(recipient);
@@ -1918,7 +1950,6 @@ impl Chain {
         // account that proves pays.
         let gd = (params["no_gas_drop"] != true).then(|| json!({ "for": "burn" }));
         let sent = self.submit(&b["message"], &accounts, &json!(0), &format!("Burn (private) with tag counter {i}"), gd.as_ref())?;
-        let burn_index = inputs["burns"].as_array().map_or(0, |v| v.len());
         Ok(json!({
             "settled": sent["settled"],
             "private": true,
@@ -2048,6 +2079,16 @@ fn follow_relayer(module: &str, job: &str, mut since: u64, wait: Duration, poll:
 }
 
 /// What the release needs, after a burn of counter `i` in the network session.
+/// The burn a release names: by its place in the zone's burn tree (`burn_index`), or by the wallet's own counter (`i`).
+fn burn_named<'a>(params: &Value, burns: &'a [Value]) -> Result<&'a Value, String> {
+    let (key, n) = match (params["burn_index"].as_u64(), params["i"].as_u64()) {
+        (Some(k), _) => ("burn_index", k),
+        (None, Some(i)) => ("i", i),
+        (None, None) => return Err("release needs burn_index (or the burn's tag counter i)".into()),
+    };
+    burns.iter().find(|b| b[key].as_u64() == Some(n)).ok_or_else(|| "not a burn of this wallet".into())
+}
+
 fn release_handoff_text(i: u64) -> String {
     format!("Release on Sepolia, outside Basecamp for now: with the same phrase, `ferrata release --burn {i}` proves on your \
              machine that one of the checkpointed burns is yours without saying which (a prover service given that input \
@@ -2082,13 +2123,18 @@ impl Chain {
         crate::evm::Vault::new(&e["eth"], vault, e["from_block"].as_u64().unwrap_or(0))
     }
 
+    /// The vault for a call that lists its events: in the network session with those it has read already (net.rs).
+    fn vault_listing(&self, e: &Value) -> Result<crate::evm::Vault, String> {
+        if self.network() { crate::net::vault_with_logs() } else { self.vault(e) }
+    }
+
     /// `module.inputs` for LEZ alone (`lez_only`), with Ethereum's part read here: the deposit list (checked against
     /// `depositRoot`), its leaves, the released nullifiers, the refunded leaves and Ethereum's time.
     fn inputs_logos(&self, e: &Value, params: Value) -> Result<Value, String> {
         let mut p = params;
         p["lez_only"] = json!(true);
         let mut inputs = self.post("module.inputs", p)?;
-        let mut v = self.vault(e)?;
+        let mut v = self.vault_listing(e)?;
         let (block, deposits, root) = v.deposit_list()?;
         inputs["leaves"] = json!(deposits
             .iter()
@@ -2192,20 +2238,16 @@ impl Chain {
     /// stand-in prover's seal (the vault's verifier is the tests' mock), then `release(r, seal)` after one approval.
     fn release_logos(&self, params: &Value) -> Result<Value, String> {
         let e = eth_path().ok_or("the Ethereum path is no longer Logos Core's")?;
-        // In the network session every burn of the zone is read from its blocks (`zone_burns`): the release proves
-        // against the burn tree they make. A burn is named by its place there (`burn_index`) or by its tag counter (`i`).
-        let inputs = self.inputs(json!({ "token": ETH, "zone_burns": self.network() }))?;
+        // In the network session every burn of the zone is read from its blocks, to the zone's head (net.rs `read_zone`):
+        // the release proves against the burn tree they make. A burn is named by its place there (`burn_index`) or by its
+        // tag counter (`i`).
+        let inputs = self.inputs(json!({ "token": ETH, "zone": "head" }))?;
         let (_, _, burns) = self.positions(&inputs)?;
-        let b = match (params["burn_index"].as_u64(), params["i"].as_u64()) {
-            (Some(k), _) => burns.iter().find(|b| b["burn_index"].as_u64() == Some(k)),
-            (None, Some(i)) => burns.iter().find(|b| b["i"].as_u64() == Some(i)),
-            (None, None) => return Err("release needs burn_index (or the burn's tag counter i)".into()),
-        }
-        .ok_or("not a burn of this wallet")?;
+        let b = burn_named(params, &burns)?;
         if b["released"] == true {
             return Err("already released: the vault's NullifierAlreadyUsed for this burn's NOut (checked before sending)".into());
         }
-        let mut v = self.vault(&e)?;
+        let mut v = self.vault_listing(&e)?;
         let roots = v.roots_for_release(&[0u8; 20])?;
         let reg = v.registry(&[0u8; 20])?;
         let denominations = reg["token"]["denominations"].as_array().cloned().unwrap_or_default();
@@ -2906,6 +2948,11 @@ mod tests {
     /// A network session opened by the view on a stand-in LEZ (the network's checks skipped), public /0 of the test
     /// phrase holding `held` base units of ETH on the bridge: the view's client, the stand-in, open_network's reply.
     fn open_view(held: u128) -> (ViewClient, crate::net::tests::StandIn, Value) {
+        open_view_on(held, None)
+    }
+
+    /// [`open_view`] on a zone with `blocks`, block 1 the first.
+    fn open_view_on(held: u128, blocks: Option<Vec<Vec<u8>>>) -> (ViewClient, crate::net::tests::StandIn, Value) {
         close();
         let seed = crate::lezkey::seed_of_phrase(PHRASE).unwrap();
         let id0 = crate::net::tests::account0(&seed);
@@ -2914,6 +2961,9 @@ mod tests {
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
         let holder = *bw::holder_actor(program, &cid, AccountId::new(id0)).account_id.value();
         let net = stand_in_lez(holder, held, Duration::ZERO);
+        if let Some(blocks) = blocks {
+            *net.blocks.lock().unwrap() = blocks;
+        }
         SKIP_CHECKS.store(true, Ordering::SeqCst);
         let mut view = ViewClient::new(VIEW);
         let (reply, _) = view.open(&json!({ "network": net.url, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE));
@@ -3000,6 +3050,107 @@ mod tests {
         assert!(r["error"].as_str().unwrap().contains("no transaction waits"), "{r}");
         view.call("close", &json!({}));
         assert!(v(&view.call("jobs", &json!({})))["result"]["jobs"].as_array().unwrap().is_empty(), "the session's jobs are forgotten on close");
+    }
+
+    /// The test phrase's burn with counter `i` on [`open_view`]'s deployment, as the module makes it.
+    fn my_burn(i: u64) -> Value {
+        let dep = &crate::net::KNOWN[0];
+        let seed = crate::lezkey::seed_of_phrase(PHRASE).unwrap();
+        crate::burn_of(&json!({ "lez_seed": hex(&seed[..]), "config_id": dep.config_id, "chain_id": dep.evm_chain_id, "vault": dep.vault,
+                                "i": i, "token": ETH, "amount": "1000", "recipient": "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" })).unwrap()
+    }
+
+    /// A tag is used once it is in a block, also when LEZ refused the burn, and once this session has sent it: the next
+    /// burn's counter is above all of them, and where the zone cannot be read no burn is built.
+    #[test]
+    fn a_burn_never_takes_a_tag_an_earlier_one_has_used() {
+        use crate::zone::tests::{chain, refused, tx, By, Tx};
+        let _s = serial();
+        let program = crate::lezkey::id_from_string(crate::net::KNOWN[0].bridge_program).unwrap();
+        let burn = |by, i| Tx { program, ..tx(by, unhex(my_burn(i)["message"].as_str().unwrap()).unwrap()) };
+        // Burn 0 was applied and 1 refused; 2 and 3 never reached a block; 4 is a private one.
+        let blocks = chain(1, &[vec![burn(By::Public, 0)], vec![refused(burn(By::Public, 1)), burn(By::Private, 4)], vec![]]);
+        let mut bad = blocks.clone();
+        bad[2][72] ^= 1; // block 3's time, under its old hash
+        let (mut view, net, _) = open_view_on(1_000_000_000_000_000, Some(bad));
+        let ask = |view: &mut ViewClient| {
+            v(&view.call("burn", &json!({ "private": false, "account": 0, "amount": "1000000000000000", "recipient": "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" })))
+        };
+        let r = ask(&mut view);
+        let e = r["error"].as_str().unwrap();
+        assert!(e.contains("nothing was signed: a burn's tag must be one no earlier burn has used") && e.contains("2 of 3"), "{e}");
+        *net.blocks.lock().unwrap() = blocks;
+        let r = ask(&mut view);
+        assert_eq!(r["result"]["to_approve"]["i"], 5, "{r}");
+        // Built again without the approval, the counter is free still.
+        let r = ask(&mut view);
+        assert_eq!(r["result"]["to_approve"]["i"], 5, "{r}");
+        // Approved, signed and sent: used, though no block holds it yet.
+        let r = v(&view.call("confirm", &json!({ "pending_id": r["result"]["to_approve"]["pending_id"] })));
+        let done = wait_done(r["result"]["job"]["id"].as_u64().unwrap());
+        assert_eq!(done["state"], "settled", "{done}");
+        assert_eq!(net.sent.lock().unwrap().len(), 1);
+        let r = ask(&mut view);
+        assert_eq!(r["result"]["to_approve"]["i"], 6, "{r}");
+        view.call("close", &json!({}));
+    }
+
+    /// Positions from the zone's burns in their order: a burn's place there, not its counter; a refused burn is no
+    /// position, but its counter is used; and a deposit whose claim may be in blocks not read yet is being checked.
+    #[test]
+    fn positions_name_a_burns_place_and_hide_a_refused_one() {
+        let _s = serial();
+        let (mut view, _net, _) = open_view(0);
+        let note = |i: u64| my_burn(i)["note"].clone();
+        let theirs = json!({ "r": hex(&[9; 32]), "memo": hex(&[9; 20]), "mac": hex(&[9; 16]), "token": ETH, "amount": hex(&[0; 32]), "c_out": hex(&[9; 32]) });
+        let (chain, s) = {
+            let g = SESSION.lock().unwrap();
+            let open = g.as_ref().unwrap();
+            (open.chain.clone(), open.s.clone())
+        };
+        let c = Chain { url: chain, s };
+        let mut dep = c.seed_fields();
+        let depositor = hex(&[0x98; 20]);
+        for (k, x) in [("depositor", json!(depositor)), ("j", json!(0)), ("kind", json!("public")), ("dest", c.s["public_accounts"][0].clone()),
+                       ("token", json!(ETH)), ("leaf_index", json!(0)), ("amount", json!("1000"))] {
+            dep[k] = x;
+        }
+        let made = crate::with_session_keys(|| crate::deposit_of(&dep)).unwrap();
+        let mut amount = [0u8; 32];
+        amount[30..].copy_from_slice(&1000u16.to_be_bytes());
+        let mut inputs = json!({
+            "deposits": [{ "leaf_index": 0, "depositor": depositor, "j": 0, "token": ETH, "amount": hex(&amount), "commitment": made["commitment"] }],
+            "burns": [{ "burn_index": 0, "note": theirs }, { "burn_index": 1, "note": note(3) }, { "burn_index": 2, "note": note(0) }],
+            "refused_burns": [{ "note": note(4) }],
+            "claimed_plaintext": [], "touched_privately": [], "refunded_leaves": [], "released_nullifiers": [], "imported": [1],
+            "zone_read": { "whole": false },
+        });
+        let look = |inputs: &Value| crate::with_session_keys(|| c.positions(inputs)).unwrap();
+        let (rec, deposits, burns) = look(&inputs);
+        let mut places: Vec<_> = burns.iter().map(|b| (b["burn_index"].as_u64().unwrap(), b["i"].as_u64().unwrap())).collect();
+        places.sort();
+        assert_eq!(places, [(1, 3), (2, 0)]);
+        // A release names its burn by either; its place wins.
+        assert_eq!(burn_named(&json!({ "burn_index": 2 }), &burns).unwrap()["i"], 0);
+        assert_eq!(burn_named(&json!({ "i": 3 }), &burns).unwrap()["burn_index"], 1);
+        assert_eq!(burn_named(&json!({ "i": 3, "burn_index": 2 }), &burns).unwrap()["i"], 0);
+        for (none, why) in [(json!({ "burn_index": 0 }), "not a burn of this wallet"), (json!({ "i": 4 }), "not a burn of this wallet"), (json!({}), "release needs burn_index")] {
+            assert!(burn_named(&none, &burns).unwrap_err().contains(why));
+        }
+        assert_eq!(rec["next_i"], 5, "the refused burn's counter is used");
+        assert_eq!((deposits.len(), &deposits[0]["state"]), (1, &json!("checking")));
+        // All read: claimable, or claimed when a claim's nullifier is there.
+        inputs["zone_read"]["whole"] = json!(true);
+        assert_eq!(look(&inputs).1[0]["state"], "claimable");
+        inputs["claimed_plaintext"] = json!([made["nullifier"]]);
+        assert_eq!(look(&inputs).1[0]["state"], "claimed");
+        // A claim found counts before the rest is read, and a root that does not cover the deposit yet comes first.
+        inputs["zone_read"]["whole"] = json!(false);
+        assert_eq!(look(&inputs).1[0]["state"], "claimed");
+        inputs["claimed_plaintext"] = json!([]);
+        inputs["imported"] = json!([]);
+        assert_eq!(look(&inputs).1[0]["state"], "waiting for the root import");
+        view.call("close", &json!({}));
     }
 
     /// Review M1: the phrase is taken only sealed to the module's one-time key, and a refusal names none of it.

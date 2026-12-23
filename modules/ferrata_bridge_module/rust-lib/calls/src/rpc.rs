@@ -39,18 +39,28 @@ static ETH_RPC_MODULE: OnceLock<EthRpcModuleCall> = OnceLock::new();
 /// milliseconds) -> the response body, or why there is none.
 pub type HttpsPost = fn(&str, &str, u64) -> Result<String, String>;
 
+/// What the crate does around each call (`crate::RPC_HOOKS`): `count` takes the target and the method of every call, `pace`
+/// waits for a public endpoint's turn. The bridge module's network session counts and paces; other crates do neither.
+pub(crate) struct Hooks {
+    pub count: fn(&str, &str),
+    pub pace: fn(&str),
+}
+
+/// The target [`Hooks::count`] gets for an endpoint read by this file itself, not through `eth_rpc_module`.
+pub(crate) const ETH_DIRECT: &str = "Ethereum JSON-RPC (direct)";
+
 /// A public RPC that answers HTTP 429 (too many requests) is asked again after 2, 4 and 8 units of `unit` (seconds in
-/// use), each time in its pace (`net::pace`: two requests a second at most per host); then its answer stands.
+/// use), each time in its turn ([`Hooks::pace`]); then its answer stands.
 const BUSY_BACKOFF: [u32; 3] = [2, 4, 8];
 
 fn post_backing_off(post: HttpsPost, url: &str, body: &str, timeout_ms: u64, unit: Duration) -> Result<String, String> {
-    crate::net::pace(url);
+    (crate::RPC_HOOKS.pace)(url);
     let mut r = post(url, body, timeout_ms);
     for k in BUSY_BACKOFF {
         match &r {
             Err(e) if e.starts_with("HTTP 429") => {
                 std::thread::sleep(unit * k);
-                crate::net::pace(url);
+                (crate::RPC_HOOKS.pace)(url);
                 r = post(url, body, timeout_ms);
             }
             _ => break,
@@ -126,8 +136,8 @@ impl Rpc {
     pub fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.calls += 1;
         match &self.via {
-            Via::Module { .. } => crate::outcalls::count("eth_rpc_module", &format!("raw_rpc {method}")),
-            _ => crate::outcalls::count(crate::outcalls::ETH_DIRECT, method),
+            Via::Module { .. } => (crate::RPC_HOOKS.count)("eth_rpc_module", &format!("raw_rpc {method}")),
+            _ => (crate::RPC_HOOKS.count)(ETH_DIRECT, method),
         }
         match &self.via {
             Via::Http(h) => {

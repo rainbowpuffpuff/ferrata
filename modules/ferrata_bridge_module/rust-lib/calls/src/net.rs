@@ -42,7 +42,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use borsh::BorshDeserialize as _;
-use ferrata_bridge_core::{outbound, BridgeKeys, Hash};
+use ferrata_bridge_core::{BridgeKeys, Hash};
 use ferrata_lez_bridge_wire::{self as bw, BridgeState, ConfigState};
 use ferrata_wallet::deployed::{self, BridgeProgram};
 use ferrata_wallet::{AccountId, Actor as WActor};
@@ -56,6 +56,7 @@ use crate::lezkey::{Evidence, Message, PublicAccount};
 #[cfg(feature = "lez-040")]
 use crate::lezkey040::{self, Authority, Evidence040, Message040, PublicAccount040 as PublicAccount};
 use crate::seal;
+use crate::zone;
 use crate::{fixed, hex, unhex};
 
 /// One deployment this module serves: the bridge program, its configuration, the vault and the chain.
@@ -71,6 +72,9 @@ pub(crate) struct Deployment {
     pub vault: &'static str,
     /// The vault's deployment block (its events start here).
     pub from_block: u64,
+    /// The LEZ block that paired the configuration with the vault (the bridge's `Init`), or an earlier one: no burn and no
+    /// claim under it is older, so the zone's history is read from here ([`read_zone`]). 1: the zone's first block.
+    pub lez_from_block: u64,
     /// LEZ v0.4.1 (LEZ #1168): the zone this deployment's chain runs in, which every signature it signs is bound to
     /// (64 hex digits, `0x` optional), pinned at open against the network's `getZoneId`: another zone is another
     /// chain (a re-genesis, a wrong endpoint), whose transactions this deployment does not sign. `None` — the
@@ -112,13 +116,15 @@ const RC3_TEST_NETWORK: Deployment = Deployment {
     evm_chain_id: 11_155_111,
     vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
     from_block: 12_196_188,
+    lez_from_block: 1,
     zone_id: None,
 };
 
 /// LEZ's public testnet on v0.4.1 (`https://testnet.lez.logos.co`, a bare LEZ RPC: no Ferrata gateway, no
 /// `/wallet/config.json`) and Sepolia: Ferrata's deployment of 18 December 2026, as its run recorded it
 /// (`e2e/runs/testnet041-bridge-1/`: `params/inputs.json` the bridge program's header account and image id,
-/// `params/config.json` the configuration, its README the vault, its deployment block and the zone). Found at open by
+/// `params/config.json` the configuration, its README the vault, its deployment block, the zone and the LEZ block of the
+/// bridge's `Init`). Found at open by
 /// the zone the RPC answers (`getZoneId`), then checked on both chains as every deployment is ([`check_deployment`]).
 #[cfg(feature = "lez-041")]
 const PUBLIC_TESTNET_041: Deployment = Deployment {
@@ -129,6 +135,7 @@ const PUBLIC_TESTNET_041: Deployment = Deployment {
     evm_chain_id: 11_155_111,
     vault: "1f4ee38caec1e59427137ee36d47540cb8be7112",
     from_block: 12_365_517,
+    lez_from_block: 22_354,
     zone_id: Some("52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb"),
 };
 
@@ -138,7 +145,8 @@ pub(crate) const FROM_THIS_MACHINE: &str = "named by this machine's settings (FE
 
 /// The environment variable that names a deployment file (a private zone's, for a run on this machine): a JSON object
 /// with [`Deployment`]'s fields (`bridge_program` base58, `bridge_image_id`, `config_id` and `zone_id` 64 hex digits,
-/// `vault` 40, `evm_chain_id`, `from_block`, `name` optional). The zone id is required: such a deployment is found only
+/// `vault` 40, `evm_chain_id`, `from_block`, `lez_from_block` 1 when it is left out, `name` optional). The zone id is
+/// required: such a deployment is found only
 /// by the zone its RPC answers, and pins it.
 pub(crate) const DEPLOYMENT_ENV: &str = "FERRATA_DEPLOYMENT";
 
@@ -167,6 +175,10 @@ pub(crate) fn deployment_of(text: &str) -> Result<Deployment, String> {
         evm_chain_id: v["evm_chain_id"].as_u64().filter(|c| *c > 0).ok_or("evm_chain_id: a positive number")?,
         vault: hex_of("vault", 40)?,
         from_block: v["from_block"].as_u64().ok_or("from_block: a number")?,
+        lez_from_block: match &v["lez_from_block"] {
+            Value::Null => 1,
+            b => b.as_u64().filter(|b| *b > 0).ok_or("lez_from_block: a LEZ block number, 1 or more")?,
+        },
         zone_id: Some(hex_of("zone_id", 64).map_err(|e| format!("{e} (required: the deployment is found by its zone)"))?),
     })
 }
@@ -601,12 +613,63 @@ struct ProgramBin {
     image: Result<[u8; 32], String>,
 }
 
-/// The zone's burns found so far in its blocks ([`zone_burns`]): the blocks read up to `next`, each burn once (its `r`)
-/// in the order of the blocks.
+/// The two histories a session reads from their first block on, each by a thread of its own ([`read_on`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum What {
+    /// The zone's blocks ([`read_zone`]).
+    Zone,
+    /// The vault's events on Ethereum ([`vault_with_logs`]).
+    Vault,
+}
+
+/// The reading of one history.
 #[derive(Default)]
-struct BurnScan {
+struct Run {
+    /// The last block it goes to.
+    to: u64,
+    /// A thread is at it.
+    reading: bool,
+    /// A call waits for the whole of it: the thread does not hold back.
+    hurry: bool,
+    /// Why the last reading stopped short.
+    trouble: Option<String>,
+    /// How often the chain behind the RPC was another one than before, so that the reading began again.
+    moved: u32,
+}
+
+/// The zone's history the session has read so far ([`read_zone`]).
+struct History {
+    /// The first block a reading starts at (the deployment's [`Deployment::lez_from_block`]).
+    first: u64,
+    scan: zone::Scan,
+    /// How many blocks the next request asks for: halved when the RPC refuses a range, doubled after one it answers.
+    span: u64,
+    run: Run,
+}
+
+impl History {
+    /// To be read from block `first` to `to`.
+    fn new(first: u64, to: u64) -> Self {
+        let first = first.max(1);
+        Self { first, scan: zone::Scan::starting_at(first), span: FIRST_SPAN, run: Run { to, ..Run::default() } }
+    }
+}
+
+/// The vault's events the session has read so far ([`vault_with_logs`]): their logs before block `next`.
+struct VaultLogs {
+    first: u64,
     next: u64,
-    burns: Vec<bw::Note>,
+    /// The last block read and its hash: while the chain has this block, nothing before it has changed.
+    last: Option<(u64, String)>,
+    logs: Vec<Value>,
+    run: Run,
+}
+
+impl VaultLogs {
+    /// To be read from block `first` to `to`.
+    fn new(first: u64, to: u64) -> Self {
+        Self { first, next: first, last: None, logs: Vec::new(), run: Run { to, ..Run::default() } }
+    }
 }
 
 /// The RISC Zero image id of a guest program: what the zone's program account carries.
@@ -626,6 +689,8 @@ fn eth_via_url(e: &EthVia) -> Value {
 }
 
 struct Net {
+    /// Which session of this process it is: what a thread read for one never lands in another.
+    id: u64,
     lez: Lez,
     faucet: Option<String>,
     program: AccountId,
@@ -640,7 +705,10 @@ struct Net {
     program_bin: Option<ProgramBin>,
     /// The session's private accounts (ids), /0 first: LEZ's wallet in lez_core must hold /0.
     private: Vec<[u8; 32]>,
-    burn_scan: BurnScan,
+    history: History,
+    vault_logs: VaultLogs,
+    /// Every burn counter below it may have been published by this session: its burns are signed or proven from here on.
+    burns_from: u64,
     /// The deployment's bridge program, by its recorded image id (which the network's program account carries: checked
     /// at open): the layout its claims are built in.
     bridge: BridgeProgram,
@@ -661,6 +729,9 @@ struct Net {
 }
 
 static NET: Mutex<Option<Net>> = Mutex::new(None);
+
+/// How many sessions this process has opened ([`Net::id`]).
+static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// The session, also after a panic elsewhere held its lock: closing it must always work.
 fn lock_net() -> MutexGuard<'static, Option<Net>> {
@@ -1292,6 +1363,7 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         return Err(ALREADY_OPEN.into());
     }
     *g = Some(Net {
+        id: SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
         lez: c.lez,
         faucet: c.faucet,
         program: c.program,
@@ -1304,7 +1376,9 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         image,
         program_bin,
         private,
-        burn_scan: BurnScan::default(),
+        history: History::new(c.dep.lez_from_block, c.head),
+        vault_logs: VaultLogs::new(c.dep.from_block, c.eth_block.saturating_sub(VAULT_SETTLED)),
+        burns_from: 0,
         accounts,
         keys,
         #[cfg(feature = "lez-041")]
@@ -1343,11 +1417,6 @@ pub(crate) fn index_of(id: &[u8; 32]) -> Option<u32> {
     with(|n| Ok(n.accounts.iter().find(|a| &a.id == id).map(|a| a.index))).ok().flatten()
 }
 
-/// Whether the actor has a state on LEZ (a nullifier spent, a burn written).
-pub(crate) fn exists(actor: &WActor) -> Result<bool, String> {
-    Ok(lez()?.state(actor)?.is_some())
-}
-
 /// The amount of `token` account `/index` holds on the bridge (its `holder(cid, account)`).
 pub(crate) fn holding(index: u32, token: &[u8; 20]) -> Result<u128, String> {
     let (id, _) = public_account(index)?;
@@ -1359,60 +1428,6 @@ pub(crate) fn holding(index: u32, token: &[u8; 20]) -> Result<u128, String> {
         },
         None => 0,
     })
-}
-
-/// The first burn counter whose `burn(cid, r_i)` is not written (a refused burn writes none), and the wallet's burns
-/// before it, read from their actors (no history scan): `(burn counter, note)`. The tags are made under the session's
-/// lock, a few at a time; kView is never copied out of it.
-pub(crate) fn own_burns() -> Result<(u64, Vec<(u64, bw::Note)>), String> {
-    let lez = lez()?;
-    let (program, cid) = with(|n| Ok((n.program, n.cid)))?;
-    let mut out = Vec::new();
-    let mut from = 0u64;
-    while from < 256 {
-        let tags: Vec<(u64, Hash)> = with(|n| Ok((from..(from + 16).min(256)).map(|i| (i, outbound::burn_tag(&n.keys.view, &cid, i))).collect()))?;
-        for (i, r) in tags {
-            match lez.state(&bw::burn_actor(program, &cid, &r))? {
-                Some(b) => match BridgeState::try_from_slice(&b) {
-                    Ok(BridgeState::Burn(rec)) => out.push((i, rec.note)),
-                    _ => return Err(format!("burn(cid, r_{i}) is not a burn record")),
-                },
-                None => return Ok((i, out)),
-            }
-        }
-        from += 16;
-    }
-    Ok((256, out))
-}
-
-/// The borsh tags a burn's note follows in a block's bytes, each before the configuration id: a public `Burn` message's
-/// (`BridgeMessage::Burn`) and the burn's record (`BridgeState::Burn`, what a private burn publishes).
-fn burn_tags(cid: &Hash) -> Vec<Vec<u8>> {
-    let note = bw::Note { r: [0; 32], memo: [0; 20], mac: [0; 16], token: [0; 20], amount: [0; 32], c_out: [0; 32] };
-    let record = borsh::to_vec(&BridgeState::Burn(bw::BurnRecord { config_id: *cid, note })).expect("borsh");
-    let message = borsh::to_vec(&bw::BridgeMessage::Burn { config_id: *cid, r: note.r, memo: note.memo, mac: note.mac, token: note.token,
-                                                           amount: note.amount, c_out: note.c_out })
-        .expect("borsh");
-    [record, message].iter().map(|b| b[..33].to_vec()).collect()
-}
-
-/// The notes that follow one of `tags` in `bytes` (a candidate each: [`zone_burns`] keeps the ones LEZ holds).
-fn notes_in(bytes: &[u8], tags: &[Vec<u8>]) -> Vec<bw::Note> {
-    const NOTE: usize = 32 + 20 + 16 + 20 + 32 + 32;
-    let mut out = Vec::new();
-    for t in tags {
-        let mut at = 0;
-        while let Some(i) = bytes[at..].windows(t.len()).position(|w| w == &t[..]) {
-            let start = at + i + t.len();
-            if let Some(b) = bytes.get(start..start + NOTE) {
-                if let Ok(n) = bw::Note::try_from_slice(b) {
-                    out.push(n);
-                }
-            }
-            at += i + 1;
-        }
-    }
-    out
 }
 
 /// At most two requests a second to each RPC host that is not on this machine: the LEZ RPC (a shared public testnet asks
@@ -1446,66 +1461,352 @@ fn is_loopback(url: &str) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1")
 }
 
-/// Every burn applied in the zone, in the order of its blocks: what a release proves its burn against (the checkpoint's
-/// burn tree holds the zone's burns in that order), read by this module from the zone's blocks through its RPC
-/// (`getBlockRange`; each block is LEZ's borsh): a note follows its tag and the configuration id in a block's bytes (a
-/// public `Burn` message, or the record a private burn publishes), and a candidate is kept only when its `burn(cid, r)`
-/// actor holds exactly that record (`getAccount`), once (its `r`), at its first block. Blocks already read are kept for
-/// the session: a call reads the new ones only. On a shared RPC (not this machine) at most 2 requests a second; a range
-/// the RPC refuses (its response cap) is asked again in halves.
-pub(crate) fn zone_burns() -> Result<Vec<bw::Note>, String> {
-    use base64::Engine as _;
-    let lez = lez()?;
-    let (program, cid, mut next, mut burns) = with(|n| Ok((n.program, n.cid, n.burn_scan.next.max(1), n.burn_scan.burns.clone())))?;
-    let head = lez.head()?;
-    let tags = burn_tags(&cid);
-    let pace = !is_loopback(&lez.url);
-    let mut span: u64 = 64;
-    while next <= head {
-        let end = (next + span - 1).min(head);
-        if pace {
-            std::thread::sleep(Duration::from_millis(500));
-        }
-        let blocks = match lez.call("getBlockRange", json!([next, end])) {
-            Ok(v) => v,
-            Err(_) if span > 1 => {
-                span /= 2;
-                continue;
-            }
-            Err(e) => return Err(format!("the zone's blocks from {next}: {e}")),
-        };
-        let list = blocks.as_array().ok_or("getBlockRange: not a list of blocks")?;
-        if list.is_empty() {
-            return Err(format!("the zone's RPC returned no block from {next} to {end} (its head is {head})"));
-        }
-        let mut last = next;
-        for b in list {
-            let bytes = base64::engine::general_purpose::STANDARD
-                .decode(b.as_str().ok_or("getBlockRange: a block that is not base64")?)
-                .map_err(|e| format!("getBlockRange: a block that is not base64 ({e})"))?;
-            let id = u64::from_le_bytes(bytes.get(..8).ok_or("getBlockRange: a block shorter than its id")?.try_into().expect("8 bytes"));
-            last = last.max(id);
-            for note in notes_in(&bytes, &tags) {
-                if burns.iter().any(|x| x.r == note.r) {
-                    continue;
-                }
-                if pace {
-                    std::thread::sleep(Duration::from_millis(500));
-                }
-                if let Some(state) = lez.state(&bw::burn_actor(program, &cid, &note.r))? {
-                    if matches!(BridgeState::try_from_slice(&state), Ok(BridgeState::Burn(rec)) if rec.note == note && rec.config_id == cid) {
-                        burns.push(note);
-                    }
-                }
-            }
-        }
-        next = last + 1;
+// ------------------------------------------------------------------------------------------------ the two histories
+
+/// Blocks a request asks for: the first one, and the most (LEZ's own limit; its answers end at 10 MiB, so a range of
+/// large blocks is refused and asked again in halves).
+const FIRST_SPAN: u64 = 128;
+const MAX_SPAN: u64 = 1024;
+
+/// How often a session begins the reading again because the blocks no longer link to those it has read.
+const MOST_MOVES: u32 = 3;
+
+/// How long a call that shows the positions waits for the reading before it answers with what there is: enough for the
+/// few blocks that are new since the last call.
+const SOON: Duration = Duration::from_secs(2);
+
+/// Between two ranges read from an RPC that is not on this machine: the view's own calls share its two requests a second
+/// ([`pace`]).
+const READER_GAP: Duration = Duration::from_millis(1500);
+
+/// The session keeps the vault's events up to this many blocks before the newest: an Ethereum chain hardly ever gives up
+/// that many (when it does, what is kept is read again: [`vault_with_logs`]).
+const VAULT_SETTLED: u64 = 64;
+
+/// How many of the newest blocks each call reads for itself before the session's reader takes them in.
+const VAULT_TAIL: u64 = 2048;
+
+/// How far a call needs the zone's history read ([`read_zone`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// What the session has read; no request.
+    AsRead,
+    /// To the zone's head if that takes no longer than [`SOON`], else what has been read by then.
+    Soon,
+    /// To the zone's head as the call finds it, or an error.
+    Head,
+}
+
+/// What the session has read of the zone's history, and how far that is.
+pub(crate) struct ZoneNow {
+    pub scan: zone::Scan,
+    /// The first block of the history, and the zone's head when it was last looked at.
+    pub first: u64,
+    pub head: u64,
+    /// Why the reading stopped short, when it did.
+    pub trouble: Option<String>,
+    config_id: Hash,
+}
+
+impl ZoneNow {
+    /// Whether every block up to the head is read.
+    pub(crate) fn whole(&self) -> bool {
+        self.scan.next > self.head
     }
-    with_mut(|n| {
-        n.burn_scan = BurnScan { next, burns: burns.clone() };
-        Ok(())
+
+    /// How far the reading is and what it found, for the view: the zone's burns and the root of their tree, which the
+    /// vault's accepted checkpoints can be compared with.
+    pub(crate) fn progress(&self) -> Value {
+        json!({ "from": self.first, "read_to": self.scan.next.saturating_sub(1), "head": self.head, "whole": self.whole(), "trouble": self.trouble,
+                "burns": self.scan.applied.len(), "refused_burns": self.scan.refused.len(), "burn_root": hex(&self.scan.burn_root(&self.config_id)) })
+    }
+}
+
+/// The session `id` ([`Net::id`]), or an error once it is closed or another one is open.
+fn with_session<T>(id: u64, f: impl FnOnce(&mut Net) -> Result<T, String>) -> Result<T, String> {
+    with_mut(|n| if n.id == id { f(n) } else { Err("the network session was closed meanwhile".into()) })
+}
+
+/// Reads the next range of blocks into session `id`'s history. False once it reaches the block the reading goes to: the
+/// reading is over then. A range the RPC refuses is asked again in halves.
+fn read_range(id: u64) -> Result<bool, String> {
+    use base64::Engine as _;
+    let Some((lez, of, mut part, span, to)) = with_session(id, |n| {
+        if n.history.scan.next > n.history.run.to {
+            n.history.run.reading = false;
+            n.history.run.hurry = false;
+            return Ok(None);
+        }
+        let mut chain_id = [0u8; 32];
+        chain_id[24..].copy_from_slice(&n.chain_id.to_be_bytes());
+        let of = zone::Of { program: *n.program.value(), config_id: n.cid, chain_id, vault: n.vault };
+        Ok(Some((n.lez.clone(), of, n.history.scan.onward(), n.history.span, n.history.run.to)))
+    })?
+    else {
+        return Ok(false);
+    };
+    let next = part.next;
+    let blocks = match lez.call("getBlockRange", json!([next, to.min(next.saturating_add(span - 1))])) {
+        Ok(v) => v,
+        Err(e) if span == 1 => return Err(format!("the zone's block {next}: {e}")),
+        Err(_) => {
+            return with_session(id, |n| {
+                n.history.span = span / 2;
+                Ok(true)
+            })
+        }
+    };
+    let blocks = blocks.as_array().ok_or("getBlockRange: the network's RPC did not answer with a list of blocks")?;
+    if blocks.is_empty() {
+        return Err(format!("the network's RPC gave no block from {next} on, though it named block {to} as the zone's head"));
+    }
+    let fault = blocks.iter().find_map(|b| {
+        let bytes = b.as_str().and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok());
+        bytes.ok_or_else(|| zone::Fault::Bad("getBlockRange: a block that is not base64".into())).and_then(|bytes| part.take(&bytes, &of)).err()
+    });
+    with_session(id, |n| {
+        let h = &mut n.history;
+        if let Some(zone::Fault::Moved(why)) = fault {
+            if h.run.moved >= MOST_MOVES {
+                return Err(format!("{why}: the network's RPC answers from more than one chain; open the network again"));
+            }
+            h.scan = zone::Scan::starting_at(h.first);
+            h.run.moved += 1;
+            return Ok(true);
+        }
+        // The blocks before a bad one stay read.
+        h.scan.join(part);
+        if let Some(zone::Fault::Bad(why)) = fault {
+            return Err(why);
+        }
+        h.span = (span * 2).min(MAX_SPAN);
+        Ok(true)
+    })
+}
+
+/// Reads the next range of blocks into session `id`'s events of the vault. False once it reaches the block the reading
+/// goes to.
+fn read_vault_range(id: u64) -> Result<bool, String> {
+    let Some((eth, vault, next, to, moved)) = with_session(id, |n| {
+        let l = &mut n.vault_logs;
+        if l.next > l.run.to {
+            l.run.reading = false;
+            l.run.hurry = false;
+            return Ok(None);
+        }
+        Ok(Some((n.eth.clone(), n.vault, l.next, l.run.to, l.run.moved)))
+    })?
+    else {
+        return Ok(false);
+    };
+    let mut v = crate::evm::Vault::new(&eth, vault, next)?;
+    let end = to.min(next + v.chunk - 1);
+    let logs = v.logs_between(next, end)?;
+    let hash = v.block_hash(end)?.ok_or_else(|| format!("the Ethereum RPC has no block {end}"))?;
+    with_session(id, |n| {
+        let l = &mut n.vault_logs;
+        // Not when the reading began again meanwhile.
+        if (l.next, l.run.moved) == (next, moved) {
+            l.logs.extend(logs);
+            l.next = end + 1;
+            l.last = Some((end, hash));
+        }
+        Ok(true)
+    })
+}
+
+impl Net {
+    fn run(&mut self, what: What) -> &mut Run {
+        match what {
+            What::Zone => &mut self.history.run,
+            What::Vault => &mut self.vault_logs.run,
+        }
+    }
+
+    /// The first block of `what` not read yet.
+    fn next(&self, what: What) -> u64 {
+        match what {
+            What::Zone => self.history.scan.next,
+            What::Vault => self.vault_logs.next,
+        }
+    }
+
+    /// Whether the RPC `what` is read from is on this machine.
+    fn local(&self, what: What) -> bool {
+        match what {
+            What::Zone => is_loopback(&self.lez.url),
+            What::Vault => self.eth["rpc_url"].as_str().is_some_and(is_loopback),
+        }
+    }
+}
+
+/// Has session `id`'s `what` read up to block `to` by a thread of its own, unless it is, or one is at it already.
+fn read_on(id: u64, what: What, to: u64, hurry: bool) -> Result<(), String> {
+    let start = with_session(id, |n| {
+        let next = n.next(what);
+        let r = n.run(what);
+        r.to = r.to.max(to);
+        r.hurry |= hurry;
+        let start = !r.reading && next <= r.to;
+        if start {
+            r.reading = true;
+            r.trouble = None;
+        }
+        Ok(start)
     })?;
-    Ok(burns)
+    if !start {
+        return Ok(());
+    }
+    // Nothing is left to tell when the session is closed.
+    let stopped = move |why: String| {
+        let _ = with_session(id, |n| {
+            let r = n.run(what);
+            r.reading = false;
+            r.trouble = Some(why);
+            Ok(())
+        });
+    };
+    let read = move || loop {
+        match if what == What::Zone { read_range(id) } else { read_vault_range(id) } {
+            Ok(false) => return,
+            Ok(true) => {}
+            Err(e) => return stopped(e),
+        }
+        let t0 = Instant::now();
+        while t0.elapsed() < READER_GAP && with_session(id, |n| Ok(!n.run(what).hurry && !n.local(what))) == Ok(true) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    std::thread::Builder::new().name(format!("ferrata-{what:?}").to_lowercase()).spawn(read).map(|_| ()).map_err(|e| {
+        let why = format!("no thread to read the {what:?}'s history: {e}");
+        stopped(why.clone());
+        why
+    })
+}
+
+/// Begins to read both histories when a session opens (to the heads its checks found), so that the positions are there
+/// when the person looks. An error is left to the first call that needs them.
+pub(crate) fn read_ahead() {
+    if let Ok((id, zone, vault)) = with(|n| Ok((n.id, n.history.run.to, n.vault_logs.run.to))) {
+        let _ = read_on(id, What::Zone, zone, false);
+        let _ = read_on(id, What::Vault, vault, false);
+    }
+}
+
+/// How far the session has read both histories, from its memory: the view asks while it waits.
+pub(crate) fn reading() -> Result<Value, String> {
+    let zone = read_zone(Reach::AsRead)?.progress();
+    let vault = with(|n| {
+        let l = &n.vault_logs;
+        Ok(json!({ "from": l.first, "read_to": l.next.saturating_sub(1), "head": l.run.to, "whole": l.next > l.run.to,
+                   "trouble": if l.run.reading { None } else { l.run.trouble.clone() } }))
+    })?;
+    Ok(json!({ "zone": zone, "vault": vault }))
+}
+
+/// The session's vault for a call that lists its events (deposits, releases, refunds, tokens, accepted roots): the lists
+/// go on from the logs the session has read, so that a call reads only the newest blocks. A vault's history grows by
+/// 7,200 blocks a day and a public RPC gives 10,000 a request, so reading it anew each time would soon outlast a call.
+/// While the reader has more than one range to go, this waits for it, as long as the call may take.
+pub(crate) fn vault_with_logs() -> Result<crate::evm::Vault, String> {
+    let (id, eth, vault, from_block) = with(|n| Ok((n.id, n.eth.clone(), n.vault, n.from_block)))?;
+    let mut v = crate::evm::Vault::new(&eth, vault, from_block)?;
+    loop {
+        let head = v.block_number()?;
+        let settled = head.saturating_sub(VAULT_SETTLED);
+        let far = |next: u64| head >= next.saturating_add(v.chunk);
+        let next = with_session(id, |n| Ok(n.vault_logs.next))?;
+        if next.saturating_add(VAULT_TAIL) <= settled {
+            read_on(id, What::Vault, settled, far(next))?;
+        }
+        let (logs, next, last) = loop {
+            let (next, stopped) = with_session(id, |n| Ok((n.vault_logs.next, if n.vault_logs.run.reading { None } else { n.vault_logs.run.trouble.clone() })))?;
+            if !far(next) {
+                break with_session(id, |n| Ok((n.vault_logs.logs.clone(), n.vault_logs.next, n.vault_logs.last.clone())))?;
+            }
+            let short = |why: String| format!("the vault's events are not all read yet (Ethereum block {} of {head}): {why}", next.saturating_sub(1));
+            if let Some(e) = stopped {
+                return Err(short(e));
+            }
+            budget(Duration::MAX).map_err(|_| short("this session is reading them, try again in a moment".into()))?;
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let Some((block, hash)) = last else { return Ok(v.knowing(logs, next, head)) };
+        match v.block_hash(block)? {
+            Some(now) if now == hash => return Ok(v.knowing(logs, next, head)),
+            None => return Err(format!("the Ethereum RPC does not have block {block}, which it had before: try again")),
+            Some(_) => with_session(id, |n| {
+                // Another chain, or one that gave up more blocks than ever: what was read is not its history.
+                let l = &mut n.vault_logs;
+                if l.last.as_ref().is_some_and(|(b, h)| (*b, h) == (block, &hash)) {
+                    if l.run.moved >= MOST_MOVES {
+                        return Err(format!("Ethereum's block {block} is another one than before: the RPC answers from more than one chain; open the network again"));
+                    }
+                    (l.next, l.last, l.logs, l.run.to) = (l.first, None, Vec::new(), 0);
+                    l.run.moved += 1;
+                }
+                Ok(())
+            })?,
+        }
+    }
+}
+
+/// The zone's history under the deployment's configuration ([`zone::Scan`]): its burns in the order of the checkpoint's
+/// burn tree, the burns LEZ refused and the claims, read by this module from the zone's blocks through its RPC
+/// (`getBlockRange`) and kept for the session, so that only new blocks are read again.
+pub(crate) fn read_zone(reach: Reach) -> Result<ZoneNow, String> {
+    let (id, lez) = with(|n| Ok((n.id, n.lez.clone())))?;
+    let now = |head: Option<u64>, trouble| {
+        with_session(id, |n| {
+            let h = &n.history;
+            Ok(ZoneNow { scan: h.scan.clone(), first: h.first, head: head.unwrap_or(h.run.to), trouble, config_id: n.cid })
+        })
+    };
+    if reach == Reach::AsRead {
+        let stopped = with_session(id, |n| Ok(if n.history.run.reading { None } else { n.history.run.trouble.clone() }))?;
+        return now(None, stopped);
+    }
+    let head = lez.head()?;
+    read_on(id, What::Zone, head, reach == Reach::Head)?;
+    let t0 = Instant::now();
+    loop {
+        let (next, stopped) = with_session(id, |n| {
+            let h = &n.history;
+            Ok((h.scan.next, if h.run.reading { None } else { h.run.trouble.clone() }))
+        })?;
+        if next > head {
+            return now(Some(head), None);
+        }
+        let short = |why: String| format!("the zone's blocks are not all read yet ({} of {head}): {why}", next - 1);
+        match (reach, stopped) {
+            (Reach::Head, Some(e)) => return Err(short(e)),
+            (Reach::Head, None) => {
+                budget(Duration::MAX).map_err(|_| short("this session is reading them, try again in a moment".into()))?;
+            }
+            (_, Some(e)) => return now(Some(head), Some(e)),
+            (_, None) if t0.elapsed() >= SOON => return now(Some(head), None),
+            _ => {}
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The burn counter for the next burn, from the first one the zone has not seen (`unseen`): above every burn this session
+/// has signed or had proven too, whether or not it reached a block. A tag is never used twice.
+pub(crate) fn unused_burn_counter(unseen: u64) -> Result<u64, String> {
+    let i = with(|n| Ok(n.burns_from.max(unseen)))?;
+    // Recovery from the phrase looks 20 counters past the last one it finds.
+    if i - unseen >= 20 {
+        return Err("refused: 20 burns of this session are not in any block of the zone; nothing was signed. Open the network again once they are, or have failed".into());
+    }
+    Ok(i)
+}
+
+/// Marks a burn's counter as used, before its transaction leaves the module.
+fn burn_leaves(n: &mut Net, p: &Pending) {
+    if let ("burn", Some(i)) = (p.kind, p.reply["i"].as_u64()) {
+        n.burns_from = n.burns_from.max(i + 1);
+    }
 }
 
 /// `module.*` of a chain service, answered here for the network session: the LEZ side alone (`lez_only`; the session
@@ -1578,17 +1879,17 @@ fn inputs(params: &Value) -> Result<Value, String> {
         "vault": hex(&vault),
         "config_state": state_hex(&bw::config_actor(program, &cid))?,
         "token_state": state_hex(&bw::token_actor(program, &cid, &token))?,
-        "touched_privately": [],
-        "claimed_plaintext": [],
         "lez_only": true,
-        "read_by": "ferrata_bridge_module (network session): the bridge's actors read one by one through the network's RPC, no history scan",
+        "read_by": "ferrata_bridge_module (network session), through the network's RPC: the bridge's states one by one; claims and burns from the zone's blocks (getBlockRange), by the checkpoint program's own parser and rule",
     });
     // The newest imported root: probed from the vault's leaf count down (at most 64 counts, as the web wallet looks).
     let count = crate::evm::Vault::new(&eth, vault, from_block)?.next_leaf_index(None)?;
     let mut imported = Vec::new();
+    let mut newest_root = None;
     let low = count.saturating_sub(63).max(1);
     for k in (low..=count).rev() {
-        if lez.state(&bw::root_actor(program, &cid, k))?.is_some() {
+        newest_root = lez.state(&bw::root_actor(program, &cid, k))?;
+        if newest_root.is_some() {
             imported.push(k);
             break;
         }
@@ -1597,7 +1898,10 @@ fn inputs(params: &Value) -> Result<Value, String> {
     out["vault_leaf_count"] = json!(count);
     if let Some(n) = params["leaf_count"].as_u64().or_else(|| imported.last().copied()) {
         out["leaf_count"] = json!(n);
-        out["root_state"] = json!(state_hex(&bw::root_actor(program, &cid, n))?);
+        out["root_state"] = json!(match newest_root {
+            Some(root) if imported.last() == Some(&n) => hex(&root),
+            _ => state_hex(&bw::root_actor(program, &cid, n))?,
+        });
     }
     if let Some(nf) = params["nullifier"].as_str() {
         let nf: Hash = fixed(&json!(nf), "nullifier")?;
@@ -1613,17 +1917,18 @@ fn inputs(params: &Value) -> Result<Value, String> {
     }
     let note_json = |note: &bw::Note| json!({ "r": hex(&note.r), "memo": hex(&note.memo), "mac": hex(&note.mac), "token": hex(&note.token),
                                                "amount": hex(&note.amount), "c_out": hex(&note.c_out) });
-    if params["zone_burns"] == true {
-        // Every burn of the zone in its order (`burn_index`: its place in the burn tree), read from the zone's blocks
-        // (`zone_burns`): what a release proves against.
-        let burns = zone_burns()?;
-        out["burns"] = json!(burns.iter().enumerate().map(|(k, n)| json!({ "burn_index": k, "note": note_json(n) })).collect::<Vec<_>>());
-        out["burns_read_by"] = json!("ferrata_bridge_module (network session): the zone's blocks read through its RPC (getBlockRange), each burn checked at its burn(cid, r) actor");
-    } else {
-        // The wallet's own burns by counter (`burn_index` here is the counter i: the zone's index needs its blocks).
-        let (_, burns) = own_burns()?;
-        out["burns"] = json!(burns.iter().map(|(i, note)| json!({ "burn_index": i, "note": note_json(note) })).collect::<Vec<_>>());
-    }
+    // The zone's history: `zone` "head", all of it or an error; "soon", what is read within moments; left out, what the
+    // session has read.
+    let zone = read_zone(match params["zone"].as_str() {
+        Some("head") => Reach::Head,
+        Some("soon") => Reach::Soon,
+        _ => Reach::AsRead,
+    })?;
+    out["burns"] = zone.scan.applied.iter().enumerate().map(|(k, n)| json!({ "burn_index": k, "note": note_json(n) })).collect();
+    out["refused_burns"] = zone.scan.refused.iter().map(|n| json!({ "note": note_json(n) })).collect();
+    out["claimed_plaintext"] = zone.scan.claimed.iter().map(|n| json!(hex(n))).collect();
+    out["touched_privately"] = zone.scan.touched.iter().map(|a| json!(hex(a))).collect();
+    out["zone_read"] = zone.progress();
     Ok(out)
 }
 
@@ -1975,6 +2280,10 @@ fn confirm_private(p: Pending, ps: PrivateSend) -> Result<Value, String> {
     if cycles > ps.gas_ceiling {
         return Err(format!("refused before anything was signed or sent: the call's public part takes {cycles} cycles, above the gas ceiling of {} you approved", ps.gas_ceiling));
     }
+    with_mut(|n| {
+        burn_leaves(n, &p);
+        Ok(())
+    })?;
     let sent = crate::lez::send_private(&ps.message_hex, &ps.accounts, ps.root_index, &ps.program_hex, &p.what)?;
     let hash = sent["reply"]["tx_hash"].as_str().unwrap_or("").trim_start_matches("0x").to_string();
     crate::jobs::phase("sent", json!({ "tx_hash": hash, "prove_ms": sent["prove_ms"], "by": "lez_core (LEZ's wallet: executed, proven and sent there)",
@@ -2072,6 +2381,7 @@ pub(crate) fn confirm(id: &str) -> Result<Value, String> {
                 .collect::<Result<Vec<_>, String>>()?;
             lezkey040::encode_transaction(&p.bytes, &entries)?
         };
+        burn_leaves(n, &p);
         Ok((p, tx))
     })?;
     let (wire, hash) = lezkey::wire(&tx);
@@ -2362,6 +2672,7 @@ pub(crate) mod tests {
         evm_chain_id: 11_155_111,
         vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
         from_block: 12_196_188,
+        lez_from_block: 1,
         zone_id: None,
     };
 
@@ -2376,6 +2687,7 @@ pub(crate) mod tests {
         evm_chain_id: 11_155_111,
         vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
         from_block: 12_196_188,
+        lez_from_block: 1,
         zone_id: Some(STAND_IN_ZONE_HEX),
     };
 
@@ -2466,6 +2778,8 @@ pub(crate) mod tests {
         pub base_fee: Arc<std::sync::atomic::AtomicU64>,
         /// The nonce getAccountsNonces answers for every account (0 unless a test sets it).
         pub nonce: Arc<std::sync::atomic::AtomicU64>,
+        /// The zone's blocks from block 1 on (five without a transaction until a test sets others), and with them its head.
+        pub blocks: Arc<Mutex<Vec<Vec<u8>>>>,
         /// The zone this stand-in answers for getZoneId now (v0.4.1, LEZ #1168): [`STAND_IN_ZONE`] until a test moves
         /// it, so the signature-time zone check can meet a network whose zone moved after the session opened.
         #[cfg(feature = "lez-041")]
@@ -2702,9 +3016,11 @@ pub(crate) mod tests {
         let decoded = Arc::new(Mutex::new(Vec::new()));
         let base_fee = Arc::new(std::sync::atomic::AtomicU64::new(8));
         let nonce = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let blocks = Arc::new(Mutex::new(zone::tests::empty_chain(5)));
         #[cfg(feature = "lez-041")]
         let zone = Arc::new(Mutex::new(STAND_IN_ZONE));
-        let (m, tx, fee, messages, at_nonce) = (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone());
+        let (m, tx, fee, messages, at_nonce, the_blocks) =
+            (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone(), blocks.clone());
         #[cfg(feature = "lez-041")]
         let at_zone = zone.clone();
         let dep = &KNOWN[0];
@@ -2717,8 +3033,8 @@ pub(crate) mod tests {
         std::thread::spawn(move || {
             for s in l.incoming() {
                 let Ok(mut s) = s else { break };
-                let (m, tx, holder_state, fee, messages, at_nonce) =
-                    (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone(), at_nonce.clone());
+                let (m, tx, holder_state, fee, messages, at_nonce, the_blocks) =
+                    (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone(), at_nonce.clone(), the_blocks.clone());
                 #[cfg(feature = "lez-041")]
                 let at_zone = at_zone.clone();
                 std::thread::spawn(move || {
@@ -2747,7 +3063,8 @@ pub(crate) mod tests {
                         "getAccountsNonces" => json!([at_nonce.load(Ordering::SeqCst)]),
                         "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
                         "getAccountBalance" => json!(10_000_000_000u64),
-                        "getLastBlockId" => json!(5),
+                        "getLastBlockId" => json!(the_blocks.lock().unwrap().len()),
+                        "getBlockRange" => block_range(&the_blocks.lock().unwrap(), &req["params"]),
                         // LEZ v0.4.1's zone RPC (LEZ #1168): the stand-in's zone as it stands now (`StandIn::zone`),
                         // what its transactions are signed for.
                         #[cfg(feature = "lez-041")]
@@ -2786,7 +3103,16 @@ pub(crate) mod tests {
                 });
             }
         });
-        StandIn { url, methods, sent, decoded, base_fee, nonce, #[cfg(feature = "lez-041")] zone }
+        StandIn { url, methods, sent, decoded, base_fee, nonce, blocks, #[cfg(feature = "lez-041")] zone }
+    }
+
+    /// LEZ's answer to getBlockRange `[first, last]` over `blocks`, block 1 the first: each block's borsh in base64, those
+    /// there are.
+    fn block_range(blocks: &[Vec<u8>], params: &Value) -> Value {
+        use base64::Engine as _;
+        let (first, last) = (params[0].as_u64().unwrap() as usize, params[1].as_u64().unwrap() as usize);
+        assert!(first >= 1 && last >= first && last - first < 1024, "LEZ refuses the range {first}..={last}");
+        blocks.iter().take(last).skip(first - 1).map(|b| json!(base64::engine::general_purpose::STANDARD.encode(b))).collect()
     }
 
     #[test]
@@ -3003,6 +3329,7 @@ pub(crate) mod tests {
             evm_chain_id: KNOWN[0].evm_chain_id,
             vault: KNOWN[0].vault,
             from_block: KNOWN[0].from_block,
+            lez_from_block: 1,
             zone_id: Some(zone),
         };
         // The stand-in's zone as the deployment's `zone_id` names it (64 hex digits, `0x` optional for the parser).
@@ -3053,7 +3380,6 @@ pub(crate) mod tests {
         SKIP_CHECKS.store(false, Ordering::SeqCst);
         ZONE_PINNED_STAND_IN.store(false, Ordering::SeqCst);
         let me = bw::own_actor(program, AccountId::new(id0));
-        let r = [7u8; 32];
         let accounts = json!([
             { "account": hex(me.account_id.value()), "program": hex(me.program_account_id.value()), "kind": "signer" },
             { "account": hex(bw::config_actor(program, &cid).account_id.value()), "program": hex(program.value()), "kind": "pda",
@@ -3857,71 +4183,335 @@ pub(crate) mod tests {
             url
         }
 
-        #[test]
-        fn the_zones_burns_are_read_from_its_blocks_in_order_each_checked_on_lez() {
-            use base64::Engine as _;
-            let _s = crate::jobs::tests::serial();
+        /// A session on a stand-in RPC that serves `blocks` (block 1 the first), at most `most` a request (LEZ refuses an
+        /// answer above its size), each request after `delay`; and what it was asked.
+        fn zone_session(blocks: &Arc<Mutex<Vec<Vec<u8>>>>, most: u64, delay: Duration) -> Arc<Mutex<Vec<(String, Value)>>> {
             done();
-            let (program, cid) = program_and_cid();
-            let note = |b: u8| bw::Note { r: [b; 32], memo: [b; 20], mac: [b; 16], token: [0; 20], amount: [b; 32], c_out: [b; 32] };
-            let (applied1, refused, applied3) = (note(1), note(2), note(3));
-            let record = |n: bw::Note| borsh::to_vec(&BridgeState::Burn(bw::BurnRecord { config_id: cid, note: n })).unwrap();
-            let message = |n: bw::Note| borsh::to_vec(&bw::BridgeMessage::Burn { config_id: cid, r: n.r, memo: n.memo, mac: n.mac, token: n.token,
-                                                                                    amount: n.amount, c_out: n.c_out }).unwrap();
-            let block = |id: u64, parts: Vec<Vec<u8>>| {
-                let mut b = id.to_le_bytes().to_vec();
-                b.extend_from_slice(&[9u8; 40]);
-                for p in parts {
-                    b.extend_from_slice(&(p.len() as u32).to_le_bytes());
-                    b.extend_from_slice(&p);
-                }
-                base64::engine::general_purpose::STANDARD.encode(b)
-            };
-            // Block 1: a private burn's published record. Block 2: a refused public burn (its message, no record) and the
-            // first burn's record again. Block 3: an applied public burn (its message).
-            let blocks = vec![
-                block(1, vec![record(applied1)]),
-                block(2, vec![message(refused), record(applied1)]),
-                block(3, vec![message(applied3)]),
-            ];
-            let written: Vec<(String, Vec<u8>)> = [applied1, applied3]
-                .iter()
-                .map(|n| (lezkey::id_string(bw::burn_actor(program, &cid, &n.r).account_id.value()), record(*n)))
-                .collect();
-            let ranges = Arc::new(Mutex::new(Vec::new()));
-            let seen = ranges.clone();
-            let program_b58 = lezkey::id_string(program.value());
-            let base = rpc_stand_in(move |method, params| match method {
-                "getLastBlockId" => json!(3),
-                "getBlockRange" => {
-                    let (a, b) = (params[0].as_u64().unwrap(), params[1].as_u64().unwrap());
-                    seen.lock().unwrap().push((a, b));
-                    // The RPC's response cap: two blocks at most per call.
-                    if b - a + 1 > 2 {
-                        return json!({ "error": { "code": -32000, "message": "response too large" } });
+            let asked = Arc::new(Mutex::new(Vec::new()));
+            let (log, blocks) = (asked.clone(), blocks.clone());
+            let base = rpc_stand_in(move |method, params| {
+                log.lock().unwrap().push((method.to_string(), params.clone()));
+                match method {
+                    "getLastBlockId" => json!(blocks.lock().unwrap().len()),
+                    "getBlockRange" => {
+                        if params[1].as_u64().unwrap() - params[0].as_u64().unwrap() >= most {
+                            return json!({ "error": { "code": -32008, "message": "Response is too big" } });
+                        }
+                        std::thread::sleep(delay);
+                        block_range(&blocks.lock().unwrap(), params)
                     }
-                    json!(blocks[(a - 1) as usize..b as usize])
+                    _ => Value::Null,
                 }
-                "getAccount" => {
-                    let id = params[0].as_str().unwrap_or("");
-                    match written.iter().find(|(a, _)| a == id) {
-                        Some((_, state)) => json!({ "data": { "actor_states": { program_b58.clone(): state } } }),
-                        None => json!({ "data": { "actor_states": {} } }),
-                    }
-                }
-                _ => Value::Null,
             });
             SKIP_CHECKS.store(true, Ordering::SeqCst);
             let opened = open_sealed(&sealed(json!({ "network": base, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE)).0);
             SKIP_CHECKS.store(false, Ordering::SeqCst);
             opened.unwrap();
-            let burns = zone_burns().unwrap();
-            assert_eq!(burns, vec![applied1, applied3], "applied burns once each, in block order; the refused one left out");
-            assert!(ranges.lock().unwrap().iter().all(|(a, b)| b - a < 2) || ranges.lock().unwrap().len() > 2, "ranges halved under the cap");
-            // Read again: only blocks after the head already read.
-            let calls = ranges.lock().unwrap().len();
-            assert_eq!(zone_burns().unwrap(), vec![applied1, applied3]);
-            assert_eq!(ranges.lock().unwrap().len(), calls, "no block read twice");
+            asked
+        }
+
+        /// The ranges of blocks asked for and answered, in order.
+        fn ranges(asked: &Mutex<Vec<(String, Value)>>, most: u64) -> Vec<(u64, u64)> {
+            asked
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(m, _)| m == "getBlockRange")
+                .map(|(_, p)| (p[0].as_u64().unwrap(), p[1].as_u64().unwrap()))
+                .filter(|(a, b)| b - a < most)
+                .collect()
+        }
+
+        /// A burn of the stand-in's deployment, run `by` a public call or a private transaction.
+        fn burn_tx(by: zone::tests::By, b: u8) -> zone::tests::Tx {
+            let (program, cid) = program_and_cid();
+            zone::tests::Tx { program: *program.value(), ..zone::tests::tx(by, zone::tests::burn(cid, &zone::tests::note(b))) }
+        }
+
+        #[test]
+        fn the_zones_burns_are_read_from_its_blocks_in_the_order_the_checkpoint_counts_them() {
+            use zone::tests::{chain, note, refused, By};
+            let _s = crate::jobs::tests::serial();
+            // A public burn before a private one in one block, and a burn refused in one block that a later one applies, with
+            // another burn between: in both cases the bytes appear in another order than the burn tree has.
+            let blocks = || {
+                vec![
+                    vec![burn_tx(By::Public, 1), burn_tx(By::Private, 2)],
+                    vec![refused(burn_tx(By::Public, 3))],
+                    vec![],
+                    vec![burn_tx(By::Private, 4)],
+                    vec![burn_tx(By::Public, 3)],
+                ]
+            };
+            let served = Arc::new(Mutex::new(chain(1, &blocks())));
+            let asked = zone_session(&served, 2, Duration::ZERO);
+            let z = read_zone(Reach::Head).unwrap();
+            assert_eq!(z.scan.applied, vec![note(1), note(2), note(4), note(3)]);
+            assert_eq!(z.scan.refused, vec![note(3)]);
+            assert!(z.whole());
+            assert_eq!(ranges(&asked, 2), [(1, 2), (3, 4), (5, 5)], "asked in halves until the RPC answers, then on from there");
+            assert!(asked.lock().unwrap().iter().all(|(m, _)| m == "getLastBlockId" || m == "getBlockRange"), "no query about any one burn");
+
+            // Two blocks more: only they are read.
+            let mut more = blocks();
+            more.extend([vec![burn_tx(By::Private, 5)], vec![]]);
+            *served.lock().unwrap() = chain(1, &more);
+            let z = read_zone(Reach::Head).unwrap();
+            assert_eq!(z.scan.applied, vec![note(1), note(2), note(4), note(3), note(5)]);
+            assert_eq!(ranges(&asked, 2)[3..], [(6, 7)]);
+            let progress = z.progress();
+            assert_eq!((&progress["read_to"], &progress["head"], &progress["whole"]), (&json!(7), &json!(7), &json!(true)));
+            assert_eq!((&progress["burns"], &progress["refused_burns"]), (&json!(5), &json!(1)));
+
+            // What the session has read is there without a request: whole, up to the head it last looked at.
+            let calls = asked.lock().unwrap().len();
+            let z = read_zone(Reach::AsRead).unwrap();
+            assert_eq!((z.scan.applied.len(), z.head, z.whole(), asked.lock().unwrap().len()), (5, 7, true, calls));
+            done();
+        }
+
+        #[test]
+        fn another_chain_behind_the_rpc_is_read_from_its_start_and_never_mixed_in() {
+            use zone::tests::{chain, note, By};
+            let _s = crate::jobs::tests::serial();
+            let one = |b: u8, more: usize| {
+                let mut blocks = vec![vec![burn_tx(By::Public, b)]];
+                blocks.extend((0..more).map(|_| Vec::new()));
+                chain(1, &blocks)
+            };
+            let served = Arc::new(Mutex::new(one(1, 1)));
+            let _asked = zone_session(&served, 1024, Duration::ZERO);
+            assert_eq!(read_zone(Reach::Head).unwrap().scan.applied, vec![note(1)]);
+            for (b, more) in [(2, 2), (3, 3), (4, 4)] {
+                *served.lock().unwrap() = one(b, more);
+                assert_eq!(read_zone(Reach::Head).unwrap().scan.applied, vec![note(b)], "the other chain's burns alone");
+            }
+            *served.lock().unwrap() = one(5, 5);
+            let e = read_zone(Reach::Head).err().unwrap();
+            assert!(e.contains("not all read yet (5 of 6)") && e.contains("answers from more than one chain"), "{e}");
+            done();
+        }
+
+        #[test]
+        fn a_call_does_not_wait_for_a_long_history_and_a_burn_does_not_go_on_without_it() {
+            use zone::tests::empty_chain;
+            let _s = crate::jobs::tests::serial();
+            // Forty blocks, one a request, a fifth of a second each: eight seconds.
+            let served = Arc::new(Mutex::new(empty_chain(40)));
+            let asked = zone_session(&served, 1, Duration::from_millis(200));
+            let t0 = Instant::now();
+            let z = read_zone(Reach::Soon).unwrap();
+            assert!(!z.whole() && z.trouble.is_none() && z.scan.next > 1, "{:?}", (z.scan.next, z.trouble));
+            assert!(t0.elapsed() < Duration::from_secs(6), "{:?}", t0.elapsed());
+            // What signs waits for all of it, for as long as its call has time.
+            let e = within(Duration::from_millis(600), || read_zone(Reach::Head)).err().unwrap();
+            assert!(e.contains("not all read yet") && e.contains("of 40") && e.contains("try again in a moment"), "{e}");
+            assert!(read_zone(Reach::Head).unwrap().whole());
+            let read = ranges(&asked, 1);
+            assert_eq!(read, (1..=40).map(|b| (b, b)).collect::<Vec<_>>(), "one thread reads, each block once");
+            done();
+        }
+
+        #[test]
+        fn a_reading_that_fails_says_why_and_the_next_call_goes_on() {
+            use zone::tests::{chain, note, By};
+            let _s = crate::jobs::tests::serial();
+            let good = chain(1, &[vec![burn_tx(By::Public, 1)], vec![], vec![burn_tx(By::Public, 2)]]);
+            let mut bad = good.clone();
+            bad[2][72] ^= 1; // block 3's time, under its old hash
+            let served = Arc::new(Mutex::new(bad));
+            let _asked = zone_session(&served, 1, Duration::ZERO);
+            let z = read_zone(Reach::Soon).unwrap();
+            assert_eq!((z.scan.next, z.whole()), (3, false));
+            assert!(z.trouble.as_ref().unwrap().contains("block 3's hash is not the hash of its contents"), "{:?}", z.trouble);
+            let kept = read_zone(Reach::AsRead).unwrap();
+            assert_eq!((kept.whole(), kept.trouble), (false, z.trouble), "said again without another try");
+            let e = read_zone(Reach::Head).err().unwrap();
+            assert!(e.contains("not all read yet (2 of 3)") && e.contains("block 3's hash"), "{e}");
+            *served.lock().unwrap() = good;
+            assert_eq!(read_zone(Reach::Head).unwrap().scan.applied, vec![note(1), note(2)]);
+            done();
+        }
+
+        #[test]
+        fn a_closed_sessions_reading_never_lands_in_the_next_session() {
+            use zone::tests::{chain, note, By};
+            let _s = crate::jobs::tests::serial();
+            let first = Arc::new(Mutex::new(chain(1, &[vec![burn_tx(By::Public, 1)], vec![burn_tx(By::Public, 2)]])));
+            let _a = zone_session(&first, 1, Duration::from_millis(300));
+            read_ahead(); // the first block is asked for now, and answered when the next session is open
+            std::thread::sleep(Duration::from_millis(100));
+            let second = Arc::new(Mutex::new(chain(1, &[vec![burn_tx(By::Public, 9)]])));
+            let _b = zone_session(&second, 1024, Duration::ZERO);
+            std::thread::sleep(Duration::from_millis(600));
+            assert!(read_zone(Reach::AsRead).unwrap().scan.applied.is_empty());
+            assert_eq!(read_zone(Reach::Head).unwrap().scan.applied, vec![note(9)]);
+            done();
+        }
+
+        /// An Ethereum chain: its newest block, what makes its block hashes, and the blocks of the vault's deposits;
+        /// `down`: its RPC gives no logs.
+        struct Eth {
+            newest: u64,
+            salt: u8,
+            deposits: Vec<u64>,
+            down: bool,
+        }
+
+        impl Eth {
+            /// What the chain answers; every block of it is named by its number and the salt.
+            fn answer(&self, method: &str, p: &Value) -> Value {
+                use crate::evm::{keccak, selector, EV_DEPOSIT};
+                let number = |v: &Value| u64::from_str_radix(v.as_str().unwrap().trim_start_matches("0x"), 16).unwrap();
+                let word = |n: u64| [[0u8; 24].as_slice(), &n.to_be_bytes()].concat();
+                let made = |k: usize| [word(k as u64), word(k as u64), word(1000), vec![k as u8 + 1; 32]].concat();
+                match method {
+                    "eth_getLogs" if self.down => json!({ "error": { "code": -32000, "message": "no logs today" } }),
+                    "eth_blockNumber" => json!(format!("0x{:x}", self.newest)),
+                    "eth_getBlockByNumber" => json!({ "number": p[0], "hash": hex(&[word(number(&p[0])), vec![self.salt]].concat()) }),
+                    "eth_getLogs" => {
+                        let (from, to) = (number(&p[0]["fromBlock"]), number(&p[0]["toBlock"]));
+                        assert!(to - from < 10_000, "a range a public RPC refuses: {from} to {to}");
+                        let of = |k: usize, b: u64| json!({ "topics": [hex(&keccak(EV_DEPOSIT.as_bytes())), hex(&[0; 32]), hex(&[0; 32])], "data": hex(&made(k)),
+                                                            "blockNumber": format!("0x{b:x}"), "address": KNOWN[0].vault });
+                        self.deposits.iter().enumerate().filter(|(_, b)| (from..=to).contains(*b)).map(|(k, b)| of(k, *b)).collect()
+                    }
+                    "eth_call" if p[0]["data"] == json!(hex(&selector("nextLeafIndex()"))) => json!(hex(&word(self.deposits.len() as u64))),
+                    "eth_call" if p[0]["data"] == json!(hex(&selector("depositRoot()"))) => {
+                        let mut tree = ferrata_bridge_core::tree::IncrementalTree::new();
+                        for k in 0..self.deposits.len() {
+                            let amount: [u8; 32] = word(1000).try_into().unwrap();
+                            tree.append(ferrata_bridge_core::inbound::deposit_leaf(k as u64, &[0; 20], &[0; 20], &amount, &[k as u8 + 1; 32])).unwrap();
+                        }
+                        json!(hex(&tree.root()))
+                    }
+                    _ => Value::Null,
+                }
+            }
+        }
+
+        /// A session whose vault began at block `from` of `chain` (one RPC serves both sides), each request for logs
+        /// answered after `delay`; and what it was asked.
+        fn vault_session(chain: &Arc<Mutex<Eth>>, from: u64, delay: Duration) -> Arc<Mutex<Vec<(String, Value)>>> {
+            done();
+            let asked = Arc::new(Mutex::new(Vec::new()));
+            let (log, eth) = (asked.clone(), chain.clone());
+            let base = rpc_stand_in(move |method, params| {
+                log.lock().unwrap().push((method.to_string(), params.clone()));
+                if method == "eth_getLogs" {
+                    std::thread::sleep(delay);
+                }
+                eth.lock().unwrap().answer(method, params)
+            });
+            SKIP_CHECKS.store(true, Ordering::SeqCst);
+            let opened = open_sealed(&sealed(json!({ "network": base, "eth_rpc": base }), Some(PHRASE)).0);
+            SKIP_CHECKS.store(false, Ordering::SeqCst);
+            opened.unwrap();
+            let newest = chain.lock().unwrap().newest;
+            with_mut(|n| {
+                n.eth = json!({ "via": "http", "rpc_url": base });
+                n.from_block = from;
+                n.vault_logs = VaultLogs::new(from, newest - VAULT_SETTLED);
+                Ok(())
+            })
+            .unwrap();
+            asked
+        }
+
+        /// The blocks whose logs were asked for, by range, in order.
+        fn log_ranges(asked: &Mutex<Vec<(String, Value)>>) -> Vec<(u64, u64)> {
+            let number = |v: &Value| u64::from_str_radix(v.as_str().unwrap().trim_start_matches("0x"), 16).unwrap();
+            let asked = asked.lock().unwrap();
+            asked.iter().filter(|(m, _)| m == "eth_getLogs").map(|(_, p)| (number(&p[0]["fromBlock"]), number(&p[0]["toBlock"]))).collect()
+        }
+
+        /// The blocks of the vault's deposits, as a call lists them now.
+        fn deposits_listed() -> Result<Vec<u64>, String> {
+            let mut v = vault_with_logs()?;
+            let (_, deposits, _) = v.deposit_list()?;
+            assert!(v.released_nullifiers()?.is_empty() && v.refunded_leaves()?.is_empty() && v.accepted_roots()?.is_empty());
+            Ok(deposits.iter().map(|d| d.block).collect())
+        }
+
+        #[test]
+        fn the_vaults_events_are_read_once_and_a_call_reads_only_the_newest_blocks() {
+            let _s = crate::jobs::tests::serial();
+            let chain = Arc::new(Mutex::new(Eth { newest: 35_000, salt: 1, deposits: vec![1_500, 12_000, 34_990], down: false }));
+            let asked = vault_session(&chain, 1_000, Duration::ZERO);
+            read_ahead();
+            assert_eq!(deposits_listed().unwrap(), [1_500, 12_000, 34_990]);
+            let reader = |to: u64| -> Vec<(u64, u64)> { log_ranges(&asked).into_iter().filter(|(_, b)| *b <= to).collect() };
+            assert_eq!(reader(30_999), [(1_000, 10_999), (11_000, 20_999), (21_000, 30_999)], "the settled blocks, each once");
+            // The last range too is the reader's in the end.
+            let t0 = Instant::now();
+            while reading().unwrap()["vault"]["whole"] != true {
+                assert!(t0.elapsed() < Duration::from_secs(10), "{}", reading().unwrap());
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(reading().unwrap()["vault"], json!({ "from": 1_000, "read_to": 34_936, "head": 34_936, "whole": true, "trouble": null }));
+
+            // Later: a call asks for the blocks since, once for all its lists, and nothing older.
+            {
+                let mut c = chain.lock().unwrap();
+                c.newest = 35_010;
+                c.deposits.push(35_005);
+            }
+            asked.lock().unwrap().clear();
+            assert_eq!(deposits_listed().unwrap(), [1_500, 12_000, 34_990, 35_005]);
+            assert_eq!(log_ranges(&asked), [(34_937, 35_010)]);
+            assert_eq!(asked.lock().unwrap().len(), 5, "the newest block, the last one kept, its logs, the vault's count and root: {:?}", asked.lock().unwrap());
+
+            // Much later, the reader takes the older of them in, and the next call begins after them.
+            chain.lock().unwrap().newest = 40_000;
+            assert_eq!(deposits_listed().unwrap().len(), 4);
+            while reading().unwrap()["vault"]["read_to"] != 39_936 {
+                assert!(t0.elapsed() < Duration::from_secs(20), "{}", reading().unwrap());
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            asked.lock().unwrap().clear();
+            assert_eq!(deposits_listed().unwrap().len(), 4);
+            assert_eq!(log_ranges(&asked), [(39_937, 40_000)]);
+            done();
+        }
+
+        #[test]
+        fn another_ethereum_chain_behind_the_rpc_is_read_from_the_vaults_first_block() {
+            let _s = crate::jobs::tests::serial();
+            let chain = Arc::new(Mutex::new(Eth { newest: 25_000, salt: 1, deposits: vec![1_500, 12_000], down: false }));
+            let _asked = vault_session(&chain, 1_000, Duration::ZERO);
+            assert_eq!(deposits_listed().unwrap(), [1_500, 12_000]);
+            for salt in 2..=4 {
+                // As many deposits, in other blocks: only the hash of the last block kept tells the two apart.
+                *chain.lock().unwrap() = Eth { newest: 25_000 - u64::from(salt), salt, deposits: vec![2_000 + u64::from(salt), 13_000], down: false };
+                assert_eq!(deposits_listed().unwrap(), [2_000 + u64::from(salt), 13_000]);
+            }
+            chain.lock().unwrap().salt = 5;
+            assert!(deposits_listed().unwrap_err().contains("answers from more than one chain"));
+            done();
+        }
+
+        #[test]
+        fn a_call_says_how_far_the_vaults_events_are_read_and_goes_on_later() {
+            let _s = crate::jobs::tests::serial();
+            // Forty ranges, a tenth of a second each: four seconds.
+            let chain = Arc::new(Mutex::new(Eth { newest: 400_000, salt: 1, deposits: vec![5, 399_990], down: false }));
+            let asked = vault_session(&chain, 1, Duration::from_millis(100));
+            let e = within(Duration::from_millis(700), deposits_listed).unwrap_err();
+            assert!(e.contains("not all read yet (Ethereum block ") && e.contains("of 400000") && e.contains("try again in a moment"), "{e}");
+            let r = reading().unwrap()["vault"].clone();
+            assert_eq!((&r["whole"], &r["trouble"], &r["head"]), (&json!(false), &Value::Null, &json!(399_936)), "{r}");
+            // The RPC gives no logs any more: said with why, by a call and by what the view asks.
+            chain.lock().unwrap().down = true;
+            let e = deposits_listed().unwrap_err();
+            assert!(e.contains("not all read yet (Ethereum block ") && e.contains("no logs today"), "{e}");
+            let r = reading().unwrap()["vault"].clone();
+            assert!(r["trouble"].as_str().unwrap().contains("no logs today") && r["whole"] == false, "{r}");
+            // Again: from where it stopped.
+            chain.lock().unwrap().down = false;
+            assert_eq!(deposits_listed().unwrap(), [5, 399_990]);
+            let mut read = log_ranges(&asked);
+            read.dedup();
+            assert_eq!(read.iter().filter(|(a, _)| *a == 1).count(), 1, "the first range once: {read:?}");
             done();
         }
     }

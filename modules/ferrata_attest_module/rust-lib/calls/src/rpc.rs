@@ -39,6 +39,36 @@ static ETH_RPC_MODULE: OnceLock<EthRpcModuleCall> = OnceLock::new();
 /// milliseconds) -> the response body, or why there is none.
 pub type HttpsPost = fn(&str, &str, u64) -> Result<String, String>;
 
+/// What the crate does around each call (`crate::RPC_HOOKS`): `count` takes the target and the method of every call, `pace`
+/// waits for a public endpoint's turn. The bridge module's network session counts and paces; other crates do neither.
+pub(crate) struct Hooks {
+    pub count: fn(&str, &str),
+    pub pace: fn(&str),
+}
+
+/// The target [`Hooks::count`] gets for an endpoint read by this file itself, not through `eth_rpc_module`.
+pub(crate) const ETH_DIRECT: &str = "Ethereum JSON-RPC (direct)";
+
+/// A public RPC that answers HTTP 429 (too many requests) is asked again after 2, 4 and 8 units of `unit` (seconds in
+/// use), each time in its turn ([`Hooks::pace`]); then its answer stands.
+const BUSY_BACKOFF: [u32; 3] = [2, 4, 8];
+
+fn post_backing_off(post: HttpsPost, url: &str, body: &str, timeout_ms: u64, unit: Duration) -> Result<String, String> {
+    (crate::RPC_HOOKS.pace)(url);
+    let mut r = post(url, body, timeout_ms);
+    for k in BUSY_BACKOFF {
+        match &r {
+            Err(e) if e.starts_with("HTTP 429") => {
+                std::thread::sleep(unit * k);
+                (crate::RPC_HOOKS.pace)(url);
+                r = post(url, body, timeout_ms);
+            }
+            _ => break,
+        }
+    }
+    r
+}
+
 static HTTPS: OnceLock<HttpsPost> = OnceLock::new();
 
 /// Installed by `ferrata_bridge_module`'s network session (rustls); no other module installs one.
@@ -106,6 +136,10 @@ impl Rpc {
     pub fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.calls += 1;
         match &self.via {
+            Via::Module { .. } => (crate::RPC_HOOKS.count)("eth_rpc_module", &format!("raw_rpc {method}")),
+            _ => (crate::RPC_HOOKS.count)(ETH_DIRECT, method),
+        }
+        match &self.via {
             Via::Http(h) => {
                 let v = h.call(self.calls, method, params)?;
                 self.routes.push("http".into());
@@ -114,7 +148,7 @@ impl Rpc {
             Via::Https(url) => {
                 let post = HTTPS.get().ok_or_else(|| format!("{method}: no https:// client"))?;
                 let body = json!({ "jsonrpc": "2.0", "id": self.calls, "method": method, "params": params }).to_string();
-                let text = post(url, &body, self.timeout_ms)?;
+                let text = post_backing_off(*post, url, &body, self.timeout_ms, Duration::from_secs(1))?;
                 let v: Value =
                     serde_json::from_str(&text).map_err(|e| format!("{method}: response is not JSON: {e}"))?;
                 if let Some(err) = v.get("error").filter(|e| !e.is_null()) {
@@ -315,5 +349,30 @@ mod tests {
         assert!(Rpc::from_request(&json!({"eth": {"via": "eth_rpc_module"}}), 1000).is_err());
         assert!(Rpc::from_request(&json!({"eth": {"via": "web3"}}), 1000).is_err());
         assert!(Rpc::from_request(&json!({}), 1000).is_err());
+    }
+}
+
+#[cfg(test)]
+mod busy_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static TRIES: AtomicU32 = AtomicU32::new(0);
+    fn busy_twice(_: &str, _: &str, _: u64) -> Result<String, String> {
+        if TRIES.fetch_add(1, Ordering::SeqCst) < 2 { Err("HTTP 429 from https://busy.example".into()) } else { Ok("{}".into()) }
+    }
+    static FAILS: AtomicU32 = AtomicU32::new(0);
+    fn refused(_: &str, _: &str, _: u64) -> Result<String, String> {
+        FAILS.fetch_add(1, Ordering::SeqCst);
+        Err("HTTP 403 from https://refused.example".into())
+    }
+
+    /// HTTP 429 is asked again (here twice, then answered); any other error is not.
+    #[test]
+    fn a_busy_public_rpc_is_asked_again_after_a_pause() {
+        assert_eq!(post_backing_off(busy_twice, "https://busy.example", "{}", 10, Duration::from_millis(1)).unwrap(), "{}");
+        assert_eq!(TRIES.load(Ordering::SeqCst), 3);
+        assert!(post_backing_off(refused, "https://refused.example", "{}", 10, Duration::from_millis(1)).is_err());
+        assert_eq!(FAILS.load(Ordering::SeqCst), 1);
     }
 }

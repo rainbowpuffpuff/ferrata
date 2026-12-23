@@ -16,8 +16,6 @@ use serde_json::{json, Value};
 
 /// LEZ's JSON-RPC, as the module itself requests it (net.rs).
 pub(crate) const LEZ_RPC: &str = "LEZ JSON-RPC";
-/// An Ethereum JSON-RPC endpoint the module reads itself, not through `eth_rpc_module`.
-pub(crate) const ETH_DIRECT: &str = "Ethereum JSON-RPC (direct)";
 /// A Ferrata test network's gateway (its `/wallet/config.json`) and faucet.
 pub(crate) const GATEWAY: &str = "Ferrata network gateway";
 /// The chain service (`e2e/seqnet`'s `seqnet-chain`).
