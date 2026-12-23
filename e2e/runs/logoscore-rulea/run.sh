@@ -210,7 +210,7 @@ cast rpc evm_increaseTime 86400 --rpc-url "http://127.0.0.1:$P_B" > /dev/null; c
 R=(); before=()
 for b in b1 b2; do
   R+=("$(jq -r .recipient "$FIRST/release/$b.request.json")"); before+=("$(cast balance "${R[-1]}" --rpc-url "http://127.0.0.1:$P_B")")
-  cp "$FIRST/release/$b.json" "$WORK/relayer-B/inbox/$b.json.part" && mv "$WORK/relayer-B/inbox/$b.json.part" "$WORK/relayer-B/inbox/$b.json"
+  jq --arg s "$(tr -d ' \n' < "$FIRST/release/$b.seal.hex")" '. + {seal: $s}' "$FIRST/release/$b.json" > "$WORK/relayer-B/$b.job" && mv "$WORK/relayer-B/$b.job" "$WORK/relayer-B/inbox/$b.json"
 done
 PAID=()
 for k in 0 1; do
