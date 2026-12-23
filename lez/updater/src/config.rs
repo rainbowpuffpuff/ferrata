@@ -100,8 +100,11 @@ impl Default for Fees {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
-    /// Turns over which updaters spread who sends a step: each waits `H(key, job, step) mod defer_window` turns after it
-    /// first finds the step due (1: never waits). A turn is a block of the chain the instance lives on (the height the
+    /// Turns over which updaters spread who sends a step (1: never waits). An updater that finished the instance's last
+    /// job lets the others open the next: theirs fall in the first part of the window (one turn more than half), each at
+    /// a turn set by how many jobs others have finished since its own last one, its own in the rest. A job's next step
+    /// goes out at once from the updater that sent its last, and in the rest of the window from anyone else (ADR 0078;
+    /// `updater::Place`). A turn is a block of the chain the instance lives on (the height the
     /// backend's reads reflect, `Ledger::height`: every party reading the chain counts the same blocks, so one reading it
     /// more often reaches no turn sooner, RFP-021 R.10; ADR 0049), or this updater's round on a backend that gives no
     /// height. A step of a job it carries counts from where that step was first found due; an `Open`, or a step of a job

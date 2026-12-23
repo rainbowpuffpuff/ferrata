@@ -63,7 +63,7 @@ for an `Open` a block later than one reading several times a block about half th
 slower reader and is not measured apart (no test or run isolates it). An updater
 that reads less often than once a block notices its turns late, by up to its reading interval, and is credited at most
 one block for the start of its count: the edge the faster party keeps is bounded by the slower party's interval, not
-multiplied by the window. In process (`lez/updater/results/gate-polls.txt`) updaters reading three times and once a
+multiplied by the window. In process (`lez/updater/results/before-adr-0078/gate-polls.txt`) updaters reading three times and once a
 block pay 0.533 and 0.467 of the honest fees (counted in rounds, as before: 0.847 and 0.153), one reading every 1.5
 blocks pays 0.549, one reading every third block 0.329: operators should read the chain at least once a block. Turns are coarser: a window of 8 is 8 blocks (80 s at LEZ's 10-s blocks) where it was 8 rounds (about 48 s at
 4-s polls on the gate box), so the deferral adds more latency for the same window (the operator guide §3.4 measures it).

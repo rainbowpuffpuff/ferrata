@@ -46,6 +46,11 @@ every draw elapsed); l1 (no `Open` learned from the chain: `tests/copies.rs`; l1
 l2 (a learned update whose job is open not marked open before it is remembered: a batch of copies pushes the leading
 job's update out); e1 (a light-client header written in an SSZ container as a fixed field: the bytes an `Open` gives
 back are not the ones a source served).
+
+Whoever paid last goes last (ADR 0078, 23 December 2026; `tests/turns.rs`): t1 (the updater that finished the last job
+opens the next as early as the others); t2 (among those that did not, each wait is drawn, not taken from the instance's
+count of jobs: two of several updaters open in one block); t3 (a job's opener waits before each later step again); t4 (a
+lone updater lets others go first for good); t5 (a restarted one does not know that it finished the last job).
 """
 import os
 import signal
@@ -64,7 +69,8 @@ KEY = ("                std::cmp::Reverse(p.update.signature_slot),\n"
        "                std::cmp::Reverse(p.update.signature_slot),\n")
 # The order's first element, an update that can be sent now, made the same for every candidate.
 # After a step sent on a state: a whole turn for the next of its kind there.
-SENT = ".insert((state_digest(&action.store_seen), action.step), (self.clock + 1, Some(whole)));"
+SENT = ("                    let turn = Turn { fixed: Some(whole), ..Turn::from(self.clock + 1) };\n"
+        "                    self.first_due.insert((state_digest(&action.store_seen), action.step), turn);")
 OPEN = ("                now.is_none_or(|t| config.slot_start_ms(p.update.signature_slot) <= t),\n",
         "                now.map(|_| true).unwrap_or(true),\n")
 MUTANTS = {
@@ -86,11 +92,10 @@ MUTANTS = {
     "m6": ([(U, "            _ => state_turn(state),\n", "            _ => chosen.jid,\n")],
            ["--test", "redating", "opener_"]),
     # No new turn after a step sent on a state: once the first turn has passed, an `Open` each round.
-    "m4reset": ([(U, SENT, ".retain(|_, _| true);\n"
-                           "                    let _ = (whole, state_digest(&action.store_seen));")],
+    "m4reset": ([(U, SENT, "                    let _ = (whole, state_digest(&action.store_seen));")],
                 ["--test", "redating", "finish_own_jobs_off"]),
     # A fresh turn after a step sent on a state, its wait drawn from each round's job, as before a later review's L2.
-    "m7": ([(U, SENT, ".remove(&(state_digest(&action.store_seen), action.step));\n"
+    "m7": ([(U, SENT, "                    self.first_due.remove(&(state_digest(&action.store_seen), action.step));\n"
                       "                    let _ = whole;")],
            ["--test", "redating", "newest_only"]),
     "j1": ([(U, "        if wait == 0 {\n            return Ok(None);\n        }\n        if job.is_some() {",
@@ -111,8 +116,7 @@ MUTANTS = {
     "j6": ([(U, "        if self.learned == self.round {\n            return;\n        }",
              "        if self.learned == self.round || self.round > 0 {\n            return;\n        }")],
            ["--test", "join_wait", "a_carrier_"]),
-    "j7": ([(U, "            if joinable && k.lands == own_lands && !self.joining && self.held_back(&k.jid, next).is_none() {",
-             "            if joinable && k.lands != own_lands && !self.joining && self.held_back(&k.jid, next).is_none() {")],
+    "j7": ([(U, "                && k.lands == own_lands\n", "                && k.lands != own_lands\n")],
            ["--test", "join_wait", "a_copy_of_the_chosen_update"]),
     "j8": ([(U, "        match self.join_or_wait(ledger, &chosen, job.as_ref(), step, state, store)? {",
              "        match if job.is_none() { self.join_or_wait(ledger, &chosen, job.as_ref(), step, state, store)? } else { None } {")],
@@ -120,7 +124,7 @@ MUTANTS = {
     "j9": ([(U, "                Err(e) if format!(\"{e:#}\").contains(\"disagree\") => out.push((k, None)),",
              "                Err(e) if format!(\"{e:#}\").contains(\"disagree\") => {}")],
            ["--test", "join_wait", "an_unreadable_job"]),
-    "j10": ([(U, "                self.first_due.insert((since, step), (self.clock, None));", "                let _ = since;")],
+    "j10": ([(U, "                self.first_due.insert((since, step), Turn::from(self.clock));", "                let _ = since;")],
             ["--test", "join_wait", "updaters_released_together"]),
     "j11": ([(U, "            let e = most.entry(k.lands).or_default();", "            let e = most.entry((false, k.jid)).or_default();"),
              (U, "            let still = round.saturating_sub(self.rivals.1.get(&k.lands).map_or(round, |e| e.1));",
@@ -167,6 +171,19 @@ MUTANTS = {
     "e1": ([("lez/advance/src/lib.rs", "    matches!(layout, LcFork::Capella | LcFork::Deneb | LcFork::Electra)",
              "    matches!(layout, LcFork::Capella | LcFork::Deneb)")],
            ["--test", "copies", "an_open_gives_back"]),
+    "t1": ([(U, "Some((count, row)) if count == applied && row < ALONE_AFTER => Place::Second,",
+             "Some((count, row)) if count == applied && row < ALONE_AFTER => Place::First(None),")],
+           ["--test", "turns", "two_updaters_carry"]),
+    "t2": ([(U, "(None, Place::First(Some(n))) if n < part =>", "(None, Place::First(Some(n))) if n < part && n > part =>")],
+           ["--test", "turns", "updaters_that_have_each_finished"]),
+    "t3": ([(U, "if self.own_moves.get(jid) == Some(&steps_applied(job)) => Place::Now,",
+             "if self.own_moves.get(jid) == Some(&steps_applied(job)) => Place::Any,")],
+           ["--test", "turns", "a_job_its_opener_leaves"]),
+    "t4": ([(U, "Some((count, row)) if count == applied && row < ALONE_AFTER =>", "Some((count, row)) if count == applied && row < u32::MAX =>")],
+           ["--test", "turns", "a_lone_updater"]),
+    "t5": ([(U, "        if let Ok(text) = fs::read_to_string(dir.join(\"last-job.txt\")) {",
+             "        if let Ok(text) = fs::read_to_string(dir.join(\"no-last-job.txt\")) {")],
+           ["--test", "turns", "a_lone_updater"]),
     "u2": ([(U, "self.ensure_committees(&store)?;",
              "if let Err(e) = self.ensure_committees(&store) {\n            return Ok(Plan::Stuck(format!(\"{e:#}\")));\n        }")],
            ["--test", "health", "committees_no_source_serves"]),

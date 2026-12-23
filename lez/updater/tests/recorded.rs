@@ -412,6 +412,10 @@ fn copy_of(bytes: &[u8], period: bool, config: &Config) -> Vec<u8> {
     out
 }
 
+/// Both honest updaters read the chain every third block: what one sends is read back three blocks later
+/// (`gate_overlapping_updates_join_or_wait`, `gate_copies_join_or_wait`).
+const READ_BACK: [usize; 2] = [3, 3];
+
 struct GateRun {
     rounds: usize,
     lines: Vec<String>,
@@ -925,15 +929,18 @@ fn gate_two_honest_one_adversary() {
 
 /// RFP-021 R.9 with overlapping jobs (updates revealed faster than two updaters apply them, as in the sequencer gate's
 /// replay): the two honest updaters alone on the recorded mainnet chain, a new update every 6 rounds whatever they do,
-/// with join or wait (the default) and without it (`join_wait_rounds = 0`, the updater before it). In this chain every
-/// transaction of a block is readable in the next round (no finality delay, unlike a sequencer), and both updaters are
-/// served the same bytes, so two `Open`s in one block are of one job (one refused), never of two: without join or wait
-/// every abandoned job was opened once the job that overtook it could be read; with it none is abandoned (the residue
-/// of two jobs opened in one block is constructed in `tests/join_wait.rs`). R.9's own measure, the gas the two updaters
-/// spend besides the completed jobs (applied steps of abandoned jobs, refused steps) over the completed jobs' gas, is
-/// held to A3's 10% with it; honest-1 alone on the same schedule spends nothing besides (it applies fewer updates: a
-/// second updater applies more of the overlapping ones). The instance ends where the record does, and A3's two limits
-/// hold. The three runs' figures go to `results/gate-overlap.txt`.
+/// with join or wait (the default) and without it (`join_wait_rounds = 0`, the updater before it). Each reads the chain
+/// every third round ([`READ_BACK`]), so a step is read back three blocks after it was sent, about as long as a
+/// sequencer's block takes to become final, and a job lasts longer than an update stays the newest. (Read back in the
+/// next block, a job of three steps is over before the next update comes, and since ADR 0078 the two updaters, one job
+/// each in turn, waste nothing even without join or wait.) Both read in the same rounds and are served the same bytes, so
+/// two `Open`s in one block are of one job (one refused), never of two: without join or wait every abandoned job was
+/// opened once the job that overtook it could be read; with it none is abandoned (the residue of two jobs opened in one
+/// block is constructed in `tests/join_wait.rs`). R.9's own measure, the gas the two updaters spend besides the completed
+/// jobs (applied steps of abandoned jobs, refused steps) over the completed jobs' gas, is held to A3's 10% with it;
+/// honest-1 alone on the same schedule spends nothing besides (it applies fewer updates: a second updater applies more of
+/// the overlapping ones). The instance ends where the record does, and A3's two limits hold. The three runs' figures go
+/// to `results/gate-overlap.txt`.
 #[test]
 fn gate_overlapping_updates_join_or_wait() {
     let mut text = String::new();
@@ -943,6 +950,7 @@ fn gate_overlapping_updates_join_or_wait() {
             reveal_every: Some(6),
             honest_join_wait: join_wait,
             solo,
+            polls: READ_BACK,
             ..GateOpts::a3(vec!["mainnet"], false)
         };
         let run = run_gate(&opts);
@@ -987,14 +995,15 @@ fn gate_overlapping_updates_join_or_wait() {
 /// (one every 4 blocks at a block every three rounds; the sequencer gate's replay reveals one every 6 blocks). With a
 /// block every three rounds (honest-2 reads once a block, honest-1 three times) and the turns counted on the chain's
 /// height (`Ledger::height`, the updater now), each honest updater pays 35-65% of the honest fees (A3's limits) and A3's
-/// ratio holds; counted in each updater's own rounds (the updater before), the one reading three times as often waits a
-/// third as long and pays more than 65%. Then: a block every two rounds (honest-2 reads every 1.5 blocks); A3's whole
-/// gate (both recorded chains, every update the newest once, the adversary racing a third of the steps due in each block
-/// and waiting for no one) with the pair reading once and three times a block: A3's limits hold in both. Last, honest-2
-/// reading every third block (every sixth round, a block every two): it notices its turns up to three blocks late and
-/// pays less than honest-1, the residual the operator guide §3.4 states (an operator should read the chain at least once
-/// a block). `GATE_POLL_SALT` names the updaters otherwise (another draw of every wait). The runs' figures go to
-/// `results/gate-polls.txt` (`gate-polls-salt-SALT.txt`).
+/// ratio holds; counted in each updater's own rounds (a ledger that gives no height), the one reading three times as
+/// often waits a third as long and pays more than on the height. Then: a block every two rounds (honest-2 reads every 1.5
+/// blocks); A3's whole gate (both recorded chains, every update the newest once, the adversary racing a third of the steps
+/// due in each block and waiting for no one) with the pair reading once and three times a block; last, honest-2 reading
+/// every third block (every sixth round, a block every two), which notices its turns up to three blocks late. A3's limits
+/// hold in all three: who finished the last job lets the others open the next (ADR 0078; before it, the reader every
+/// third block paid 0.329 of the honest fees, `results/before-adr-0078/gate-polls.txt`). `GATE_POLL_SALT` names the
+/// updaters otherwise (another draw of every wait). The runs' figures go to `results/gate-polls.txt`
+/// (`gate-polls-salt-SALT.txt`).
 #[test]
 fn gate_poll_speeds_share_the_cost() {
     let salt = std::env::var("GATE_POLL_SALT").unwrap_or_default();
@@ -1042,7 +1051,12 @@ fn gate_poll_speeds_share_the_cost() {
     let name = if salt.is_empty() { "gate-polls.txt".to_string() } else { format!("gate-polls-salt-{salt}.txt") };
     fs::write(out.join(name), text.trim_end().to_string() + "\n").unwrap();
     let (blocks, rounds) = (&runs[0], &runs[1]);
-    for (name, run) in [("heights", blocks), ("heights, 1.5 blocks a read", &runs[2]), ("A3's whole gate", &runs[3])] {
+    for (name, run) in [
+        ("heights", blocks),
+        ("heights, 1.5 blocks a read", &runs[2]),
+        ("A3's whole gate", &runs[3]),
+        ("heights, three blocks a read", &runs[4]),
+    ] {
         assert!(
             (0.35..=0.65).contains(&run.share1) && (0.35..=0.65).contains(&run.share2),
             "{name}: shares {:.3} {:.3}",
@@ -1052,19 +1066,17 @@ fn gate_poll_speeds_share_the_cost() {
         assert!(run.ratio <= 0.10, "{name}: A3's ratio {:.4}", run.ratio);
     }
     assert!(
-        rounds.share1 > 0.65 && rounds.share1 > blocks.share1,
+        rounds.share1 > blocks.share1,
         "counted in rounds, the updater reading three times as often pays more: {:.3} (heights: {:.3})",
         rounds.share1,
         blocks.share1
     );
-    // A reader every third block notices its turns late and pays less than half: 0.329 in the recorded draw, 0.431 and
-    // 0.473 under GATE_POLL_SALT a and b (a measured residual of RFP-021 R.10, not a goal).
-    assert!(runs[4].share2 < 0.50, "a reader every third block pays less than half: {:.3}", runs[4].share2);
 }
 
 /// RFP-021 R.9 when the updaters' sources serve different copies of each update (honest-2's sources serve every update
 /// with its signature slot moved by one, `copy_of`: the same finalized header, other bytes, another job id), with jobs
-/// overlapping (a new recorded mainnet update every 6 rounds, as `gate_overlapping_updates_join_or_wait`). Learning the
+/// overlapping (a new recorded mainnet update every 6 rounds, each step read back three blocks after it was sent, as
+/// `gate_overlapping_updates_join_or_wait`). Learning the
 /// updates of other parties' jobs from their `Open`s on chain (`Ledger::messages_to`, the updater now), each updater
 /// finds the job the other opened for its copy and joins it: the gas spent besides the completed jobs' is held to A3's
 /// 10%, and every honest job abandoned was opened in the block of the job that overtook it (neither could read the
@@ -1075,7 +1087,13 @@ fn gate_copies_join_or_wait() {
     let mut text = String::new();
     let mut runs = Vec::new();
     for messages in [true, false] {
-        let opts = GateOpts { reveal_every: Some(6), copies: true, messages, ..GateOpts::a3(vec!["mainnet"], false) };
+        let opts = GateOpts {
+            reveal_every: Some(6),
+            copies: true,
+            messages,
+            polls: READ_BACK,
+            ..GateOpts::a3(vec!["mainnet"], false)
+        };
         let run = run_gate(&opts);
         let f = fates(&run.sent);
         text += &gate_lines(&run, &f);

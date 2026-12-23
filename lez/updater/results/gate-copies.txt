@@ -1,37 +1,37 @@
-gate	rounds	656	seed	default	adversary	false	salt		reveal every	6	honest join_wait_rounds	None	honest-2 served copies
-mainnet	updates applied	49	jobs (with Init)	50	finalized slot	15684000
-honest-1	applied tx	83	refused tx	3	gas applied	253859361	gas refused	426268	fee	2034285032	deferrals	458
-honest-2	applied tx	91	refused tx	1	gas applied	278450194	gas refused	23287	fee	2227787848	deferrals	435
+gate	rounds	657	seed	default	adversary	false	salt		reveal every	6	honest join_wait_rounds	None	honest-1 reads every	3	honest-2 reads every	3	a block every	1 rounds	honest-2 served copies
+mainnet	updates applied	55	jobs (with Init)	56	finalized slot	15684000
+honest-1	applied tx	88	refused tx	0	gas applied	273566799	gas refused	0	fee	2188534392	deferrals	113
+honest-2	applied tx	96	refused tx	1	gas applied	296550562	gas refused	359022	fee	2375276672	deferrals	104
 adversary	applied tx	0	refused tx	0	gas applied	0	gas refused	0	fee	0	deferrals	0
-honest refused gas / applied gas	0.0008	(gate <= 0.10)
-honest-1 share of honest fees	0.4773	honest-2	0.5227	(gate 0.35-0.65 each)
-updates	108	adversary junk Opens	0	ledger transactions	178
-join or wait	honest-1 rounds waited	107	joined	1	waits ended by a stall or the cap	0	honest-2 rounds waited	124	joined	14	waits ended by a stall or the cap	0
-updates learned from other parties' Opens	honest-1	24	honest-2	31
-jobs	completed	50	abandoned (applied steps, never completed, overtaken)	8	of them opened by an honest updater	8	opened in the block of the job that overtook it	8	with their Open alone applied	8
-honest-1	execution and storage gas in completed jobs	253859361	in abandoned jobs	0	on refused steps	426268
-honest-2	execution and storage gas in completed jobs	260893023	in abandoned jobs	17557171	on refused steps	23287
+honest refused gas / applied gas	0.0006	(gate <= 0.10)
+honest-1 share of honest fees	0.4795	honest-2	0.5205	(gate 0.35-0.65 each)
+updates	108	adversary junk Opens	0	ledger transactions	185
+join or wait	honest-1 rounds waited	17	joined	0	waits ended by a stall or the cap	0	honest-2 rounds waited	17	joined	0	waits ended by a stall or the cap	0
+updates learned from other parties' Opens	honest-1	20	honest-2	15
+jobs	completed	56	abandoned (applied steps, never completed, overtaken)	0	of them opened by an honest updater	0	opened in the block of the job that overtook it	0	with their Open alone applied	0
+honest-1	execution and storage gas in completed jobs	273566799	in abandoned jobs	0	on refused steps	0
+honest-2	execution and storage gas in completed jobs	296550562	in abandoned jobs	0	on refused steps	359022
 adversary (refused: its junk Opens too)	execution and storage gas in completed jobs	0	in abandoned jobs	0	on refused steps	0
 unfinished jobs (in flight at the end)	0	gas	0
-honest gas in abandoned jobs / in completed jobs	0.0341
-latency (rounds from the first round a finality update is served to the round whose block leaves the instance at least as fresh, inclusive)	covered	98	of	98	median	16.0	p90	27
-honest execution and storage gas besides the completed jobs' / the completed jobs'	0.0350	(18006726 / 514752384)
+honest gas in abandoned jobs / in completed jobs	0.0000
+latency (rounds from the first round a finality update is served to the round whose block leaves the instance at least as fresh, inclusive)	covered	98	of	98	median	14.0	p90	20
+honest execution and storage gas besides the completed jobs' / the completed jobs'	0.0006	(359022 / 570117361)
 
-gate	rounds	651	seed	default	adversary	false	salt		reveal every	6	honest join_wait_rounds	None	honest-2 served copies	no Opens learned from the chain
-mainnet	updates applied	52	jobs (with Init)	53	finalized slot	15684000
-honest-1	applied tx	142	refused tx	0	gas applied	427476649	gas refused	0	fee	3419813192	deferrals	506
-honest-2	applied tx	128	refused tx	2	gas applied	377596576	gas refused	3898818	fee	3051963152	deferrals	518
+gate	rounds	657	seed	default	adversary	false	salt		reveal every	6	honest join_wait_rounds	None	honest-1 reads every	3	honest-2 reads every	3	a block every	1 rounds	honest-2 served copies	no Opens learned from the chain
+mainnet	updates applied	54	jobs (with Init)	55	finalized slot	15684000
+honest-1	applied tx	112	refused tx	6	gas applied	339232680	gas refused	27708286	fee	2935527728	deferrals	100
+honest-2	applied tx	108	refused tx	10	gas applied	326074370	gas refused	43591211	fee	2957324648	deferrals	100
 adversary	applied tx	0	refused tx	0	gas applied	0	gas refused	0	fee	0	deferrals	0
-honest refused gas / applied gas	0.0048	(gate <= 0.10)
-honest-1 share of honest fees	0.5284	honest-2	0.4716	(gate 0.35-0.65 each)
-updates	108	adversary junk Opens	0	ledger transactions	272
+honest refused gas / applied gas	0.1072	(gate <= 0.10)
+honest-1 share of honest fees	0.4982	honest-2	0.5018	(gate 0.35-0.65 each)
+updates	108	adversary junk Opens	0	ledger transactions	236
 join or wait	honest-1 rounds waited	0	joined	0	waits ended by a stall or the cap	0	honest-2 rounds waited	0	joined	0	waits ended by a stall or the cap	0
 updates learned from other parties' Opens	honest-1	0	honest-2	0
-jobs	completed	53	abandoned (applied steps, never completed, overtaken)	48	of them opened by an honest updater	48	opened in the block of the job that overtook it	3	with their Open alone applied	13
-honest-1	execution and storage gas in completed jobs	319748853	in abandoned jobs	107727796	on refused steps	0
-honest-2	execution and storage gas in completed jobs	222675042	in abandoned jobs	154921534	on refused steps	3898818
+jobs	completed	55	abandoned (applied steps, never completed, overtaken)	23	of them opened by an honest updater	23	opened in the block of the job that overtook it	0	with their Open alone applied	14
+honest-1	execution and storage gas in completed jobs	271177233	in abandoned jobs	68055447	on refused steps	27708286
+honest-2	execution and storage gas in completed jobs	289620354	in abandoned jobs	36454016	on refused steps	43591211
 adversary (refused: its junk Opens too)	execution and storage gas in completed jobs	0	in abandoned jobs	0	on refused steps	0
 unfinished jobs (in flight at the end)	0	gas	0
-honest gas in abandoned jobs / in completed jobs	0.4842
-latency (rounds from the first round a finality update is served to the round whose block leaves the instance at least as fresh, inclusive)	covered	98	of	98	median	13.5	p90	27
-honest execution and storage gas besides the completed jobs' / the completed jobs'	0.4914	(266548148 / 542423895)
+honest gas in abandoned jobs / in completed jobs	0.1864
+latency (rounds from the first round a finality update is served to the round whose block leaves the instance at least as fresh, inclusive)	covered	98	of	98	median	14.0	p90	20
+honest execution and storage gas besides the completed jobs' / the completed jobs'	0.3135	(175808960 / 560797587)

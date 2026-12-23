@@ -29,7 +29,8 @@ budget = 1000000000000              # total the daemon may spend from its start;
 
 [policy]
 defer_window = 8                    # turns over which updaters spread who sends each step (1: never wait): blocks of the
-                                    # chain (the sequencer backend's height), so polling more often reaches no turn sooner
+                                    # chain (the sequencer backend's height), so polling more often reaches no turn sooner;
+                                    # who finished the last job opens the next one last. More than three operators: 4 each
 max_lag_slots = 64                  # a source this far behind the best verified update is "lagging"
 min_agreeing = 1                    # sources that must serve the chosen finalized header before it is sent
 retry_base_ms = 500                 # backoff after a transport failure or a failed read: base * 2^(attempt-1) ...

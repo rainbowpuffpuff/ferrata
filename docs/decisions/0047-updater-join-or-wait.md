@@ -43,7 +43,7 @@ opened only when its `Open` was sent before the first job's block was published,
 once the leading one can be read; on a state where an updater has waited out the cap, or for jobs of updates it was
 never served or no longer keeps, it opens or continues a job as before. The in-process gate with overlapping updates
 abandons 29 jobs without the policy and none with it, the gas besides the completed jobs falling from 33.3% of theirs to
-3.8%, all of it refused duplicate steps (`lez/updater/results/gate-overlap.txt`). The costs: waiting for an older job
+3.8%, all of it refused duplicate steps (`lez/updater/results/before-adr-0078/gate-overlap.txt`). The costs: waiting for an older job
 applies its update before the newer one, which a second job would have skipped; at the long window latency rises (the
 first runs on a sequencer: median 275 s without, 341 s with, at window 30); a carrier asks its sources each round; a
 party opening jobs can hold an updater back up to `JOIN_WAIT_CAP × join_wait_rounds + defer_window - 1` rounds on each
@@ -55,7 +55,7 @@ earlier behaviour.
 
 - lez/updater/src/updater.rs (`join_or_wait`, `leads`, `open_jobs`, `learn_updates`)
 - lez/updater/tests/join_wait.rs (the policy's tests) and lez/updater/dev/mutants.py (mutants `j1` to `j14`)
-- lez/updater/tests/recorded.rs (`gate_overlapping_updates_join_or_wait`) and lez/updater/results/gate-overlap.txt
+- lez/updater/tests/recorded.rs (`gate_overlapping_updates_join_or_wait`) and lez/updater/results/before-adr-0078/gate-overlap.txt
 - lez/updater/README.md item 7 (join or wait) and item 8 (the turns' bound)
 - lez/results/perf-gate-sequencer-100.md (runs G6 and G7) and bench/perf/gate_abandoned.py
 - lez/results/perf-gate-sequencer-join.md (the runs with join or wait)

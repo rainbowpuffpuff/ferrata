@@ -193,6 +193,57 @@ pub const KNOWN_PER_KIND: usize = 4;
 /// room for a job another party opened to finish (each of its steps waiting its turn), and a bound on the wait when a
 /// party opens a new job each round. With the turns (`defer_window`), it bounds how long one state holds the updater.
 pub const JOIN_WAIT_CAP: u64 = 3;
+/// After this many jobs of an instance in a row that this updater finished, nobody else having moved it in between, it
+/// takes itself for alone there and no longer lets another party's `Open` go first ([`Place::Second`]), until another
+/// party's job moves the instance: a lone updater then waits the first part of a turn, not the second.
+pub const ALONE_AFTER: u32 = 8;
+
+/// How many of the `w` turns of a window (`policy.defer_window`) are its first part ([`Place::First`]): one more than
+/// half, and at least two fewer than all where there are three or more, so that the second part begins one turn at least
+/// after the first is over. None of a window of 1, which never waits.
+pub fn first_part(w: u64) -> u64 {
+    if w < 2 {
+        return 0;
+    }
+    (w / 2 + 1).min(w - 2).max(1)
+}
+
+/// Where in the turns of a window (`policy.defer_window`) this updater's wait for a step falls ([`Updater::defer`];
+/// RFP-021 R.9 and R.10, ADR 0078).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// Anywhere in it: `Init` and the steps of its job.
+    Any,
+    /// No wait: the next step of a job whose last step this updater sent. Who opens a job pays for all of it.
+    Now,
+    /// The first part ([`first_part`]): the `Open` of an updater that did not finish the instance's last job, with the
+    /// number of jobs others have finished there since its own last one (`None`: it has finished none, or takes itself
+    /// for alone). The instance counts its jobs, one party finishes each, so no two parties have the same number, and
+    /// while the numbers are smaller than the part no two of them wait equally long: nobody opens a job in the block in
+    /// which another does.
+    First(Option<u64>),
+    /// The second part, begun one block at least after the first is over, however many blocks a reading brings: the
+    /// `Open` of the updater that finished the last job (the others go first), and a step of a job another party moved
+    /// last (it goes on with it; this updater takes over once it does not).
+    Second,
+}
+
+/// A turn of this updater to send a step ([`Updater::defer`]).
+#[derive(Clone, Copy, Debug)]
+struct Turn {
+    /// The clock's reading it counts from.
+    due: u64,
+    /// The wait fixed for it, whatever its place (`None`: drawn from the job).
+    fixed: Option<u64>,
+    /// [`Place::Second`]: the first reading at which the first part was over.
+    second: Option<u64>,
+}
+
+impl Turn {
+    fn from(due: u64) -> Self {
+        Self { due, fixed: None, second: None }
+    }
+}
 
 /// How a job's update ranks against another's on the same store, as an update is chosen (`plan_inner`): adopting the
 /// next committee the store lacks, then the furthest finalized header, then the earliest signature slot, then the most
@@ -485,6 +536,9 @@ pub struct Metrics {
     pub transport_errors: u64,
     pub retries: u64,
     pub deferrals: u64,
+    /// States of the instance on which this updater, having finished its last job, let another party's `Open` go first
+    /// ([`Updater::place`]).
+    pub opens_yielded: u64,
     /// Steps it planned that another updater sent first (seen on chain before sending).
     pub skipped_done: u64,
     /// `policy.join_wait_rounds`: rounds in which a step whose turn had come was not sent because another job open on
@@ -598,9 +652,14 @@ pub struct Updater {
     state_dir: Option<PathBuf>,
     pub metrics: Metrics,
     round: u64,
-    /// Per (what the turn is counted by, step): the first round of this updater's turn to send that step, and the wait
-    /// fixed for the turn (`None`: drawn from the job, [`Updater::defer`]).
-    first_due: BTreeMap<(Root, Step), (u64, Option<u64>)>,
+    /// Per (what the turn is counted by, step): this updater's turn to send that step ([`Updater::defer`]).
+    first_due: BTreeMap<(Root, Step), Turn>,
+    /// The last job of the instance this updater finished: the instance's count of jobs (`InstanceState::applied`) just
+    /// after it, and how many of its jobs in a row that was, no other party's between them. It gives this updater's
+    /// place for the next `Open` ([`Updater::place`]). Kept in `state_dir/<chain>/last-job.txt`, with the instance's id.
+    last_job: Option<(u64, u32)>,
+    /// The `Finish` this round chose: (its job, the instance's count of jobs before it).
+    finishing: Option<(Root, u64)>,
     /// Updates of jobs this updater sent a step for (its own `Open`, or a later step of a job another party opened),
     /// by job id: (period update, the bytes a source served). Until the job is finished or moot
     /// (`policy.finish_own_jobs`): a job is never left after this updater has paid for a step of it.
@@ -734,6 +793,8 @@ impl Updater {
             metrics: Metrics::default(),
             round: 0,
             first_due: BTreeMap::new(),
+            last_job: None,
+            finishing: None,
             carried: BTreeMap::new(),
             sending: None,
             confirmed: BTreeMap::new(),
@@ -823,7 +884,30 @@ impl Updater {
             self.held.extend(text.lines().filter_map(parse_held).take(MAX_HELD));
             self.held_saved = self.held_text();
         }
+        if let Ok(text) = fs::read_to_string(dir.join("last-job.txt")) {
+            // Another instance's count (the directory is the chain's) says nothing of this one's.
+            let mut fields = text.split_whitespace();
+            if fields.next().and_then(|s| crate::chain::root(s).ok()) == Some(self.inst.id) {
+                let count = fields.next().and_then(|n| n.parse().ok());
+                self.last_job = count.zip(fields.next().and_then(|n| n.parse().ok()));
+            }
+        }
         Ok(())
+    }
+
+    /// This updater's step finished the job `action.job_id` ([`Updater::last_job`]).
+    fn finished(&mut self, jid: &Root) {
+        // A job finishes only on the store it began on, so nothing else moved the instance since the count was read.
+        let Some((_, before)) = self.finishing.take().filter(|f| f.0 == *jid) else { return };
+        let row = self.last_job.filter(|(count, _)| *count == before).map_or(0, |(_, n)| n).saturating_add(1);
+        let count = before + 1;
+        self.last_job = Some((count, row));
+        if let Some(dir) = self.dir() {
+            let text = format!("{} {count} {row}\n", hex::encode(self.inst.id));
+            if let Err(e) = fs::write(dir.join("last-job.txt"), text) {
+                self.log(&format!("last-job.txt: {e}"));
+            }
+        }
     }
 
     /// The holds for good, a line each (tab-separated: job, step, finalized slot, cause, refusals, due, gas limit, the
@@ -1217,32 +1301,67 @@ impl Updater {
 
     // ---- a round --------------------------------------------------------------------------
 
-    /// Whether this updater waits its turn to send `step` of job `jid` (`policy.defer_window`): `H(tag, jid, step) mod
-    /// defer_window` turns of the clock ([`Updater::read_clock`]: the chain's blocks) from where it first found the step
-    /// due under `since` ([`Updater::due_clock`]: the block after its previous reading; `since`: an `Open`, or a step of a
-    /// job this updater does not carry, the instance's state, as [`state_turn`] gives it; a step of a job it carries, the
-    /// job), or the wait fixed for the turn (after this updater sent such a step there: a whole turn,
-    /// [`Updater::submit`]). Counted in blocks, two updaters reading at least once a block find a step a block made due
+    /// Whether this updater waits its turn to send `step` of job `jid` (`policy.defer_window`, W). The wait falls within
+    /// the part of the window `place` gives, in turns of the clock ([`Updater::read_clock`]: the chain's blocks) from
+    /// where it first found the step due under `since` ([`Updater::due_clock`]: the block after its previous reading;
+    /// `since`: an `Open`, or a step of a job this updater does not carry, the instance's state, as [`state_turn`] gives
+    /// it; a step of a job it carries, the job). In the first part, of F = [`first_part`] turns, it is 0 to F - 1: with
+    /// `n` jobs of others since its own last one, 0 < n < F, `(H(state) - n) mod F`, where every party reads the same
+    /// state and has another `n`; else drawn from `H(tag, jid, step)`. In the second it is F turns, then, from the
+    /// reading at which those are over, 1 to W - F - 1 more (drawn), so that an `Open` sent in the first part is
+    /// published before one of the second is considered, even where one reading brings several blocks (on a chain final in
+    /// batches). At [`Place::Now`] it is none.
+    /// A wait fixed for the turn (after this updater sent such a step there: a whole turn, [`Updater::submit`]) comes
+    /// before all of these. Counted in blocks, two updaters reading at least once a block find a step a block made due
     /// at the same height and reach their turns at the heights their draws give, however often each reads: reading
     /// more often only notices a turn sooner, within the blocks between two readings (RFP-021 R.10). An `Open` falls
     /// due when the update comes, between blocks: one reading again within that block counts from it, one whose next
     /// reading comes after the next block counts from that block (ADR 0049).
-    fn defer(&mut self, jid: &Root, since: &Root, step: Step) -> bool {
+    fn defer(&mut self, jid: &Root, since: &Root, step: Step, place: Place) -> bool {
         let first = self.due_clock();
-        let (due, fixed) = *self.first_due.entry((*since, step)).or_insert((first, None));
-        let wait = fixed.unwrap_or_else(|| {
-            let mut h = Sha256::new();
-            h.update(self.tag);
-            h.update(jid);
-            h.update([step.byte()]);
-            let d: [u8; 32] = h.finalize().into();
-            u64::from_le_bytes(d[..8].try_into().expect("8")) % self.policy.defer_window
-        });
-        if self.clock.saturating_sub(due) < wait {
+        let (clock, w) = (self.clock, self.policy.defer_window);
+        let part = first_part(w);
+        let number = |d: &Root| u64::from_le_bytes(d[..8].try_into().expect("8"));
+        let mut h = Sha256::new();
+        h.update(self.tag);
+        h.update(jid);
+        h.update([step.byte()]);
+        let drawn = number(&h.finalize().into());
+        let turn = self.first_due.entry((*since, step)).or_insert(Turn::from(first));
+        let waited = clock.saturating_sub(turn.due);
+        let come = match (turn.fixed, place) {
+            (Some(wait), _) => waited >= wait,
+            (None, Place::Now) => true,
+            (None, Place::Any) => waited >= drawn % w,
+            (None, Place::First(Some(n))) if n < part => waited >= (number(since) % part + part - n) % part,
+            (None, Place::First(_)) => waited >= drawn % part.max(1),
+            (None, Place::Second) => {
+                let rest = w.saturating_sub(part + 1);
+                let more = if rest == 0 { 0 } else { 1 + drawn % rest };
+                waited >= part && clock - *turn.second.get_or_insert(clock) >= more
+            }
+        };
+        if !come {
             self.metrics.deferrals += 1;
-            return true;
         }
-        false
+        !come
+    }
+
+    /// Where this updater's wait for the next step of the job `jid` falls (`job`: as the chain holds it, `None` before
+    /// its `Open`; `applied`: the instance's count of jobs). RFP-021 R.10: whoever opens a job pays for it, so an `Open`
+    /// goes first to the updaters that did not pay for the last one, and the cost of many updates is spread over those
+    /// at work whatever the speed at which each reads the chain; R.9: only one party at a time is due to send, so fewer
+    /// steps are sent twice.
+    fn place(&self, jid: &Root, job: Option<&Job>, applied: u64) -> Place {
+        match job {
+            Some(job) if self.own_moves.get(jid) == Some(&steps_applied(job)) => Place::Now,
+            Some(_) => Place::Second,
+            None => match self.last_job {
+                Some((count, row)) if count == applied && row < ALONE_AFTER => Place::Second,
+                Some((count, _)) if count < applied => Place::First(Some(applied - count)),
+                _ => Place::First(None),
+            },
+        }
     }
 
     /// This round's reading of the turn clock that `policy.defer_window` and `policy.join_wait_rounds` count: the height
@@ -1303,7 +1422,7 @@ impl Updater {
         self.metrics.rounds += 1;
         if self.first_due.len() > 4096 {
             let horizon = self.clock.saturating_sub(1024);
-            self.first_due.retain(|_, (r, _)| *r >= horizon);
+            self.first_due.retain(|_, t| t.due >= horizon);
         }
         let round = self.round;
         self.held.retain(|_, h| h.retry_at.is_none() || h.round + HOLD_ROUNDS > round);
@@ -1392,7 +1511,7 @@ impl Updater {
             if let Some(why) = self.held_back(&jid, step) {
                 return Ok(Plan::Stuck(why));
             }
-            if self.defer(&jid, &jid, step) {
+            if self.defer(&jid, &jid, step, Place::Any) {
                 return Ok(Plan::Deferred(step));
             }
             let tx = match step {
@@ -1720,14 +1839,23 @@ impl Updater {
         // round, or a new copy it had opened (and taken on a step) itself, had this updater count again each round, and
         // one that knew its tag (its name and payer account, both public) served only copies it deferred: an update
         // adopting the next committee held every update back for good (two internal reviews' findings M1). Now each
-        // kind of step has one turn per state, at most `defer_window - 1` rounds, whatever the sources
+        // kind of step has one turn per state, at most `defer_window - 1` blocks (and, in its second part, those one
+        // reading brings), whatever the sources
         // serve and others send; a source can only present jobs at another step, each kind's turn running once.
         let since = match step {
             Step::Open => state_turn(state),
             _ if self.carried.contains_key(&chosen.jid) => chosen.jid,
             _ => state_turn(state),
         };
-        if self.defer(&chosen.jid, &since, step) {
+        // Where in the turn: the party that finished the last job lets the others open the next, and a job's next step is
+        // for the party that sent its last (ADR 0078).
+        let place = self.place(&chosen.jid, job.as_ref(), state.applied);
+        let yields = step == Step::Open && place == Place::Second && self.policy.defer_window > 1;
+        if yields && !self.first_due.contains_key(&(since, step)) {
+            self.metrics.opens_yielded += 1;
+            self.log("this updater finished the instance's last job: another party's Open goes first");
+        }
+        if self.defer(&chosen.jid, &since, step, place) {
             return Ok(Plan::Deferred(step));
         }
         // Join or wait (`policy.join_wait_rounds`; RFP-021 R.9): read now, just before sending, whether another job open
@@ -1753,13 +1881,14 @@ impl Updater {
             Some(JoinOrWait::Released) => {
                 // The step's turn starts again from this reading of the clock, so that updaters released together do
                 // not all send at once.
-                self.first_due.insert((since, step), (self.clock, None));
-                if self.defer(&chosen.jid, &since, step) {
+                self.first_due.insert((since, step), Turn::from(self.clock));
+                if self.defer(&chosen.jid, &since, step, place) {
                     return Ok(Plan::Deferred(step));
                 }
             }
         }
         let tx = self.job_tx(&chosen, step)?;
+        self.finishing = (step == Step::Finish).then_some((chosen.jid, state.applied));
         self.sending = Some((chosen.jid, served.0, served.1));
         Ok(Plan::Send(Action {
             step,
@@ -2745,8 +2874,8 @@ impl Updater {
                     // nodes serving their newest finality update) an `Open` went out about every third round
                     // (an internal review's L2); without a new turn, every round.
                     let whole = self.policy.defer_window.saturating_sub(1);
-                    self.first_due
-                        .insert((state_digest(&action.store_seen), action.step), (self.clock + 1, Some(whole)));
+                    let turn = Turn { fixed: Some(whole), ..Turn::from(self.clock + 1) };
+                    self.first_due.insert((state_digest(&action.store_seen), action.step), turn);
                     // A refused step: the chain is read again. Done or moot: a race. Still due (no other party's
                     // transaction came first, the store did not move): sent again it would meet the same state.
                     // Unreadable after every attempt: unknown, held for a while (review of the fixes, L4: a failed read
@@ -2886,6 +3015,7 @@ impl Updater {
                 && action.tx.actors.len() > 1;
             if action.step == Step::Finish || last_adopt {
                 self.metrics.jobs_finished += 1;
+                self.finished(&action.job_id);
             }
         } else if out.rejected {
             why = format!(": {}", clip(&out.note));
@@ -3173,6 +3303,7 @@ impl Updater {
         let _ = writeln!(o, "ferrata_updater_transport_errors_total{{{l}}} {}", m.transport_errors);
         let _ = writeln!(o, "ferrata_updater_retries_total{{{l}}} {}", m.retries);
         let _ = writeln!(o, "ferrata_updater_deferrals_total{{{l}}} {}", m.deferrals);
+        let _ = writeln!(o, "ferrata_updater_opens_yielded_total{{{l}}} {}", m.opens_yielded);
         let _ = writeln!(o, "ferrata_updater_steps_done_by_others_total{{{l}}} {}", m.skipped_done);
         let _ = writeln!(o, "ferrata_updater_waits_for_other_jobs_total{{{l}}} {}", m.job_waits);
         let _ = writeln!(o, "ferrata_updater_jobs_joined_total{{{l}}} {}", m.jobs_joined);
