@@ -32,6 +32,15 @@ for the zone; native LEZ for the user (public /0, private /0) and the admin (pub
 user comes, the operator claims its deposit and burns part of it: the zone's first burn is not the user's, so a burn's
 place in the zone's tree and the user's own counter are different numbers.
 
+Logos Core's Ethereum endpoint is `eth-front.py`, a small front before anvil: every request goes to anvil as it comes,
+except `eth_getBlockByHash` for the block the run's attested record binds. A fork writes a zero state root into its
+blocks, so the stand-in committee attests the block with its real state root, whose hash anvil does not know; the front
+answers with that header, and the module checks that it hashes to the record's hash. The relayer module and the run's
+own checks read anvil itself.
+
+The UI test framework waits 15 s for a new Basecamp's inspector. On a busy machine that can be too short, so a Basecamp
+that is not up by then is started again (nothing has been done in it yet); a step that failed is not tried again.
+
 `run.mjs` in Basecamp 1, each user step a click in the mini-app:
 
 - Basecamp's set-up: signing roles, `eth_rpc_module` at anvil, the Ethereum keys into `keystore_module`
@@ -42,7 +51,8 @@ place in the zone's tree and the user's own counter are different numbers.
   `evm_signer_ui`; the operator imports; the private claim and the private burn are approved in the view, then proven
   and sent by `lez_core`; the plaintext claim and the public burn are signed by the module; a LEZ admin call from the
   user's phrase is refused before anything is signed; the checkpoint is proven for real and submitted and finalized by
-  `ferrata_relayer_module`; the private burn is released through it.
+  `ferrata_relayer_module`; the private burn is released through it, and the relayer's own request to withdraw the fee
+  the release credited it (`claimOwed`) is approved when it comes.
 - The admin opens a session with the admin phrase: LEZ SetCap, Freeze, its lift and Tick, each prepared, shown,
   approved in the view, then signed by the module; Pause refused (no watcher); the vault's freeze and lift through
   `tx_sender_module`.
@@ -52,4 +62,5 @@ place in the zone's tree and the user's own counter are different numbers.
 `recover.mjs` in Basecamp 2 (new, empty user directory and HOME): `lez_core` set up from the phrase again, the session
 opened with it; both deposits claimed, both burns found, the private one released; the registry as the admin left it.
 
-Records: `runs/NAME/` (scrubbed: no machine path, key, phrase or password).
+Records: `e2e/runs/NAME/`; the run of record is `e2e/runs/bc041-own-1/` (scrubbed: no machine path, key, phrase or
+password), checked by `scripts/verify.py basecamp041-logos-modules-only`.

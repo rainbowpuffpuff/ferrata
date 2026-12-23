@@ -102,6 +102,40 @@ fn context_accounts<'a>(tx: &'a [u8], program: &'a Hash) -> impl Iterator<Item =
         .map(|actor| actor[..32].try_into().expect("32 bytes"))
 }
 
+/// Block `at` of this LEZ from its bytes, `seen` told of what it holds: refused when it is another block, or when its hash is
+/// not the hash of its contents.
+fn parsed<'a>(bytes: &'a [u8], at: u64, seen: &mut impl block::Visitor<'a>) -> Result<block::BlockSummary, String> {
+    let summary = block::parse_block(bytes, seen).map_err(|e| format!("block {at} does not read as a block of this LEZ: {e:?}"))?;
+    if summary.header.block_id != at {
+        return Err(format!("the network's RPC gave block {} where block {at} belongs", summary.header.block_id));
+    }
+    let hash = block::hash_parsed_block(bytes).map_err(|e| format!("block {at}: {e:?}"))?;
+    if hash != summary.header.hash {
+        return Err(format!("block {at}'s hash is not the hash of its contents"));
+    }
+    Ok(summary)
+}
+
+/// Whether block `at` says that the transaction named `hash` reverted. LEZ puts a reverted transaction in its block as
+/// well (its fee is charged) and says for each whether its calls were applied. `None`: the block does not hold it.
+pub(crate) fn reverted_in(bytes: &[u8], at: u64, hash: &Hash) -> Result<Option<bool>, String> {
+    struct Find<'h> {
+        hash: &'h Hash,
+        found: Option<u32>,
+    }
+    impl<'a> block::Visitor<'a> for Find<'_> {
+        fn tx(&mut self, index: u32, _kind: TxKind, bytes: &'a [u8]) {
+            // LEZ names a transaction by the hash of its bytes, without the tag of its kind before them.
+            if bytes.get(1..).is_some_and(|tx| crate::lezkey::sha256(&[tx]) == *self.hash) {
+                self.found = Some(index);
+            }
+        }
+    }
+    let mut find = Find { hash, found: None };
+    let summary = parsed(bytes, at, &mut find)?;
+    Ok(find.found.map(|index| summary.is_reverted(index)))
+}
+
 impl Scan {
     /// Nothing read yet; the first block to take is `first`.
     pub(crate) fn starting_at(first: u64) -> Self {
@@ -137,16 +171,8 @@ impl Scan {
     pub(crate) fn take(&mut self, bytes: &[u8], of: &Of) -> Result<(), Fault> {
         let at = self.next;
         let mut seen = Seen { program: &of.program, calls: Vec::new(), private: Vec::new() };
-        let summary = block::parse_block(bytes, &mut seen).map_err(|e| Fault::Bad(format!("block {at} does not read as a block of this LEZ: {e:?}")))?;
-        let header = summary.header;
-        if header.block_id != at {
-            return Err(Fault::Bad(format!("the network's RPC gave block {} where block {at} belongs", header.block_id)));
-        }
-        let hash = block::hash_parsed_block(bytes).map_err(|e| Fault::Bad(format!("block {at}: {e:?}")))?;
-        if hash != header.hash {
-            return Err(Fault::Bad(format!("block {at}'s hash is not the hash of its contents")));
-        }
-        if self.last.is_some_and(|last| last != header.prev_block_hash) {
+        let summary = parsed(bytes, at, &mut seen).map_err(Fault::Bad)?;
+        if self.last.is_some_and(|last| last != summary.header.prev_block_hash) {
             return Err(Fault::Moved(format!("block {at} names another block before it than the one read there")));
         }
         for (tx, message) in &seen.calls {
@@ -158,7 +184,7 @@ impl Scan {
             }
         }
         self.next = at + 1;
-        self.last = Some(hash);
+        self.last = Some(summary.header.hash);
         Ok(())
     }
 
@@ -216,6 +242,8 @@ pub(crate) mod tests {
         ToPrivate,
         /// A step of a private transaction's fee fallback, which applies only when the rest fails.
         Fallback,
+        /// Nobody here: the message is a whole transaction, as it was sent.
+        Sent,
     }
 
     pub(crate) struct Tx {
@@ -279,7 +307,10 @@ pub(crate) mod tests {
         }
     }
 
-    fn encode_tx(t: &Tx) -> Vec<u8> {
+    pub(crate) fn encode_tx(t: &Tx) -> Vec<u8> {
+        if t.by == By::Sent {
+            return t.messages[0].clone();
+        }
         let mut out = vec![if t.by == By::Public { 0 } else { 1 }];
         context(&mut out, t);
         if t.by == By::Public {
@@ -384,6 +415,25 @@ pub(crate) mod tests {
     /// Blocks 1 to `n`, none with a transaction of a user.
     pub(crate) fn empty_chain(n: usize) -> Vec<Vec<u8>> {
         chain(1, &(0..n).map(|_| Vec::new()).collect::<Vec<_>>())
+    }
+
+    /// Each transaction of a block, public or private, is found by the name LEZ gives it, with what the block says of it.
+    #[test]
+    fn a_block_says_which_of_its_transactions_reverted() {
+        let private = |b: u8| Tx { actors: vec![[b; 32]], ..tx(By::Private, burn(CID, &note(b))) };
+        let txs = [tx(By::Public, burn(CID, &note(1))), refused(tx(By::Public, burn(CID, &note(2)))), private(3), refused(private(4))];
+        let name = |t: &Tx| crate::lezkey::sha256(&[&encode_tx(t)[1..]]);
+        let (bytes, _) = encode_block(7, [9; 32], &txs);
+        for t in &txs {
+            assert_eq!(reverted_in(&bytes, 7, &name(t)), Ok(Some(t.refused)));
+        }
+        assert_eq!(reverted_in(&bytes, 7, &name(&private(5))), Ok(None), "a transaction the block does not hold");
+        assert!(reverted_in(&bytes, 8, &name(&txs[0])).unwrap_err().contains("gave block 7 where block 8 belongs"));
+        // The same transactions, each said to have done the opposite, under the block's old hash.
+        let (other, _) = encode_block(7, [9; 32], &txs.map(|t| Tx { refused: !t.refused, ..t }));
+        let mut forged = other;
+        forged[40..72].copy_from_slice(&bytes[40..72]);
+        assert!(reverted_in(&forged, 7, &name(&private(3))).unwrap_err().contains("not the hash of its contents"));
     }
 
     fn read(first: u64, blocks: &[Vec<Tx>]) -> Scan {

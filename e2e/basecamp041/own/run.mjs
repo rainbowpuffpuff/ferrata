@@ -226,24 +226,35 @@ async function textsOf(app, name) {
   }
   return out;
 }
-async function signerHasRequest(app) {
-  try { const s = await signerState(app); return s.ready && (s.showing || s.queue.length > 0); } catch (e) { return false; }
+// A relayer's request in the Signer app's queue, by the purpose it states ("Ferrata relayer: release, call 0x…").
+const relayers = (name) => (e) => has(String(e.purpose || ""), `Ferrata relayer: ${name.replace("relayer-", "")},`);
+async function signerHas(app, name) {
+  try { const s = await signerState(app); return (s.ready && s.queue.find(relayers(name))) || null; } catch (e) { return null; }
 }
 // Opens the Signer app, takes the request (shown already by the intent the view raised, or clicked in the queue), records
 // its three sections, sets the keystore password into its field, clicks Approve once armed, and records the outcome.
+// The request is the one the view named (`wantHandle`), or the relayer's by its purpose. Another in front of it can only be
+// the relayer withdrawing its fee, which the person decides first, as the relayer's.
 async function signerApprove(app, name, { timeout = 600000, wantHandle = "" } = {}) {
-  const n = st.approvals.length + 1, tag = `s${String(n).padStart(2, "0")}-${name}`;
+  const wanted = wantHandle ? (e) => e.handle === wantHandle : relayers(name);
   await openApp(app, "evm_signer_ui");
+  let s = null;
   await waitFor(app, async () => {
-    const s = await signerState(app);
+    s = await signerState(app);
     if (!s.ready) throw new Error("the Signer app is not ready");
-    if (!s.showing && s.queue.length === 0) throw new Error(`no request (${s.status})`);
+    if (!s.queue.some(wanted)) throw new Error(`no such request (${s.status}: ${s.queue.map((e) => e.purpose).join("; ")})`);
   }, timeout, `a signing request in the Signer app (${name})`);
-  let s = await signerState(app);
+  const first = s.showing ? s.queue.find((e) => e.handle === s.handle) : null;
+  if (first && !wanted(first)) {
+    check(first.requester === "tx_sender_module" && relayers("claimOwed")(first), `in front of ${name}: the relayer's fee withdrawal (${first.requester}: ${first.purpose})`);
+    await signerApprove(app, "relayer-claimOwed", { timeout: 60000, wantHandle: first.handle });
+    return signerApprove(app, name, { timeout, wantHandle });
+  }
+  const n = st.approvals.length + 1, tag = `s${String(n).padStart(2, "0")}-${name}`;
   let how = "shown by the intent evm.signing.approve";
   if (!s.showing) {
     await shot(app, `${tag}-a-queue`);
-    const q = s.queue.find((e) => wantHandle && e.handle === wantHandle) || s.queue[0];
+    const q = s.queue.find(wanted);
     const text = (q.requester || "unknown") + " — " + (q.purpose || "signature") + "  [" + String(q.handle).substring(0, 12) + "]";
     await clickText(app, text);
     how = `clicked in the queue (${s.queue.length} waiting): ${text}`;
@@ -280,7 +291,9 @@ async function signerApprove(app, name, { timeout = 600000, wantHandle = "" } = 
   req.after = { status: after.status, error: after.error, queue: after.queue.length };
   writeFileSync(`${OUT}/signer/${tag}.json`, scrub(JSON.stringify(req, null, 2)) + "\n");
   st.approvals.push({ tag, name, handle: req.handle, requester: req.requester, status: after.status });
-  check(has(after.status, "Approved"), `approved in evm_signer_ui (${name}): ${after.status}`);
+  // With another request waiting, the app's status line goes back to "1 waiting" within a second.
+  const left = after.error === "" && after.queue.length > 0 && !after.queue.some((e) => e.handle === req.handle);
+  check(has(after.status, "Approved") || left, `approved in evm_signer_ui (${name}): ${after.status}${after.error ? " " + after.error : ""}`);
   await shot(app, `${tag}-d-approved`);
   await openApp(app, "ferrata_bridge_ui");
   return req;
@@ -296,8 +309,18 @@ async function viewSend(app, name, shotName) {
 }
 // A relayer send (not raised by the view): waits for its request in the Signer app, approves it.
 async function relayerSend(app, name, timeout) {
-  await waitFor(app, async () => { await relayerLines(app); if (!(await signerHasRequest(app))) throw new Error("no request yet"); }, timeout, `the relayer's ${name} in the Signer app`);
+  await waitFor(app, async () => { await relayerFees(app); if (!(await signerHas(app, name))) throw new Error("no request yet"); }, timeout, `the relayer's ${name} in the Signer app`);
   return signerApprove(app, name, { timeout: 60000 });
+}
+// The relayer's own send after a release: it withdraws what the vault credited it (`claimOwed`). It waits in the Signer app
+// like any send, holds the relayer's other work and stands in front of the next request, so it is decided when it comes.
+async function relayerFees(app, timeout = 0) {
+  for (const t0 = Date.now(); ; await sleep(3000)) {
+    await relayerLines(app);
+    const q = await signerHas(app, "claimOwed");
+    if (q) return await signerApprove(app, "relayer-claimOwed", { timeout: 60000, wantHandle: q.handle });
+    if (Date.now() - t0 >= timeout) { if (timeout) log({ relayer_fees: `no claimOwed request in the Signer app within ${timeout} ms` }); return null; }
+  }
 }
 
 // ---- from roundtrip.mjs's run section: reading positions and the registry again, a job's progress ----------------
@@ -383,19 +406,29 @@ async function longModuleCall(app, module, method, args) {
 // with the host's own password (the module never sees it), then restore_storage from the phrase; its accounts listed.
 async function lezCoreFromPhrase(app, phrase, setup) {
   const dir = process.env.BC041_LEZCORE_DIR;
-  const created = await callModule(app, "lez_core", "create_new", [`${dir}/wallet_config.json`, `${dir}/storage.json`, LEZCORE_PASSWORD, true], { secret: true, quiet: true });
-  const made = typeof created === "string" && created.trim().split(/\s+/).length >= 12;
+  // lez_core writes its wallet to disk before it answers. On a busy disk that takes longer than the 15 s the UI test
+  // framework gives one evaluation, or the 20 s Basecamp gives a module: so each call is asked as the mini-app asks its
+  // own, and lez_core answers the next one when it is done.
+  const lezCore = async (method, args = []) => await longModuleCall(app, "lez_core", method, args);
+  const accounts = async () => await lezCore("list_accounts");
+  const late = (v) => !!v && typeof v === "object" && has(v.message || "", "timed out");
+  const created = await lezCore("create_new", [`${dir}/wallet_config.json`, `${dir}/storage.json`, LEZCORE_PASSWORD, true]);
+  let made = typeof created === "string" && created.trim().split(/\s+/).length >= 12;
   setup.lez_core_create_new = made ? "a new wallet (it answered with a mnemonic of its own: not recorded, replaced by the restore)" : `no wallet: ${scrub(JSON.stringify(created)).slice(0, 200)}`;
+  if (late(created)) {
+    await waitFor(app, async () => { const a = await accounts(); if (!Array.isArray(a)) throw new Error(`not yet: ${JSON.stringify(a).slice(0, 200)}`); }, 300000, "lez_core's new wallet");
+    made = true;
+    setup.lez_core_create_new = "a new wallet (Basecamp stopped waiting after 20 s, lez_core went on; its mnemonic is replaced by the restore)";
+  }
   log({ host_call: "lez_core.create_new", args: "<config, storage, the host's password>", reply: setup.lez_core_create_new });
   check(made, "lez_core.create_new made a wallet (the run's set-up)");
   const depth = parseInt(process.env.BC041_RESTORE_DEPTH || "2", 10);
   // lez_core reads every block of the zone while it restores (4 s when run abc-4 began, 11 s after 18 minutes, 20 s after
   // 43), and Basecamp stops waiting for a module after 20 s. lez_core goes on, and answers the next call when it is done:
   // the restore is there once its accounts are others than those of the wallet create_new made.
-  const accounts = async () => await longModuleCall(app, "lez_core", "list_accounts", []);
   const made0 = JSON.stringify(await accounts()), t0 = Date.now();
-  let restored = await longModuleCall(app, "lez_core", "restore_storage", [phrase, depth]);
-  if (restored && typeof restored === "object" && has(restored.message || "", "timed out")) {
+  let restored = await lezCore("restore_storage", [phrase, depth]);
+  if (late(restored)) {
     log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: "Basecamp stopped waiting after 20 s; lez_core goes on" });
     await waitFor(app, async () => {
       const now = await accounts();
@@ -407,9 +440,10 @@ async function lezCoreFromPhrase(app, phrase, setup) {
   setup.lez_core_restore_storage = { depth, reply: restored };
   log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: JSON.stringify(restored), ms: setup.lez_core_restore_ms });
   check(String(restored) === "0", `lez_core.restore_storage from the phrase answered ${JSON.stringify(restored)} (0: success)`);
-  setup.lez_core_save = await callModule(app, "lez_core", "save", []);
-  setup.lez_core_sequencer = await callModule(app, "lez_core", "get_sequencer_addr", []);
-  setup.lez_core_accounts = await callModule(app, "lez_core", "list_accounts", []);
+  setup.lez_core_save = await lezCore("save");
+  setup.lez_core_sequencer = await lezCore("get_sequencer_addr");
+  setup.lez_core_accounts = await accounts();
+  log({ lez_core: { save: setup.lez_core_save, sequencer: setup.lez_core_sequencer, accounts: setup.lez_core_accounts } });
 }
 // The person opens the mini-app's network session: a bare LEZ RPC address (the run's zone), Ethereum through Logos
 // Core's eth_rpc_module, the depositor's address, the phrase typed; then Open.
@@ -823,9 +857,9 @@ step("the release of the private burn: proven here, handed to ferrata_relayer_mo
   await click(app, "release.submit");
   await approve(app, "Release", "n23-release-review");
   await waitFor(app, async () => {
-    await relayerLines(app);
+    await relayerFees(app);
     if (has(await get(app, "releaseText"), "Not released")) return;
-    if (!(await signerHasRequest(app))) throw new Error(`waiting: ${(await get(app, "approvalText")).slice(0, 120)}`);
+    if (!(await signerHas(app, "release"))) throw new Error(`waiting: ${(await get(app, "approvalText")).slice(0, 120)}`);
   }, WAIT, "the relayer's release send in the Signer app");
   if (has(await get(app, "releaseText"), "Not released")) throw new Error(await get(app, "releaseText"));
   await shot(app, "n24-release-handed-to-the-relayer");
@@ -840,6 +874,8 @@ step("the release of the private burn: proven here, handed to ferrata_relayer_mo
   check(rel.length === 1 && hex(rel[0].topics[2]).endsWith(hex(st.fresh)) && hex(rel[0].tx) === hex(res.tx_hash), "one Release log on the vault, to the fresh address, in the job's transaction");
   st.replay = ops(`replay ${res.tx_hash}`);
   check(st.replay.reverted && st.replay.nullifier_already_used, `the same release again reverts with NullifierAlreadyUsed() (${st.replay.selector})`);
+  await relayerFees(app, 180000);
+  await openApp(app, "ferrata_bridge_ui");
   await toTop(app);
   await picture(app, "n25-released-to-the-fresh-address");
 });

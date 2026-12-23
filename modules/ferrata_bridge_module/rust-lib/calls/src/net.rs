@@ -503,6 +503,35 @@ impl Lez {
             _ => t["block_id"].as_u64(),
         })
     }
+
+    /// One block's bytes.
+    fn block(&self, id: u64) -> Result<Vec<u8>, String> {
+        use base64::Engine as _;
+        let blocks = self.call("getBlockRange", json!([id, id]))?;
+        let b = blocks.get(0).and_then(Value::as_str).ok_or_else(|| format!("the network's RPC gave no block {id}"))?;
+        base64::engine::general_purpose::STANDARD.decode(b).map_err(|_| format!("block {id} is not base64"))
+    }
+
+    /// Whether the network applied the transaction `hash`, which is in block `id`, and what says so: the block, which names
+    /// its reverted transactions. The state after the call does not tell: a call can be applied and change nothing (a
+    /// `Tick` at a time already read), and a reverted one can stand beside another that changed the same account. Only
+    /// when that block cannot be read, `by_state` is asked.
+    fn applied(&self, id: u64, hash: &str, by_state: impl FnOnce() -> Result<Option<bool>, String>) -> Result<(Option<bool>, &'static str), String> {
+        let name: Hash = fixed(&json!(hash), "the transaction's hash")?;
+        for wait_s in [1, 2, 0] {
+            if let Ok(Some(reverted)) = self.block(id).and_then(|b| zone::reverted_in(&b, id, &name)) {
+                return Ok((Some(!reverted), "what its block says of it (getBlockRange)"));
+            }
+            std::thread::sleep(Duration::from_secs(wait_s));
+        }
+        Ok((by_state()?, "the state it writes (getAccount): its block could not be read"))
+    }
+}
+
+/// What became of a call that is in a block.
+fn outcome(what: &str, block: u64, hash: &str, applied: Option<bool>) -> String {
+    let reverted = if applied == Some(false) { ": reverted there, nothing changed but the fee" } else { "" };
+    format!("{what} (block {block}, transaction {hash}){reverted}")
 }
 
 /// One JSON-RPC call.
@@ -2348,15 +2377,12 @@ fn confirm_private(p: Pending, ps: PrivateSend) -> Result<Value, String> {
         }
         std::thread::sleep(Duration::from_secs(2));
     };
-    let applied = match &p.expect {
-        Some(a) => lez.state(a)?.is_some(),
-        None => true,
-    };
+    let (applied, per) = lez.applied(block, &hash, || p.expect.as_ref().map(|a| Ok(lez.state(a)?.is_some())).transpose())?;
     let mut out = p.reply;
-    out["settled"] = json!(applied);
-    out["reverted"] = json!(!applied);
+    out["settled"] = json!(applied.unwrap_or(true));
+    out["reverted"] = json!(applied == Some(false));
     out["private"] = json!(true);
-    out["what"] = json!(format!("{} (block {block}, transaction {hash})", p.what));
+    out["what"] = json!(outcome(&p.what, block, &hash, applied));
     out["tx_hash"] = json!(hash);
     out["block"] = json!(block);
     out["fee"] = json!({ "reserved_at_most": reserve.to_string(), "approved_ceiling": ps.ceiling.to_string(), "unit": "10^-9 LGO",
@@ -2364,7 +2390,7 @@ fn confirm_private(p: Pending, ps: PrivateSend) -> Result<Value, String> {
     out["proof"] = json!({ "by": "LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer",
                            "prove_ms": sent["prove_ms"], "program_bin_sha256": sent["program_bin_sha256"] });
     out["lez"] = json!({ "via": "lez_core", "synced_to": sent["synced_to"], "attempts": sent["attempts"], "checks": checks,
-                         "poll_transaction_status": crate::lez::poll(&hash), "applied_per": "this module: getTransaction (its block), then getAccount of the actor it writes" });
+                         "poll_transaction_status": crate::lez::poll(&hash), "applied_per": format!("this module: getTransaction (its block), then {per}") });
     out["approved"] = json!({ "pending_id": p.id, "message_hash": hex(&p.hash) });
     Ok(out)
 }
@@ -2450,15 +2476,18 @@ pub(crate) fn confirm(id: &str) -> Result<Value, String> {
         }
         std::thread::sleep(Duration::from_secs(2));
     };
-    let applied = match (&p.expect, &p.changed) {
-        (Some(a), _) => Some(lez.state(a)?.is_some()),
-        (None, Some((a, before))) => Some(lez.state(a)? != *before),
-        (None, None) => None,
-    };
+    let (applied, per) = lez.applied(block, &hash, || {
+        Ok(match (&p.expect, &p.changed) {
+            (Some(a), _) => Some(lez.state(a)?.is_some()),
+            (None, Some((a, before))) => Some(lez.state(a)? != *before),
+            (None, None) => None,
+        })
+    })?;
     let mut out = p.reply;
     out["settled"] = json!(applied.unwrap_or(true));
     out["reverted"] = json!(applied.map(|x| !x));
-    out["what"] = json!(format!("{} (block {block}, transaction {hash})", p.what));
+    out["applied_per"] = json!(per);
+    out["what"] = json!(outcome(&p.what, block, &hash, applied));
     out["tx_hash"] = json!(hash);
     out["block"] = json!(block);
     out["tx_bytes"] = json!(tx.len());
@@ -2979,6 +3008,9 @@ pub(crate) mod tests {
         pub nonce: Arc<std::sync::atomic::AtomicU64>,
         /// The zone's blocks from block 1 on (five without a transaction until a test sets others), and with them its head.
         pub blocks: Arc<Mutex<Vec<Vec<u8>>>>,
+        /// Whether the next transactions are applied: each then gets a block of its own that says so. `None` (until a test
+        /// sets it): a transaction is said to be in block 6, which the network does not give.
+        pub receipt: Arc<Mutex<Option<bool>>>,
         /// The zone this stand-in answers for getZoneId now (v0.4.1, LEZ #1168): [`STAND_IN_ZONE`] until a test moves
         /// it, so the signature-time zone check can meet a network whose zone moved after the session opened.
         #[cfg(feature = "lez-041")]
@@ -3307,10 +3339,11 @@ pub(crate) mod tests {
         let base_fee = Arc::new(std::sync::atomic::AtomicU64::new(8));
         let nonce = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let blocks = Arc::new(Mutex::new(zone::tests::empty_chain(5)));
+        let receipt = Arc::new(Mutex::new(None));
         #[cfg(feature = "lez-041")]
         let zone = Arc::new(Mutex::new(STAND_IN_ZONE));
-        let (m, tx, fee, messages, at_nonce, the_blocks) =
-            (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone(), blocks.clone());
+        let (m, tx, fee, messages, at_nonce, the_blocks, applied) =
+            (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone(), blocks.clone(), receipt.clone());
         #[cfg(feature = "lez-041")]
         let at_zone = zone.clone();
         let dep = &KNOWN[0];
@@ -3335,6 +3368,7 @@ pub(crate) mod tests {
                     // what its transactions are signed for.
                     #[cfg(feature = "lez-041")]
                     "getZoneId" => json!(crate::hex(&*at_zone.lock().unwrap())),
+                    "getTransaction" if applied.lock().unwrap().is_some() => json!(["tx", the_blocks.lock().unwrap().len()]),
                     "getTransaction" => json!(["tx", 6]),
                     "sendTransaction" => {
                         let wire = params[0].as_str().unwrap_or("").to_string();
@@ -3343,6 +3377,9 @@ pub(crate) mod tests {
                                 Ok(claim) => messages.lock().unwrap().push(claim),
                                 Err(e) => return json!({ "error": { "code": -32000, "message": e } }),
                             }
+                        }
+                        if let Some(applied) = *applied.lock().unwrap() {
+                            seal_block(&mut the_blocks.lock().unwrap(), &wire, applied);
                         }
                         tx.lock().unwrap().push(wire);
                         Value::Null
@@ -3362,7 +3399,17 @@ pub(crate) mod tests {
                 }
             }))
         });
-        StandIn { url, methods, sent, decoded, base_fee, nonce, blocks, #[cfg(feature = "lez-041")] zone }
+        StandIn { url, methods, sent, decoded, base_fee, nonce, blocks, receipt, #[cfg(feature = "lez-041")] zone }
+    }
+
+    /// The zone's next block, holding the transaction sent as `wire`, applied or reverted.
+    fn seal_block(blocks: &mut Vec<Vec<u8>>, wire: &str, applied: bool) {
+        use base64::Engine as _;
+        let sent = base64::engine::general_purpose::STANDARD.decode(wire).unwrap();
+        let prev = blocks.last().unwrap()[40..72].try_into().unwrap();
+        let tx = zone::tests::Tx { refused: !applied, ..zone::tests::tx(zone::tests::By::Sent, sent) };
+        let id = blocks.len() as u64 + 1;
+        blocks.push(zone::tests::encode_block(id, prev, &[tx]).0);
     }
 
     /// LEZ's answer to getBlockRange `[first, last]` over `blocks`, block 1 the first: each block's borsh in base64, those
@@ -3947,6 +3994,48 @@ pub(crate) mod tests {
     #[test]
     fn b1_claim_is_approved_signed_and_decoded_in_b1s_layout() {
         claim_is_approved_signed_and_decoded_in_the_programs_layout(BridgeProgram::B1);
+    }
+
+    /// A LEZ call is applied or reverted as its block says, not as the state after it looks: a `Tick` at a time already read
+    /// changes nothing and is applied (run abc-5 of 23 December 2026 called one "not settled"), and a reverted call can stand
+    /// beside another that changed the same account, or written the record it was to write.
+    #[test]
+    fn a_call_is_applied_or_reverted_as_its_block_says() {
+        let _s = crate::jobs::tests::serial();
+        close();
+        SKIP_CHECKS.store(true, Ordering::SeqCst);
+        let id0 = AccountId::new(account0(&lezkey::seed_of_phrase(PHRASE).unwrap()));
+        let program = AccountId::new(lezkey::id_from_string(KNOWN[0].bridge_program).unwrap());
+        let cid: Hash = fixed(&json!(KNOWN[0].config_id), "c").unwrap();
+        // The stand-in gives this account the same state always, and every other one a state once something was sent.
+        let unchanged = bw::holder_actor(program, &cid, id0);
+        let net = stand_in_lez(*unchanged.account_id.value(), 1, Duration::ZERO);
+        open_sealed(&sealed(json!({ "network": net.url, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE)).0).unwrap();
+        SKIP_CHECKS.store(false, Ordering::SeqCst);
+        let me = bw::own_actor(program, id0);
+        let accounts = json!([{ "account": hex(me.account_id.value()), "program": hex(me.program_account_id.value()), "kind": "signer" }]);
+        let sent = |rec: Result<Value, String>| confirm(rec.unwrap()["pending_id"].as_str().unwrap()).unwrap();
+        let admin = |what: &str, changed| prepare_changing("admin", b"an admin call", &accounts, 0, what, 0, changed, BURN_GAS, json!({}));
+        let said = |done: &Value| (done["settled"].as_bool(), done["reverted"].as_bool(), done["applied_per"].as_str().unwrap().contains("its block says"));
+
+        *net.receipt.lock().unwrap() = Some(false);
+        let done = sent(admin("SetCap", bw::config_actor(program, &cid)));
+        assert_eq!(said(&done), (Some(false), Some(true), true), "reverted, though the account's state is another than before: {done}");
+        assert!(done["what"].as_str().unwrap().ends_with("reverted there, nothing changed but the fee"), "{done}");
+        let burnt = bw::burn_actor(program, &cid, &[7; 32]);
+        let done = sent(prepare("burn", b"a burn", &accounts, 0, "Burn", 0, Some(burnt), BURN_GAS, json!({}), 0));
+        assert_eq!(said(&done), (Some(false), Some(true), true), "reverted, though the record it was to write is there: {done}");
+
+        *net.receipt.lock().unwrap() = Some(true);
+        let done = sent(admin("Tick", unchanged.clone()));
+        assert_eq!(said(&done), (Some(true), Some(false), true), "applied, though it changed nothing: {done}");
+        assert_eq!(done["block"], 8, "each in a block of its own, after the stand-in's five: {done}");
+
+        // A network that does not give the block: the state decides, and the reply says so.
+        *net.receipt.lock().unwrap() = None;
+        let done = sent(admin("Freeze", unchanged));
+        assert_eq!(said(&done), (Some(false), Some(true), false), "{done}");
+        close();
     }
 
     /// The module's image ids are the wallet's (`ferrata_wallet::deployed`), which its own tests hold to the records.

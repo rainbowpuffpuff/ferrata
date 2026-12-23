@@ -58,9 +58,10 @@ Option 7:
    address: a zone that changed since the open refuses), holding the session's private account /0 (`list_accounts`).
 3. **Private claims and burns are proven and sent by `lez_core`.** The module builds the call, checks that the bridge
    program binary this machine names (`host.program_bin`) runs the deployment's image, shows the call for approval, then
-   asks `lez_core` to dry-run, prove and send it; inclusion is read with `getTransaction`, and "applied" means the
-   account the call writes exists. There is no fallback. The private account pays the LEZ fee inside the proof; the
-   module refuses a gas limit or fee above its ceiling before anything is signed.
+   asks `lez_core` to dry-run, prove and send it; inclusion is read with `getTransaction`, and whether the call was
+   applied with its block, which names its reverted transactions (public calls alike; only when that block cannot be
+   read does the account the call writes decide, and the reply says so). There is no fallback. The private account pays
+   the LEZ fee inside the proof; the module refuses a gas limit or fee above its ceiling before anything is signed.
 4. **Public calls and admin calls are signed by the module** with the phrase's own key, after the person approves them in
    the view. A LEZ admin call is signed by the phrase's account that the configuration names for the role (admin,
    freeze authority); public /0 pays the fee. A phrase without the role's account is refused before anything is signed,

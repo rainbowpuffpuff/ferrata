@@ -371,19 +371,29 @@ async function longModuleCall(app, module, method, args) {
 // with the host's own password (the module never sees it), then restore_storage from the phrase; its accounts listed.
 async function lezCoreFromPhrase(app, phrase, setup) {
   const dir = process.env.BC041_LEZCORE_DIR;
-  const created = await callModule(app, "lez_core", "create_new", [`${dir}/wallet_config.json`, `${dir}/storage.json`, LEZCORE_PASSWORD, true], { secret: true, quiet: true });
-  const made = typeof created === "string" && created.trim().split(/\s+/).length >= 12;
+  // lez_core writes its wallet to disk before it answers. On a busy disk that takes longer than the 15 s the UI test
+  // framework gives one evaluation, or the 20 s Basecamp gives a module: so each call is asked as the mini-app asks its
+  // own, and lez_core answers the next one when it is done.
+  const lezCore = async (method, args = []) => await longModuleCall(app, "lez_core", method, args);
+  const accounts = async () => await lezCore("list_accounts");
+  const late = (v) => !!v && typeof v === "object" && has(v.message || "", "timed out");
+  const created = await lezCore("create_new", [`${dir}/wallet_config.json`, `${dir}/storage.json`, LEZCORE_PASSWORD, true]);
+  let made = typeof created === "string" && created.trim().split(/\s+/).length >= 12;
   setup.lez_core_create_new = made ? "a new wallet (it answered with a mnemonic of its own: not recorded, replaced by the restore)" : `no wallet: ${scrub(JSON.stringify(created)).slice(0, 200)}`;
+  if (late(created)) {
+    await waitFor(app, async () => { const a = await accounts(); if (!Array.isArray(a)) throw new Error(`not yet: ${JSON.stringify(a).slice(0, 200)}`); }, 300000, "lez_core's new wallet");
+    made = true;
+    setup.lez_core_create_new = "a new wallet (Basecamp stopped waiting after 20 s, lez_core went on; its mnemonic is replaced by the restore)";
+  }
   log({ host_call: "lez_core.create_new", args: "<config, storage, the host's password>", reply: setup.lez_core_create_new });
   check(made, "lez_core.create_new made a wallet (the run's set-up)");
   const depth = parseInt(process.env.BC041_RESTORE_DEPTH || "2", 10);
   // lez_core reads every block of the zone while it restores (4 s when run abc-4 began, 11 s after 18 minutes, 20 s after
   // 43), and Basecamp stops waiting for a module after 20 s. lez_core goes on, and answers the next call when it is done:
   // the restore is there once its accounts are others than those of the wallet create_new made.
-  const accounts = async () => await longModuleCall(app, "lez_core", "list_accounts", []);
   const made0 = JSON.stringify(await accounts()), t0 = Date.now();
-  let restored = await longModuleCall(app, "lez_core", "restore_storage", [phrase, depth]);
-  if (restored && typeof restored === "object" && has(restored.message || "", "timed out")) {
+  let restored = await lezCore("restore_storage", [phrase, depth]);
+  if (late(restored)) {
     log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: "Basecamp stopped waiting after 20 s; lez_core goes on" });
     await waitFor(app, async () => {
       const now = await accounts();
@@ -395,9 +405,10 @@ async function lezCoreFromPhrase(app, phrase, setup) {
   setup.lez_core_restore_storage = { depth, reply: restored };
   log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: JSON.stringify(restored), ms: setup.lez_core_restore_ms });
   check(String(restored) === "0", `lez_core.restore_storage from the phrase answered ${JSON.stringify(restored)} (0: success)`);
-  setup.lez_core_save = await callModule(app, "lez_core", "save", []);
-  setup.lez_core_sequencer = await callModule(app, "lez_core", "get_sequencer_addr", []);
-  setup.lez_core_accounts = await callModule(app, "lez_core", "list_accounts", []);
+  setup.lez_core_save = await lezCore("save");
+  setup.lez_core_sequencer = await lezCore("get_sequencer_addr");
+  setup.lez_core_accounts = await accounts();
+  log({ lez_core: { save: setup.lez_core_save, sequencer: setup.lez_core_sequencer, accounts: setup.lez_core_accounts } });
 }
 // The person opens the mini-app's network session: a bare LEZ RPC address (the run's zone), Ethereum through Logos
 // Core's eth_rpc_module, the depositor's address, the phrase typed; then Open.
