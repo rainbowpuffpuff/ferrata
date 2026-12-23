@@ -202,8 +202,8 @@ class ZoneBridgeVerifyTamperTests(unittest.TestCase):
     def test_07_a_missing_document_row_fails(self):
         """EVIDENCE row 266 renumbered away, or the P.6 status row gone: the checks that read them fail."""
         self._assert_fails("zone-rc3-multi-anvil", ("docs/EVIDENCE.md", "| 266 | ", "| 299 | "))
-        self._assert_fails("zone-rc3-multi-resources", ("docs/requirements-status.md", "| P.6 | in part | Provers,",
-                                                        "| P.6x | in part | Provers,"))
+        self._assert_fails("zone-rc3-multi-resources", ("docs/requirements-status.md", "| P.6 | shown | Every off-chain component measured. Prov",
+                                                        "| P.6x | shown | Every off-chain component measured. Prov"))
 
     def _assert_fails_multi(self, cid: str, edits, contains: str | None = None) -> None:
         """Several files altered together (rel, old, new, count): what one record alone would not show."""
