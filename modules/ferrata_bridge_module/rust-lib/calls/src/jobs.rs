@@ -235,6 +235,7 @@ where
 /// mined (`pending: true`: it may still be mined, so it is not a failure, and the reply says not to send it again);
 /// `failed` with its error otherwise (a reply that did not settle is kept as the result, and the job is `failed`).
 fn finish(id: u64, outcome: Result<Value, String>) {
+    crate::session::registry_stale();
     let mut g = lock();
     if let Some(j) = g.list.iter_mut().find(|j| j.id == id) {
         let now = now_ms();

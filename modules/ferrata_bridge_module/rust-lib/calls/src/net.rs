@@ -1258,6 +1258,7 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         "network": c.dep.name,
         "deployment_source": c.source,
         "address": base,
+        "network_kind": if bare { "lez_rpc" } else { "gateway" },
         "lez_rpc": c.lez.url,
         "eth_rpc": eth_via_url(&eth_via),
         "eth_via": eth_via.label(c.dep.evm_chain_id),

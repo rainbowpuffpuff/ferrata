@@ -955,7 +955,9 @@ Rectangle {
                     objectName: "deposit.net"
                     visible: netOpen && !netSends()
                     color: "#8a4b00"
-                    text: "In Basecamp, deposits are made in the network's web wallet: open " + (netSession ? netSession.address : "the network's address") + "/wallet/, Bridge tab, with this same recovery phrase, and deposit to one of its public accounts (public /0 is " + netAccount0 + "). This Basecamp has no Logos signer for Sepolia (Logos Core's tx_sender_module, keystore_module and a signer), so the app cannot send one. Once the deposit is final and its root imported (15 to 25 minutes), claim it and burn it here."
+                    text: netSession && netSession.network_kind === "lez_rpc"
+                          ? "This session reads Ethereum over HTTPS only, and a bare LEZ RPC address has no web wallet: a deposit is sent from this view when the session is opened with Ethereum through Logos Core (eth_rpc_module reads, tx_sender_module sends, each approved in the Logos signer), or with the ferrata tool and this phrase. Public /0 is " + netAccount0 + "."
+                          : "In Basecamp, deposits are made in the network's web wallet: open " + (netSession ? netSession.address : "the network's address") + "/wallet/, Bridge tab, with this same recovery phrase, and deposit to one of its public accounts (public /0 is " + netAccount0 + "). This Basecamp has no Logos signer for Sepolia (Logos Core's tx_sender_module, keystore_module and a signer), so the app cannot send one. Once the deposit is final and its root imported (15 to 25 minutes), claim it and burn it here."
                 }
                 RowLayout {
                     Button {

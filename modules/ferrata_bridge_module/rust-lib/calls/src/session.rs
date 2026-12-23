@@ -65,6 +65,34 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 /// `freeze_authority` (each held by `keystore_module`; the module holds no key).
 static ETH_PATH: Mutex<Option<Value>> = Mutex::new(None);
 
+/// The network session's registry as last read (the session's chain, when, the reply): a public network's registry
+/// takes many reads (the vault's tokens, caps and fees; the token gates on LEZ, at two requests a second), longer than
+/// Basecamp gives a view's call (20 s). A read the view gave up on still finishes here, and the view's next call within
+/// [`REGISTRY_FRESH`] gets it at once, with its age.
+static REGISTRY_LAST: Mutex<Option<(String, Instant, Value)>> = Mutex::new(None);
+const REGISTRY_FRESH: Duration = Duration::from_secs(60);
+
+/// The registry read last is not given again: a send was asked for, or a job ended (`jobs.rs`).
+pub(crate) fn registry_stale() {
+    *REGISTRY_LAST.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+fn registry_net(c: &Chain) -> Result<Value, String> {
+    {
+        let g = REGISTRY_LAST.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((chain, at, v)) = g.as_ref() {
+            if *chain == c.url && at.elapsed() < REGISTRY_FRESH {
+                let mut v = v.clone();
+                v["read_s_ago"] = json!(at.elapsed().as_secs());
+                return Ok(v);
+            }
+        }
+    }
+    let v = c.registry()?;
+    *REGISTRY_LAST.lock().unwrap_or_else(|p| p.into_inner()) = Some((c.url.clone(), Instant::now(), v.clone()));
+    Ok(v)
+}
+
 fn eth_path() -> Option<Value> {
     ETH_PATH.lock().ok().and_then(|g| g.clone())
 }
@@ -344,6 +372,9 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
     if method == "set_endpoints" {
         return set_endpoints(params);
     }
+    if matches!(method, "confirm" | "deposit" | "release" | "admin.vault" | "admin.set_cap" | "admin.lez" | "claim" | "burn" | "faucet") {
+        registry_stale();
+    }
     let (chain, s) = {
         let mut g = SESSION.lock().map_err(|_| "the session lock is poisoned")?;
         let sess = g.as_mut().ok_or("no wallet session: open it first (wallet {\"method\":\"open\",\"params\":{\"chain\":URL}})")?;
@@ -371,6 +402,7 @@ fn dispatch(method: &str, params: &Value, caller: &str) -> Result<Value, String>
         // The fee payer a private claim and burn get (the network's gas-drop relayer by default; `no_gas_drop` opts out),
         // in the tool's words: what the view shows before the person claims.
         "gas_drop" => c.gas_drop(params),
+        "registry" if c.network() => registry_net(&c),
         "registry" => c.registry(),
         "price" => match eth_path() {
             Some(e) => c.vault(&e)?.price(&[0u8; 20], params["denomination"].as_u64().unwrap_or(0) as u8),
@@ -976,6 +1008,7 @@ fn qt_debug_logging() -> bool {
 /// `close`: ends the session; a network session's keys are wiped as they are dropped, and its jobs' records (amounts,
 /// recipients, transactions) are forgotten.
 fn close() -> Value {
+    registry_stale();
     let was = SESSION.lock().unwrap_or_else(|p| p.into_inner()).take().map(|s| s.chain.starts_with("network:"));
     *ETH_PATH.lock().unwrap_or_else(|p| p.into_inner()) = None;
     let net = crate::net::close();
