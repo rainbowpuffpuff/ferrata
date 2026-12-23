@@ -102,8 +102,18 @@ versions() {
   jq --version
 }
 
-# The guests risc0-build makes for lez/methods: the updater module embeds them (stage-updater.sh).
-guests() { (cd "$repo/lez" && RISC0_HOME=${RISC0_HOME:-$repo/../risc0-home-lez} cargo build --locked -p methods); }
+# The guests risc0-build makes for lez/methods: the updater module embeds them (stage-updater.sh). On a Mac, blst's
+# RISC-V objects are archived with RISC Zero's own `ar`: Apple's keeps no object that is not Mach-O, and the link then
+# found none of blst's functions (GitHub's macOS run 51232239230).
+guests() {
+  local home=${RISC0_HOME:-$repo/../risc0-home-lez} ar
+  if [ "$(uname -s)" = Darwin ]; then
+    ar=$(find -L "$home/toolchains" -name riscv32-unknown-elf-ar -type f 2> /dev/null | head -n 1)
+    [ -n "$ar" ] || { echo "no riscv32-unknown-elf-ar in $home/toolchains: rzup install cpp 2024.1.5" >&2; return 1; }
+    local -x AR_riscv32im_risc0_zkvm_elf=$ar
+  fi
+  (cd "$repo/lez" && RISC0_HOME=$home cargo build --locked -p methods)
+}
 stage() { FERRATA_COMMIT=${FERRATA_COMMIT:-} "$here/stage.sh" $MODULES; }
 # nix build, retried on the two failures the Modal build box (a gVisor container, builds as root
 # without a sandbox) causes: a builder whose terminal output is lost ("reading a line: Input/output
