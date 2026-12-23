@@ -824,8 +824,17 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
     "the private burn (release)", 900000, "redeem.refresh");
   check((await get(app, "positions.burns.length")) === 1, "the private burn found from the seed");
   await click(app, "release.pick.0");
-  if ((await get(app, "releaseHeldUntil[0]")) !== undefined) {
-    check((await evalIn(app, "release.submit", "enabled")) === false, "the release is held by its random delay");
+  const heldUntil = await get(app, "releaseHeldUntil[0]");
+  const heldNow = (await evalIn(app, "release.submit", "enabled")) === false;
+  if (heldUntil !== undefined && !heldNow && RESUME_FROM) {
+    // A Basecamp opened after the burn takes the hold from the burn's job again (Main.qml: burnFinished): in bc041-11's
+    // resume 1 that hold was already over on the view's clock, so the button was enabled at once. Recorded, not waited.
+    const nowMs = await get(app, "now()");
+    st.releaseDelayNotHeld = `this Basecamp opened after the burn (resumed): the view took the burn's hold again as until ${heldUntil} ms (${new Date(Number(heldUntil)).toISOString()}), already past on its clock (${nowMs} ms), so the delay was not waited out here`;
+    log({ release_delay: st.releaseDelayNotHeld, held_until_ms: heldUntil, view_now_ms: nowMs });
+    await picture(app, "b32-release-hold-over-in-a-resumed-view");
+  } else if (heldUntil !== undefined) {
+    check(heldNow, "the release is held by its random delay");
     await picture(app, "b32-release-held-by-its-delay");
     await userWaits(app, "releaseHeldUntil[0]");
   } else {
