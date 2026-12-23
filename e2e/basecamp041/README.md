@@ -50,6 +50,44 @@ Apps Inspector for the approval app.
    modules are loaded again, the session is opened from the seed, and the person recovers: the deposit claimed, the
    burn released, the registry with its caps and utilisation.
 
+## A run kept after a late step fails (`BC041_KEEP=1`)
+
+If Basecamp 1 fails, the hook does not stop the zone, the fork or the proofs. It writes `KEPT` in the work directory and
+waits up to `BC041_KEEP_WAIT_S` (14,400 s) for one of two files there:
+
+- `resume.request`: its first line is the start of a step's title. Basecamp 1 runs again on the same zone and fork,
+  into `run/basecamp/resume-N/`. Every step before the named one is skipped, and the values those steps found are read
+  from the last try's `state.json`. Each resume writes `RESUMED.txt`: the failed step, the step it resumed from, the
+  tree, and the SHA-256 of `roundtrip.mjs`, `ops.sh` and `hook.sh` as run.
+- `stop.request`: the hook stops and records the failure.
+
+At most `BC041_KEEP_TRIES` (3) resumes are tried. A record with a `resume-N/` directory says plainly that its last
+steps ran on a kept run.
+
+## The gas drop's run (`BC041_GASDROP=1`, rows U.5 and Priv.7)
+
+The same driver, ending after the burn: no checkpoint, no release, no admin steps and no recovery.
+
+- **The network.** The hook runs, unchanged and by `eval`, the section "the network: its gas-drop relayer and its
+  gateway" of `deploy/testnet041/miniapp-gasdrop-hook.sh`. That section starts `gasdrop.sh`'s relayer, with fresh keys
+  under the run's key directory. Its public /0 is paid by the zone's faucet and its private /0 by `gasdrop.sh fund`.
+  The section also starts the test network's gateway in front of the sequencer, serving `/rpc` and
+  `/relayer/gas-drop`. The chain service and `lez_core` read the zone through the gateway's `/rpc`, so the module finds
+  the relayer there.
+- **The user.** Nobody funds the user: there is no `ops.sh fund`. The view's gas-drop box stays as it opens, checked.
+  The test reads the module's `fee payer:` line, which names the network's relayer on the deposit and claim screens,
+  and the view's indicator. It unchecks the box once: the view must then ask for the acknowledgement. Then it checks
+  the box again.
+- **The checks.** The private claim settles, paid by the drop's one-time account. The burn settles, paid by what the
+  drop left. The user's own native LEZ is 0 before the claim and after the burn (`ops.sh balances`, which runs
+  `seqnet-fund --balances`). The relayer's own lines are recorded (`ops.sh gasdrop-lines`).
+- **Who sends.** A gas-dropped claim or burn is proven and sent by the chain service (`seqnet-chain`), not by
+  `lez_core`. The reason: `lez_core`'s private send names no fee payer other than the account that proves. The
+  module's reply says so (`lez.via`).
+- **Inputs.** `BC041_GASDROP_GUEST` (the ELF of `gasdrop_31`), `BC041_GASDROP_BIN` (a directory holding
+  `ferrata-gasdrop`, the gateway's receipt checker), and optionally `BC041_DROP_AMOUNT` (default 50,000,000 native
+  LEZ).
+
 ## How the release goes through the relayer
 
 1. The module proves the release itself (the `release_31` guest, real proof, through `RISC0_SERVER_PATH`).

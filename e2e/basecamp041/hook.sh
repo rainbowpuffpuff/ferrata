@@ -210,13 +210,38 @@ while [ "$brc" != 0 ] && [ "${BC041_KEEP:-0}" = 1 ]; do
 done
 rrc=skipped
 # BC041_GASDROP=1 (rows U.5, Priv.7): the run ends after the burn; no recovery in a second Basecamp.
+# Kept as Basecamp 1 is (BC041_KEEP=1): a failed recovery runs again, on request, in another new, empty Basecamp
+# (basecamp/recover-N/, with RESUMED.txt); the zone and the fork stay as they are.
+rec_out="$M/recover"
 if [ "$brc" = 0 ] && [ "${BC041_GASDROP:-0}" != 1 ]; then
   t1=$(date +%s)
-  basecamp 2 "$W/basecamp-home-2" "$M/recover" recover.mjs BASECAMP_CORE="eth_rpc_module lez_core ferrata_bridge_module" \
+  basecamp 2 "$W/basecamp-home-2" "$rec_out" recover.mjs BASECAMP_CORE="eth_rpc_module lez_core ferrata_bridge_module" \
     BC041_LEZ_PARAMS="$(lez_params "$W/lezcore-wallet-2")"
   rrc=$?
-  say "Basecamp 2 (recovery, empty): exit $rrc in $(( $(date +%s) - t1 )) s: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$M/recover/basecamp-run.log" | tr '\n' ' ')"
-  grep -E '✓|✗|check failed|not run:' "$M/recover/basecamp-run.log" | cut -c1-300 | head -40 >> "$R/basecamp-steps.txt"
+  say "Basecamp 2 (recovery, empty): exit $rrc in $(( $(date +%s) - t1 )) s: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$rec_out/basecamp-run.log" | tr '\n' ' ')"
+  grep -E '✓|✗|check failed|not run:' "$rec_out/basecamp-run.log" | cut -c1-300 | head -40 >> "$R/basecamp-steps.txt"
+  n2=1
+  while [ "$rrc" != 0 ] && [ "${BC041_KEEP:-0}" = 1 ] && [ "$n2" -le "${BC041_KEEP_TRIES:-3}" ]; do
+    n2=$((n2 + 1))
+    rm -f "$W/resume.request" "$W/stop.request"
+    printf '%s\n' "kept: the recovery's Basecamp failed (${rec_out#"$M"/})" \
+      "to run it again in another new, empty Basecamp: touch $W/resume.request; to end: touch $W/stop.request" > "$W/KEPT"
+    say "kept after the recovery failed; waiting for $W/resume.request or $W/stop.request"
+    waited=0
+    while [ ! -f "$W/resume.request" ] && [ ! -f "$W/stop.request" ] && [ "$waited" -lt "${BC041_KEEP_WAIT_S:-14400}" ]; do sleep 10; waited=$((waited + 10)); done
+    [ -f "$W/resume.request" ] || { say "the recovery not run again (stop asked, or ${BC041_KEEP_WAIT_S:-14400} s passed)"; break; }
+    rm -f "$W/resume.request" "$W/KEPT"
+    prev="$rec_out"; rec_out="$M/recover-$n2"; mkdir -p "$rec_out" "$W/basecamp-home-2-$n2"
+    { echo "recovery run again $(date -u +%FT%TZ) in another new, empty Basecamp: the one before failed (${prev#"$M"/})"
+      echo "tree: $(git -C "$REPO" rev-parse HEAD); changed since: $(git -C "$REPO" status --short -- e2e/basecamp041 modules | tr '\n' ' ')"
+      ( cd "$HERE" && sha256sum recover.mjs ops.sh hook.sh ); } > "$rec_out/RESUMED.txt"
+    t1=$(date +%s)
+    basecamp 2 "$W/basecamp-home-2-$n2" "$rec_out" recover.mjs BASECAMP_CORE="eth_rpc_module lez_core ferrata_bridge_module" \
+      BC041_LEZ_PARAMS="$(lez_params "$W/lezcore-wallet-2-$n2")"
+    rrc=$?
+    say "Basecamp 2 (recovery, try $n2): exit $rrc in $(( $(date +%s) - t1 )) s: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$rec_out/basecamp-run.log" | tr '\n' ' ')"
+    grep -E '✓|✗|check failed|not run:' "$rec_out/basecamp-run.log" | cut -c1-300 | head -40 | sed "s/^/recovery try $n2: /" >> "$R/basecamp-steps.txt"
+  done
 fi
 
 # ---- the records ---------------------------------------------------------------------------------------------------
@@ -242,9 +267,9 @@ done
 echo "no key, seed or password of the run found in the records ($searched secret files searched, $(find "$R" -type f | wc -l) files)" > "$R/secrets-check.txt"
 [ "$brc" = 0 ] || die "the round trip in Basecamp failed (basecamp/basecamp-run.log, basecamp/events.jsonl)"
 if [ "${BC041_GASDROP:-0}" = 1 ]; then
-  ok "$(grep -c '✓' "$M/basecamp-run.log") steps passed in the Basecamp of the gas drop's run (it ends after the burn: no checkpoint, no release, no recovery)"
+  ok "$(grep -c '✓' "$last_out/basecamp-run.log") steps passed in the Basecamp of the gas drop's run (basecamp${last_out#"$M"}) (it ends after the burn: no checkpoint, no release, no recovery)"
 else
-  [ "$rrc" = 0 ] || die "the recovery in the second Basecamp failed (basecamp/recover/basecamp-run.log)"
-  ok "$(grep -c '✓' "$M/basecamp-run.log") steps passed in the round trip's Basecamp, $(grep -c '✓' "$M/recover/basecamp-run.log") in the recovery's"
+  [ "$rrc" = 0 ] || die "the recovery in the second Basecamp failed (basecamp/${rec_out#"$M"/}/basecamp-run.log)"
+  ok "$(grep -c '✓' "$last_out/basecamp-run.log") steps passed in the round trip's Basecamp (basecamp${last_out#"$M"}), $(grep -c '✓' "$rec_out/basecamp-run.log") in the recovery's (basecamp/${rec_out#"$M"/})"
 fi
 say "hook done"
