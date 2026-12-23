@@ -55,7 +55,10 @@ const word = (data, i) => BigInt("0x" + hex(data).slice(64 * i, 64 * (i + 1)));
 function ops(args) {
   const t0 = Date.now();
   let out = "";
-  try { out = execFileSync("bash", ["-c", `${process.env.BC041_OPS} ${args}`], { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] }); }
+  // No shell: each word of `args` is one argument of ops.sh (a note such as "the candidate's wait (Delta 3600 s)" is
+  // passed as words, not parsed).
+  const [cmd, ...pre] = process.env.BC041_OPS.trim().split(/\s+/);
+  try { out = execFileSync(cmd, [...pre, ...String(args).trim().split(/\s+/)], { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] }); }
   catch (e) { log({ ops: args, ms: Date.now() - t0, exit: e.status, out: String(e.stdout || "").slice(-1500), err: String(e.stderr || "").slice(-1500) }); throw new Error(`ops ${args}: exit ${e.status}: ${String(e.stderr || "").slice(-300)}`); }
   log({ ops: args, ms: Date.now() - t0, exit: 0, out: out.slice(-1500) });
   const last = out.trim().split("\n").pop();
@@ -577,43 +580,79 @@ step("admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wa
   await picture(app, "b30-registry-lez-cap-set");
 });
 
-step("admin: LEZ Freeze, Pause and Tick through the module (tried, outcome recorded)", async (app) => {
-  // The view has no button for these on the module path; the module's admin.lez builds them. They read their time from
-  // the attestation program's record (params.record): the slot and execution header of the operator's import.
-  const tr = ops("time-record");
-  const tries = [];
-  const zero = "0x" + "00".repeat(20);
-  for (const [action, params, role] of [
-    ["lez_freeze", { token: zero, mints: true, burns: false, until_ms: 0 }, "freeze_authority"],
-    ["lez_pause", { token: zero, mints: true, burns: false }, "watcher"],
-    ["lez_tick", { token: zero }, "anyone"]]) {
-    for (const slot of (tr.slots || []).slice(0, 2)) {
-      const record = { record_slot: slot, header: tr.header || null };
-      const r = await wallet(app, "admin.lez", { action, params: { ...params, record } });
-      const entry = { action, role, record_slot: slot, started: r.ok === true, error: r.error ?? null };
-      if (r.ok === true && r.result && r.result.job) {
-        const id = r.result.job.id;
-        let jr = null;
-        for (let i = 0; i < 60; i++) {
-          jr = await wallet(app, "job", { id });
-          if (jr.ok && ["settled", "failed", "refused", "unconfirmed"].includes(jr.result.state)) break;
-          const held = has(JSON.stringify(jr), "approval_id");
-          if (held && !entry.approved) { try { entry.approved = ops(`approve-lez ${action.replace("lez_", "")}`); } catch (e) { entry.approve_error = e.message; break; } }
-          await sleep(5000);
-        }
-        entry.job = jr && jr.result ? { state: jr.result.state, error: jr.result.error, result: jr.result.result } : jr;
+// One LEZ admin message through the module (`admin.lez`), followed to its end: a role's message is held at the role's
+// wallet until the person approves it there (ops approve-lez); anyone's (Tick) is sent at once.
+async function lezAdmin(app, name, action, params, role) {
+  const r = await wallet(app, "admin.lez", { action, params });
+  const entry = { name, action, role, record_slot: params.record.record_slot, header_given: params.record.header !== null, started: r.ok === true, error: r.error ?? null };
+  if (r.ok === true && r.result && r.result.job) {
+    const id = r.result.job.id;
+    let jr = null;
+    for (let i = 0; i < 120; i++) {
+      jr = await wallet(app, "job", { id });
+      if (jr.ok && ["settled", "failed", "refused", "unconfirmed"].includes(jr.result.state)) break;
+      if (!entry.approved && has(JSON.stringify(jr), "approval_id")) {
+        try { entry.approved = ops(`approve-lez lez-${name}${entry.header_given ? "" : "-no-header"}`); } catch (e) { entry.approve_error = e.message; break; }
       }
+      await sleep(5000);
+    }
+    const j = jr && jr.result ? jr.result : {};
+    entry.job = { state: j.state ?? null, error: j.error ?? null, phases: (j.phases || []).map((ph) => ph.state), tx_hash: j.result ? j.result.tx_hash ?? null : null,
+                  block: j.result ? j.result.block ?? null : null, settled: j.result ? j.result.settled ?? null : null, what: j.result ? j.result.what ?? null : null,
+                  approved: j.result ? j.result.approved ?? null : null, signed_by: j.result ? j.result.signed_by ?? null : null };
+  }
+  return entry;
+}
+
+step("admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)", async (app) => {
+  // The view has no button for these: the operator sends them through the module (admin.lez). Each reads its time from
+  // the attestation program's record the operator's import was made under (the registry's imported_root.record_slot)
+  // and, for a record in the Gloas layout, that execution block's RLP header (the capture's: the stand-in committee's
+  // block); without it when the record holds the payload's fields. Freeze and its lift are the freeze authority's
+  // (held at the role's wallet until approved), Pause a watcher's (this configuration names none), Tick anyone's.
+  await tab(app, "registry");
+  await click(app, "registry.refresh");
+  await idle(app);
+  const reg0 = await getJson(app, "registry");
+  const slot = reg0 && reg0.imported_root ? reg0.imported_root.record_slot : null;
+  check(Number.isInteger(slot) && slot > 0, `the import's record slot, as the module reads the zone (${slot})`);
+  const tr = ops("time-record");
+  const untilMs = (tr.timestamp + 3600) * 1000;
+  const eth = "0x" + "00".repeat(20);
+  const tries = [], outcome = {};
+  const lezOf = async () => { await click(app, "registry.refresh"); await idle(app); const g = await getJson(app, "registry"); return g && g.tokens && g.tokens[0] ? g.tokens[0].lez : null; };
+  for (const [name, action, params, role] of [
+    ["freeze", "lez_freeze", { token: eth, mints: true, burns: false, until_ms: untilMs }, "freeze_authority"],
+    ["lift", "lez_freeze", { token: eth, mints: true, burns: false, until_ms: 0 }, "freeze_authority"],
+    ["pause", "lez_pause", { token: eth, mints: true, burns: false }, "watcher"],
+    ["tick", "lez_tick", { token: eth }, "anyone"]]) {
+    for (const header of [tr.header, null]) {
+      const entry = await lezAdmin(app, name, action, { ...params, record: { record_slot: slot, header } }, role);
       tries.push(entry);
       log({ lez_admin_try: entry });
+      outcome[name] = entry;
       if (entry.job && entry.job.state === "settled") break;
+      // Without the header only when the program (or its simulation) refused the record, not when the module refused
+      // before sending (no watcher) or the person did not approve.
+      if (!/IMPORT_MISMATCH|SimulatedRevert|revert|refused by the bridge program|execution rules/i.test(JSON.stringify(entry))) break;
+    }
+    const e = outcome[name];
+    if (e.job && e.job.state === "settled") {
+      const j = chain(`after LEZ ${name}`);
+      const t = e.job.tx_hash ? lezTx(j, e.job.tx_hash) : null;
+      e.zone = t ? { block: t.block, kind: t.kind, reverted: t.reverted, variant: t.variant } : null;
+      e.token_gate_after = await lezOf();
+      log({ lez_admin_outcome: { name, zone: e.zone, token_gate_after: e.token_gate_after } });
+      await tab(app, "registry");
+      await picture(app, `b31-registry-after-lez-${name}`);
     }
   }
-  writeJson("lez-admin-tries.json", { time_record: { slots: tr.slots, block: tr.block, header_bytes: tr.header ? (tr.header.length - 2) / 2 : 0 }, tries });
-  chain("after the LEZ admin tries");
+  writeJson("lez-admin-tries.json", { record_slot: slot, time_record: { block: tr.block, timestamp_s: tr.timestamp, header_bytes: tr.header ? (tr.header.length - 2) / 2 : 0 }, freeze_until_ms: untilMs, outcome, tries });
+  chain("after the LEZ admin messages");
   await tab(app, "admin");
   await click(app, "admin.refresh");
   await idle(app);
-  await picture(app, "b31-admin-after-the-lez-tries");
+  await picture(app, "b31-admin-after-the-lez-messages");
 });
 
 step("the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui", async (app) => {

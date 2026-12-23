@@ -24,7 +24,9 @@ function check(cond, what) { if (!cond) throw new Error(`check failed: ${what}`)
 const has = (text, part) => String(text).indexOf(part) >= 0;
 const hex = (h) => String(h || "").toLowerCase().replace(/^0x/, "");
 function ops(args) {
-  const out = execFileSync("bash", ["-c", `${process.env.BC041_OPS} ${args}`], { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] });
+  // No shell: each word of `args` is one argument of ops.sh.
+  const [cmd, ...pre] = process.env.BC041_OPS.trim().split(/\s+/);
+  const out = execFileSync(cmd, [...pre, ...String(args).trim().split(/\s+/)], { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] });
   log({ ops: args, out: out.slice(-1500) });
   return JSON.parse(out.trim().split("\n").pop());
 }

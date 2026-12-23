@@ -82,13 +82,14 @@ case "${1:-}" in
       [ "$WORD17" = "18 000000000000000000000000$(echo "${RELAYER#0x}" | lower)" ] || die "the checkpoint's journal is not 18 words naming the relayer as its prover ($WORD17)"
     fi
     # The real proof, in the background (its steps in cp-ci-b.steps.txt; the GPU only through its lock, and only when
-    # nobody holds it: GPU_WAIT 5 s, else the CPU, 5 threads).
+    # nobody holds it: GPU_WAIT 5 s, else the CPU, 5 threads). Its output is not this call's: the test reads this call's
+    # output to its end, which a background job holding it would put off until the proof is done.
     mkdir -p "$W/prove-tmp"
     rm -f "$CPD/prove.rc"
     ( trap '' HUP
       nice -n 15 env PROGRAM="$B/checkpoint_b.bin" IMAGE="$CPB_ID" THREADS=5 GPU_WAIT=5 PROVE_TMP="$W/prove-tmp" \
         bash "$PROVE" "$CPD" cp-ci-b > "$CPD/prove.log" 2>&1
-      echo $? > "$CPD/prove.rc.tmp" && mv "$CPD/prove.rc.tmp" "$CPD/prove.rc" ) < /dev/null &
+      echo $? > "$CPD/prove.rc.tmp" && mv "$CPD/prove.rc.tmp" "$CPD/prove.rc" ) < /dev/null > /dev/null 2>&1 &
     echo $! > "$CPD/prove.pid"
     say "the checkpoint's proof started (pid $(cat "$CPD/prove.pid")): $(jq '[.blocks[] | length] | add' "$W/txs.json") zone transactions in $(jq '.blocks | length' "$W/txs.json") blocks"
     jq -c --argjson txs "$(jq '[.blocks[] | length] | add' "$W/txs.json")" --argjson blocks "$(jq '.blocks | length' "$W/txs.json")" \
@@ -200,12 +201,13 @@ case "${1:-}" in
         freeze_authority: $fz, admin: $adm, chain_url: $url, config_id: $cid, genesis_state: $gs, groth16_verifier: $g16, sequencer: $seq}'
     ;;
   time-record)
-    # What a LEZ Freeze, Pause or Tick reads its time from: the slots the operator's import recorded (crown-driver
-    # capture-slots) and the execution header the stand-in committee finalized (the capture's header.rlp).
-    slots="$("$B/crown-driver" capture-slots | jq -c '[.slots[].slot]')"
+    # What a LEZ Freeze, Pause or Tick reads its time from, besides the record's slot (the import's, which the module's
+    # registry names): the execution block the stand-in committee finalized for the operator's import, its RLP header
+    # (the capture's header.rlp, whose hash is the stand-in's: anvil's fork writes a zero state root) and its timestamp
+    # in seconds (the record's attested time).
     hdr="$(xxd -p "$W/capture-1/header.rlp" 2>/dev/null | tr -d '\n')"
-    jq -c -n --argjson s "$slots" --arg h "${hdr:+0x$hdr}" --argjson b "$(jq '.block // null' "$W/capture-1/fixture.json" 2>/dev/null || echo null)" \
-      '{slots: $s, header: $h, block: $b}'
+    [ -n "$hdr" ] || die "no header.rlp in the capture"
+    jq -c --arg h "0x$hdr" '{header: $h, block: .block, timestamp: .timestamp}' "$W/capture-1/fixture.json"
     ;;
   *) sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
