@@ -2530,17 +2530,22 @@ impl Chain {
                               "config_state": config_state });
         let probe = { let mut r = req.clone(); r["signer"] = json!(format!("0x{}", "00".repeat(32))); crate::admin::admin_of(&r)? };
         let role = probe["role"].as_str().unwrap_or("").to_string();
-        let payer = match role_account(&probe, crate::net::index_of)? {
-            None => params["payer"].as_u64().unwrap_or(0) as u32,
-            Some(k) => {
-                req["signer"] = json!(hex(&crate::net::public_account(k)?.0));
-                k
-            }
-        };
+        // The role's account signs the call as the role; the fee is paid by `payer` (public /0 by default, the account
+        // the session funds), which signs too when it is another account.
+        let payer = params["payer"].as_u64().unwrap_or(0) as u32;
+        let role_k = role_account(&probe, crate::net::index_of)?;
+        if let Some(k) = role_k {
+            req["signer"] = json!(hex(&crate::net::public_account(k)?.0));
+        }
         let built = crate::admin::admin_of(&req)?;
         if role != "anyone" && built["signer_holds_role"] != true {
-            return Err(format!("refused before anything was signed or sent: public /{payer} is not the configuration's {role} ({})", built["role_holder"]));
+            return Err(format!("refused before anything was signed or sent: public /{} is not the configuration's {role} ({})", role_k.unwrap_or(payer), built["role_holder"]));
         }
+        let signed_by = match role_k {
+            Some(k) if k != payer => format!("public /{k} (the role) and public /{payer} (the fee)"),
+            Some(k) => format!("public /{k}"),
+            None => format!("public /{payer}"),
+        };
         let program = self.program()?;
         let cid = self.cid()?;
         // What the call changes: the token's gate when it names a token (SetCap, Freeze, Tick), else config(cid).
@@ -2556,7 +2561,7 @@ impl Chain {
             "role": role,
             "what": built["what"],
             "signer": if role == "anyone" { Value::Null } else { built["signer"].clone() },
-            "made_by": format!("ferrata_bridge_module admin (the message at the role's own actor), signed with public /{payer}'s key from your phrase after your approval, sent to the network's RPC"),
+            "made_by": format!("ferrata_bridge_module admin (the message at the role's own actor), signed by {signed_by} with keys from your phrase after your approval, sent to the network's RPC"),
             "public_on_lez": ["the role's account and the call", "the configuration or token gate it changes"],
         });
         let message = unhex(built["message"].as_str().ok_or("message")?)?;
@@ -2565,7 +2570,8 @@ impl Chain {
         rec["action"] = json!(action);
         rec["role"] = json!(role);
         rec["role_holder"] = built["role_holder"].clone();
-        rec["role_account"] = json!(format!("public /{payer}"));
+        rec["role_account"] = match role_k { Some(k) => json!(format!("public /{k}")), None => json!("none (anyone may send it)") };
+        rec["fee_payer"] = json!(format!("public /{payer}"));
         rec["timed_by"] = timed_from;
         Ok(json!({ "to_approve": rec }))
     }
