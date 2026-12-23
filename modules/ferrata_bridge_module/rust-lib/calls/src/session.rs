@@ -2141,6 +2141,9 @@ impl Chain {
             return Err(format!("refused: the release guest proven ({}) is not the vault's releaseImageId ({}); nothing was handed over",
                                hex(&proven.image_id), hex(&image)));
         }
+        // What the recipient holds before the relayer has the job: read after it, the balance could already hold the payment.
+        let recipient: [u8; 20] = fixed(&r["public"]["recipient"], "public.recipient")?;
+        let before = v.balance(&recipient)?;
         let receipt: Value = serde_json::from_slice(&proven.receipt).map_err(|e| format!("the receipt: {e}"))?;
         let name = format!("release-{}.json", &hex(&plan.nullifier).trim_start_matches("0x")[..16]);
         let job = json!({ "kind": "release-succinct", "receipt": receipt });
@@ -2151,8 +2154,6 @@ impl Chain {
             "module": module, "job": name, "relayer": rl["address"], "receipt_bytes": proven.receipt.len(),
             "receipt_sha256": hex(&ferrata_bridge_core::sha256(&proven.receipt)), "prove_ms": prove_ms,
             "what": "the relayer wraps the receipt to Groth16 and sends the release through tx_sender_module: approve it in the Logos signer as the relayer" }));
-        let recipient: [u8; 20] = fixed(&r["public"]["recipient"], "public.recipient")?;
-        let before = v.balance(&recipient)?;
         let (outcome, lines) = follow_relayer(&module, &name, since, wait, Duration::from_secs(3))?;
         let tx = outcome["result"]["tx"].as_str().unwrap_or("").to_string();
         if outcome["event"] != "job-done" {
