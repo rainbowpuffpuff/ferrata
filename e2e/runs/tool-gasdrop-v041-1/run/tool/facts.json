@@ -1,0 +1,24 @@
+{
+  "deposit_tx": "0x26f0194041d0b33fcf422ad323146182687e4f60ec0364599bc5729d69b4baf6",
+  "relayer": "0xb6a1c56c61962959f7485ceed962f7972b4c72e4bf74b3b79a4ce8282c8890ee",
+  "guest": "0xce3ad533d2c72b38c9779f1c692dd784e3fd754612808696e1362da49c7f8125",
+  "one_time": "0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3",
+  "drop": {
+    "amount": "50000000",
+    "applied": true,
+    "kind": "gas-drop",
+    "nullifier": "0x824a844cbef60d6fde2a58c44b951d3adb9d8acf6f9f0bd58c967501b4f66b17",
+    "oneTimeAddress": "0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3",
+    "resolvedLater": false,
+    "sealed": true,
+    "sends": 1,
+    "tx": "8df1df44271db23eafa61b4d2417f981ba9774b91a3c15a2dcbf7af58dffe226"
+  },
+  "claim_tx": "42f9ba9727a8428b220197b8bb73faf31e314782e6a071860fe38356ebaf8b1d",
+  "claim_s": 124,
+  "burn_tx": "be658453002c6f35f993c722b5d0cdde9300dc8efc49b3cdea7bb938540b9c4a",
+  "burn_s": 56,
+  "relayer_fund_s": 25,
+  "left_after_claim": "34484428",
+  "left_after_burn": "28676890"
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3K+rGXlYGWfPLOwO7TRUytG1RGcQ747M/cpZ14ucDqg='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ModhipOLP5GnuoAfXhHHP6Fw9IDdV+XzsK0SY+jTDGU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Ferrata web depositor: a bridge deposit from your own wallet</title>
 <style>
@@ -45,7 +45,8 @@ your own Logos tool; the seed never enters this page.</p>
 <p class="note" id="wnote">No wallet connected yet. The page will ask it only for: <code>eth_requestAccounts</code>,
 <code>eth_accounts</code>, <code>eth_chainId</code>, <code>eth_call</code>, <code>eth_getCode</code>,
 <code>eth_getBlockByNumber</code>, <code>eth_blockNumber</code>, <code>eth_sendTransaction</code>,
-<code>eth_getTransactionReceipt</code> &mdash; and refuses every other method.</p>
+<code>eth_getTransactionReceipt</code>, and when you press for it <code>wallet_switchEthereumChain</code> (switch the
+network) and <code>wallet_requestPermissions</code> (choose the account again) &mdash; and refuses every other method.</p>
 <button type="button" id="connect">Connect</button>
 </section>
 
@@ -74,6 +75,7 @@ the fields below. For native ETH the token is the vault's ETH constant, <code>0x
 
 <div id="status"></div>
 <div id="refusal"></div>
+<button type="button" id="switchchain" hidden>Ask the wallet to switch its network</button>
 
 <section id="summarysec" hidden>
 <h2>3. The summary &mdash; check it before you sign</h2>
@@ -101,7 +103,9 @@ const VERSION = 'ferrata-depositor 1';
 // each other per EIP-1193).
 const ALLOWED_METHODS = [
   'eth_requestAccounts', 'eth_accounts', 'eth_chainId', 'eth_call', 'eth_getCode',
-  'eth_getBlockByNumber', 'eth_blockNumber', 'eth_sendTransaction', 'eth_getTransactionReceipt'];
+  'eth_getBlockByNumber', 'eth_blockNumber', 'eth_sendTransaction', 'eth_getTransactionReceipt',
+  // Two that only open a question in the wallet, each sent only when its button is pressed: neither signs or sends.
+  'wallet_switchEthereumChain', 'wallet_requestPermissions'];
 const ETH = '0x0000000000000000000000000000000000000000'; // FerrataVault.ETH: the sentinel token address
 const ZERO_ADDR = '0x0000000000000000000000000000000000000000';
 const ZERO32 = '0x' + '0'.repeat(64);
@@ -407,6 +411,8 @@ function walletErrorText(e) {
   const code = e && typeof e.code === 'number' ? e.code : null;
   const data = e && typeof e.data === 'string' ? e.data : (e && e.data && typeof e.data.data === 'string' ? e.data.data : null);
   if (code === 4001) return 'you rejected the request in the wallet (EIP-1193 code 4001)';
+  // MetaMask keeps the accounts a page may use per network, and gives a network it added on a page's request none.
+  if (code === 4100) return 'the wallet has not allowed this page to use the account on this network: press Connect again, and allow it (EIP-1193 code 4100)';
   let m = errText(e);
   if (data && /^0x[0-9a-fA-F]+$/.test(data) && data.length > 2) m = decodeRevert(data) + ' (as the wallet reported it)';
   return m + (code !== null ? ' (EIP-1193 code ' + code + ')' : '');
@@ -705,6 +711,8 @@ if (typeof document !== 'undefined') {
   // A send in progress, from the click until its receipt or error: { label, hash (once the wallet returned it),
   // changed (what the wallet changed meanwhile, if anything) }; null when nothing is being sent.
   let inflight = null;
+  let connected = false;      // Connect succeeded once: pressed again, it makes the wallet ask again
+  let wantChain = null;       // the ticket's chain, while the wallet is on another one
 
   function setStatus(m) { $('status').textContent = m || ''; }
   function renderLines(el, lines) {
@@ -728,7 +736,10 @@ if (typeof document !== 'undefined') {
   }
   // The checked summary holds for the chain and the account it was checked on only: a wallet that announces a change
   // (EIP-1193 chainChanged, accountsChanged) drops it, and sendTx asks the wallet again right before every send.
-  function walletChanged(what) {
+  function walletChanged(what, now) {
+    refreshConnection();
+    // An event that says what was checked (a wallet may announce a switch after answering the request for it): no change.
+    if (state && state.ok && now !== null && now === (what === 'network' ? state.chain : state.account)) return;
     if (inflight) {
       // A transaction is with the wallet, or already sent: never claim that nothing was sent. Drop the summary so
       // nothing more is sent; the send in progress reports its own outcome when its receipt (or error) arrives.
@@ -743,9 +754,11 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (!state && !plan) return;
-    state = null; plan = null;
-    hideSends();
-    renderRefusals(['the wallet\'s ' + what + ' changed after the check: the summary no longer holds']);
+    const held = !!plan;
+    state = null; plan = null; wantChain = null;
+    hideSends(); $('switchchain').hidden = true;
+    if (held) renderRefusals(['the wallet\'s ' + what + ' changed after the check: the summary no longer holds']);
+    else $('refusal').innerHTML = ''; // a refusal about the wallet's network or account before: no longer known to hold
     setStatus('the wallet changed: press Check again');
   }
 
@@ -766,24 +779,73 @@ if (typeof document !== 'undefined') {
     });
   }
 
+  function hexOrNull(x) { try { return hexToBig(x); } catch (e) { return null; } }
+  /** The wallet does not implement the method (EIP-1193 4200; JSON-RPC -32601, -32004). */
+  function unsupported(e) { return !!e && [4200, -32601, -32004].indexOf(e.code) >= 0; }
+
   async function connect() {
     $('refusal').innerHTML = '';
     setStatus('asking the wallet for an account…');
     try {
-      const accounts = await client.request('eth_requestAccounts', []);
+      let accounts = null;
+      if (connected) {
+        // eth_requestAccounts answers a page that has an account at once, without asking its user: to choose another
+        // account, or to be given this one on a network added since, the wallet must ask again (EIP-2255).
+        try {
+          await client.request('wallet_requestPermissions', [{ eth_accounts: {} }]);
+          accounts = await client.request('eth_accounts', []);
+        } catch (e) { if (!unsupported(e)) throw e; }
+      }
+      if (!accounts || !accounts.length) accounts = await client.request('eth_requestAccounts', []);
       const chainId = hexToBig(await client.request('eth_chainId', []));
       const a = accounts && accounts.length ? toChecksumAddress(String(accounts[0]).toLowerCase()) : '(none)';
-      $('wnote').textContent = 'Connected: ' + a + ', chain ' + Number(chainId) + ' (' + chainName(chainId) + '). The page asks the wallet only for the methods listed above.';
-      $('wnote').className = 'ok';
+      connected = !!(accounts && accounts.length);
+      showConnection(a, chainId);
       setStatus('connected');
     } catch (e) { fatalWalletError('connecting', e); }
   }
 
+  function showConnection(account, chainId) {
+    $('wnote').textContent = 'Connected: ' + account + ', chain ' + Number(chainId) + ' (' + chainName(chainId) + '). The page asks the wallet only for the methods it named here before you connected.';
+    $('wnote').className = 'ok';
+  }
+
+  /** The connection line again, from what the wallet says now (asked without a prompt). */
+  async function refreshConnection() {
+    if (!connected) return;
+    try {
+      const accounts = await client.request('eth_accounts', []);
+      const chainId = hexToBig(await client.request('eth_chainId', []));
+      if (accounts && accounts.length) { showConnection(toChecksumAddress(String(accounts[0]).toLowerCase()), chainId); return; }
+      connected = false;
+      $('wnote').textContent = 'The wallet no longer gives this page an account: press Connect.';
+      $('wnote').className = 'note';
+    } catch (e) { /* the line keeps what was last known; the check and every send ask the wallet again */ }
+  }
+
+  /** Ask the wallet to switch to the ticket's chain (EIP-3326: the wallet asks its user), then check again. */
+  async function switchChain() {
+    if (wantChain === null) return;
+    const want = wantChain, name = 'chain ' + Number(want) + ' (' + chainName(want) + ')';
+    $('switchchain').disabled = true;
+    setStatus('asking the wallet to switch to ' + name + '…');
+    try {
+      await client.request('wallet_switchEthereumChain', [{ chainId: hx(want) }]);
+      await refreshConnection();
+      await runCheck();
+    } catch (e) {
+      if (e && e.code === 4902) {
+        renderRefusals(['the wallet does not know ' + name + ': add that network in the wallet first']);
+        setStatus('');
+      } else fatalWalletError('switching the network', e);
+    } finally { $('switchchain').disabled = false; }
+  }
+
   async function runCheck() {
     $('refusal').innerHTML = ''; $('summary').innerHTML = '';
-    $('summarysec').hidden = true; $('resultsec').hidden = true;
+    $('summarysec').hidden = true; $('resultsec').hidden = true; $('switchchain').hidden = true;
     hideSends();
-    state = null; plan = null;
+    state = null; plan = null; wantChain = null;
     let ticket;
     try { ticket = readTicketFromDom(); }
     catch (e) { renderRefusals(['cannot read the ticket: ' + errText(e)]); setStatus(''); return; }
@@ -792,7 +854,15 @@ if (typeof document !== 'undefined') {
     try { checked = await checkTicket(client, ticket); }
     catch (e) { renderRefusals(['the checks failed: ' + walletErrorText(e)]); setStatus(''); return; }
     state = checked;
-    if (!checked.ok) { renderRefusals(checked.refusals); setStatus('refused before anything was sent'); return; }
+    if (!checked.ok) {
+      renderRefusals(checked.refusals); setStatus('refused before anything was sent');
+      if (checked.chain !== null && checked.chain !== ticket.chainId) {
+        wantChain = ticket.chainId;
+        $('switchchain').textContent = 'Ask the wallet to switch to chain ' + Number(wantChain) + ' (' + chainName(wantChain) + ')';
+        $('switchchain').hidden = false;
+      }
+      return;
+    }
     plan = buildPlan(checked);
     renderSummary(checked, plan);
     $('summarysec').hidden = false;
@@ -933,12 +1003,13 @@ if (typeof document !== 'undefined') {
     client = walletClient(ethereum);
     $('connect').addEventListener('click', connect);
     $('check').addEventListener('click', runCheck);
+    $('switchchain').addEventListener('click', switchChain);
     $('sendreset').addEventListener('click', () => runSendAllowance('reset'));
     $('sendapprove').addEventListener('click', () => runSendAllowance('approve'));
     $('senddeposit').addEventListener('click', runSendDeposit);
     if (typeof ethereum.on === 'function') {
-      ethereum.on('chainChanged', () => walletChanged('network'));
-      ethereum.on('accountsChanged', () => walletChanged('account'));
+      ethereum.on('chainChanged', (id) => walletChanged('network', hexOrNull(id)));
+      ethereum.on('accountsChanged', (a) => walletChanged('account', a && a.length ? String(a[0]).toLowerCase() : null));
     }
     setStatus('ready.');
   }

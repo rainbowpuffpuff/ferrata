@@ -1,0 +1,19 @@
+$ ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18567 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 46 --lez-wallet <work>/user/lez-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a --sequencer http://127.0.0.1:39995/rpc burn --amount 0.001 --recipient 0x00000000000000000000000000000000000B0B02 --bridge-program ferrata_bridge.bin
+
+Syncing to block 125. Blocks to sync: 1
+Synced to block 125 in 291.786681ms
+burn on LEZ (configuration 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845):
+  amount       0.001 ETH (1000000000000000 base units, 18 decimals) from your private account /0
+  recipient    0x00000000000000000000000000000000000B0B02 on Ethereum (bound into COut, encrypted in the memo)
+  would send   Burn to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a, proven locally by LEZ's wallet; note r 0x4ef0653ac16621184489e284e66123be6c4c925812ce7330f8bf65e86512ec41  COut 0xf3fcb97f1245e30ecb8c56387a75826ff1247ecd3550df1c173770345d0b2b6b  burn counter 0
+  cost         at release, the burn fee 0 ETH (0 base units, 18 decimals) and the checkpoint fee 0.000001 ETH (1000000000000 base units, 18 decimals) in force now are deducted: the recipient receives 0.000997 ETH (997000000000000 base units, 18 decimals) through a relayer (relay fee 0.000002 ETH (2000000000000 base units, 18 decimals)), 0.000999 ETH (999000000000000 base units, 18 decimals) if you send the release yourself; the LEZ fee is paid inside the proof
+what becomes public (Burn (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the burn note: token, denomination, r, the recipient encrypted (c_out); the holder account, if it is public
+  stays private:      the Ethereum recipient (encrypted to you); a private holder and its balance
+privacy of these choices: Minimal: only the residual correlations (token, denomination, time)
+  ok Burn from a private account: the holder stays private.
+  ok Fresh recipient address: nothing on Ethereum ties the release to your depositor address.
+  ok Released through a relayer: the recipient needs no ETH for gas.
+fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a claim's gas drop (on by default when the network publishes a relayer) leaves enough in its one-time account to pay a burn
+error: no gas drop of this wallet holds native LEZ for this burn's fee (a drop pays a claim and one burn) and the network publishes relayer 0xb6a1c56c61962959f7485ceed962f7972b4c72e4bf74b3b79a4ce8282c8890ee: paying from your own private account reveals where its native LEZ came from; add --no-gas-drop to confirm that

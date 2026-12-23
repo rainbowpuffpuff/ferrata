@@ -24,7 +24,8 @@ CHECK_MODULES = ("checks_hashes", "checks_lez040_ids", "checks_seals", "checks_s
                  "checks_f7", "checks_bridge",
                  "checks_bridge_rows", "checks_online", "runrecord", "checks_zone", "checks_evidence", "checks_sec",
                  "checks_lez040", "checks_lez040_runs", "checks_lez040_clients", "checks_lez040_device", "checks_zone_v040", "checks_zone_v040_realcl",
-                 "checks_privacy_real040", "checks_lezcore", "checks_client_build", "checks_lez041")
+                 "checks_privacy_real040", "checks_lezcore", "checks_client_build", "checks_lez041", "checks_daemons",
+                 "checks_gasdrop")
 
 
 def _py(id, script, *args, **kw):

@@ -1,0 +1,99 @@
+{
+  "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112",
+  "nextBlock": 12391247,
+  "candidates": {
+    "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7": {
+      "candidate": {
+        "newState": "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7",
+        "parentState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+        "burnRoot": "0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183",
+        "burnCount": 2,
+        "importedLeafCount": 2,
+        "sunset": false,
+        "deltaAtSubmit": 39660,
+        "tipId": 22448,
+        "tipHash": "0x68c3f0732c3f1a2249b6928059e3e2eb29250d9e6dea05fefca023a10920bbc0",
+        "n": 4,
+        "t": 3,
+        "submittedAt": 0
+      },
+      "status": "gone",
+      "verdict": null,
+      "read": {
+        "block": 12391246,
+        "onchain": null,
+        "finalState": "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7",
+        "terminal": "gone",
+        "passes": 255
+      },
+      "submittedLog": [
+        12370068,
+        281
+      ],
+      "firstSeenAt": 1797954804,
+      "cancelTx": null,
+      "cancelledAt": null,
+      "cancelledBlock": null
+    }
+  },
+  "cancelEvents": {},
+  "finalized": {},
+  "toAudit": {
+    "0": {
+      "newState": "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7",
+      "parentState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+      "burnRoot": "0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183",
+      "burnCount": 2,
+      "importedLeafCount": 2,
+      "sunset": false,
+      "deltaAtSubmit": 0,
+      "tipId": 22448,
+      "tipHash": "0x68c3f0732c3f1a2249b6928059e3e2eb29250d9e6dea05fefca023a10920bbc0",
+      "n": 4,
+      "t": 3,
+      "submittedAt": 0
+    }
+  },
+  "finalizedBy": {
+    "0": {
+      "newState": "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7",
+      "parentState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+      "burnRoot": "0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183",
+      "burnCount": 2,
+      "importedLeafCount": 2,
+      "sunset": false,
+      "deltaAtSubmit": 0,
+      "tipId": 22448,
+      "tipHash": "0x68c3f0732c3f1a2249b6928059e3e2eb29250d9e6dea05fefca023a10920bbc0",
+      "n": 4,
+      "t": 3,
+      "submittedAt": 0
+    }
+  },
+  "revokedAt": {},
+  "alerted": [
+    "finalized-wrong:0:1797738384",
+    "node-unreadable:cmd:/usr/bin/time -f 'call %e %U %S %M %x' -a -o <run>/time-adapter.txt env FERRATA_RPC=http://127.0.0.1:18731 FERRATA_NODE=http://127.0.0.1:18733 FERRATA_BRIDGE_IDENTITY=<repo>/e2e/runs/testnet041-bridge-1/params/identity.json FERRATA_NODEVIEW_CACHE=<run>/run/nodeview-cache.json FERRATA_NODEVIEW_CHANNEL=0404040404040404040404040404040404040404040404040404040404040404 FERRATA_NODEVIEW_PACE=0.5 python3 -I <repo>/deploy/testnet/host/bin/ferrata-bridge-nodeview:499433",
+    "poll-failed:2996591:Warn",
+    "poll-failed:2996592:Warn",
+    "poll-failed:2996593:Warn",
+    "poll-failed:2996594:Warn",
+    "poll-failed:2996595:Warn",
+    "poll-failed:2996596:Warn",
+    "poll-failed:2996597:Warn",
+    "poll-failed:2996598:Warn",
+    "poll-failed:2996599:Warn",
+    "poll-failed:2996600:Warn",
+    "poll-failed:2996603:Warn",
+    "poll-failed:2996604:Warn"
+  ],
+  "undelivered": {},
+  "alertSeq": 14,
+  "inflight": {},
+  "pauseWanted": null,
+  "pauseLanded": null,
+  "finalHeight": 26349,
+  "finalHeightSince": 1797962424,
+  "pausedAt": null,
+  "polls": 510
+}

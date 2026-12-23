@@ -1,0 +1,24 @@
+$ /usr/bin/time -v -o <repo>/e2e/runs/tool-gasdrop-v041-1/run/tool/time-burn.txt ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18567 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 46 --lez-wallet <work>/user/lez-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a --sequencer http://127.0.0.1:39995/rpc burn --amount 0.001 --recipient 0x00000000000000000000000000000000000B0B02 --bridge-program ferrata_bridge.bin --send --yes
+
+Syncing to block 127. Blocks to sync: 2
+Synced to block 127 in 41.034144ms
+burn on LEZ (configuration 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845):
+  amount       0.001 ETH (1000000000000000 base units, 18 decimals) from your private account /0
+  recipient    0x00000000000000000000000000000000000B0B02 on Ethereum (bound into COut, encrypted in the memo)
+  would send   Burn to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a, proven locally by LEZ's wallet; note r 0x4ef0653ac16621184489e284e66123be6c4c925812ce7330f8bf65e86512ec41  COut 0xf3fcb97f1245e30ecb8c56387a75826ff1247ecd3550df1c173770345d0b2b6b  burn counter 0
+  cost         at release, the burn fee 0 ETH (0 base units, 18 decimals) and the checkpoint fee 0.000001 ETH (1000000000000 base units, 18 decimals) in force now are deducted: the recipient receives 0.000997 ETH (997000000000000 base units, 18 decimals) through a relayer (relay fee 0.000002 ETH (2000000000000 base units, 18 decimals)), 0.000999 ETH (999000000000000 base units, 18 decimals) if you send the release yourself; the LEZ fee is paid inside the proof
+what becomes public (Burn (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the burn note: token, denomination, r, the recipient encrypted (c_out); the holder account, if it is public
+  stays private:      the Ethereum recipient (encrypted to you); a private holder and its balance
+privacy of these choices: Minimal: only the residual correlations (token, denomination, time)
+  ok Burn from a private account: the holder stays private.
+  ok Fresh recipient address: nothing on Ethereum ties the release to your depositor address.
+  ok Released through a relayer: the recipient needs no ETH for gas.
+fee payer: the one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3 of a gas drop, from the 34484428 native LEZ its relayer's credit left after your claim; nothing is asked of any relayer, and on the zone the burn shows no link to that account or that claim; --no-gas-drop pays from your own private account instead
+public: private burn: the note (r, memo, mac, COut), the token, the denomination and the time; not the holder (a private account, shown as an alias) or the Ethereum recipient (encrypted in the memo)
+Syncing to block 128. Blocks to sync: 1
+Synced to block 128 in 35.092174ms
+(the dry run above: the LEZ fee paid by the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6, from the credit it claims)
+sent: be658453002c6f35f993c722b5d0cdde9300dc8efc49b3cdea7bb938540b9c4a
+burn counter 0 stays reserved in <work>/user/lez-wallet/ferrata-burns.json until the burn is on the zone

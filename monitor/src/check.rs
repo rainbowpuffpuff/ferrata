@@ -5,7 +5,9 @@
 //!   the monitor allows its own node a short lag (`b_lag_grace`) and then cancels;
 //! - rule (A): the tip must be final by `submittedAt + Δ_g`;
 //! - both rules: a candidate whose key set is not the live one at its tip is cancelled (D13: under
-//!   (A) a stale, smaller set would shorten the wait; under (B) the attestors sign their live set);
+//!   (A) a stale, smaller set would shorten the wait; under (B) the attestors sign their live set).
+//!   A vault that keeps the committee it was deployed with (ADR 0068) may name that one too, while the
+//!   channel still has every key of it ([`evaluate_with`]);
 //!   a final block at the tip's id with another hash is a conflicting history and is cancelled at once;
 //!   when the node computes the checkpoint fields at the tip, every field must match.
 //!
@@ -15,7 +17,7 @@
 use attestor_core::{Deployment, SignedAttestation, VerifyError, SIGNED_ATTESTATION_LEN};
 use serde::{Deserialize, Serialize};
 
-use crate::node::{NodeView, TipStatus, H32};
+use crate::node::{KeySet, NodeView, TipStatus, H32};
 
 /// The vault's finality rule (its immutable `mode`: 0 is A, 1 is B).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +81,12 @@ pub enum Reason {
     /// `n` or `t` is not the live key set's at the tip.
     #[serde(rename_all = "camelCase")]
     KeySetNotLive { node: String, live_n: u32, live_t: u32, candidate_n: u32, candidate_t: u32 },
+    /// The candidate names the vault's founding committee, and the channel no longer has this key of it at the tip.
+    #[serde(rename_all = "camelCase")]
+    FoundingKeyNotLive { node: String, key: H32 },
+    /// The candidate names the vault's founding committee, and the channel's posting timeframe at the tip is another.
+    #[serde(rename_all = "camelCase")]
+    FoundingTimeframeNotLive { node: String, live: u32, founding: u32 },
     /// A checkpoint field differs from the node's own computation at the tip.
     #[serde(rename_all = "camelCase")]
     StateMismatch { node: String, field: String, node_value: String, candidate_value: String },
@@ -99,7 +107,7 @@ pub enum Verdict {
 }
 
 /// The checks that refuse a candidate at once, for one node; `None` if none applies.
-fn contradiction(c: &Candidate, v: &NodeView) -> Option<Reason> {
+fn contradiction(founding: Option<&KeySet>, c: &Candidate, v: &NodeView) -> Option<Reason> {
     match v.tip_status(c.tip_id, &c.tip_hash) {
         TipStatus::Conflict(h) => {
             return Some(Reason::TipConflict { node: v.node.clone(), tip_id: c.tip_id, final_hash: h });
@@ -109,7 +117,19 @@ fn contradiction(c: &Candidate, v: &NodeView) -> Option<Reason> {
         TipStatus::NotFinal | TipStatus::Missing => return None,
     }
     if let Some(ks) = v.live_key_set(c.tip_id) {
-        if ks.n() != c.n || ks.t() != c.t {
+        if let Some(f) = founding.filter(|f| f.n() == c.n && f.t() == c.t) {
+            // No key the channel has dropped may count: the vault would go on trusting a retired key.
+            if let Some(key) = f.keys.iter().find(|k| !ks.keys.contains(k)) {
+                return Some(Reason::FoundingKeyNotLive { node: v.node.clone(), key: *key });
+            }
+            if f.posting_timeframe != ks.posting_timeframe {
+                return Some(Reason::FoundingTimeframeNotLive {
+                    node: v.node.clone(),
+                    live: ks.posting_timeframe,
+                    founding: f.posting_timeframe,
+                });
+            }
+        } else if ks.n() != c.n || ks.t() != c.t {
             return Some(Reason::KeySetNotLive {
                 node: v.node.clone(),
                 live_n: ks.n(),
@@ -150,10 +170,17 @@ fn contradiction(c: &Candidate, v: &NodeView) -> Option<Reason> {
 
 /// The verdict on a pending candidate at chain time `now`, from every node view the watcher could read.
 pub fn evaluate(p: &Policy, c: &Candidate, views: &[NodeView], now: u64) -> Verdict {
+    evaluate_with(p, None, c, views, now)
+}
+
+/// [`evaluate`] for a vault that keeps the committee it was deployed with while the channel's key set grows (ADR 0068):
+/// a candidate may name the live key set or `founding`, the latter only while the channel still has every key of it and
+/// its posting timeframe.
+pub fn evaluate_with(p: &Policy, founding: Option<&KeySet>, c: &Candidate, views: &[NodeView], now: u64) -> Verdict {
     if views.is_empty() {
         return Verdict::Blind;
     }
-    if let Some(reason) = views.iter().find_map(|v| contradiction(c, v)) {
+    if let Some(reason) = views.iter().find_map(|v| contradiction(founding, c, v)) {
         return Verdict::Cancel { reason };
     }
     let Some(lagging) = views.iter().find(|v| v.tip_status(c.tip_id, &c.tip_hash) != TipStatus::Final) else {
@@ -183,8 +210,8 @@ pub fn evaluate(p: &Policy, c: &Candidate, views: &[NodeView], now: u64) -> Verd
 
 /// A checkpoint the vault has finalised, checked after the fact (the watcher was down, or late): the
 /// wait has passed, so an honest tip is final in every node. `Some` means it should be revoked.
-pub fn audit_finalized(c: &Candidate, views: &[NodeView], now: u64) -> Option<Reason> {
-    if let Some(reason) = views.iter().find_map(|v| contradiction(c, v)) {
+pub fn audit_finalized(founding: Option<&KeySet>, c: &Candidate, views: &[NodeView], now: u64) -> Option<Reason> {
+    if let Some(reason) = views.iter().find_map(|v| contradiction(founding, c, v)) {
         return Some(reason);
     }
     views.iter().find(|v| v.tip_status(c.tip_id, &c.tip_hash) != TipStatus::Final).map(|v| Reason::TipNotFinal {

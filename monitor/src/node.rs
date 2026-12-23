@@ -87,6 +87,55 @@ impl KeySet {
     }
 }
 
+/// The committee a vault was deployed with, from its deployment's identity file (`identity.json`: `tip`, `channel`), and
+/// the checkpoint state that file describes: the vault's `genesisState`, which is where the vault binds the keys.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Founding {
+    pub key_set: KeySet,
+    pub genesis_state: H32,
+}
+
+impl Founding {
+    /// `S` at T0 (SPEC-v2 §4.1, `checkpoint-core`'s `state_digest`) over the file's tip, keys, posting timeframe and
+    /// `configTipHash`, with no burn, no import and no sunset yet.
+    pub fn from_identity(json: &[u8]) -> Result<Self> {
+        use sha2::{Digest as _, Sha256};
+        #[derive(Deserialize)]
+        struct Tip {
+            id: u64,
+            hash: H32,
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Channel {
+            keys: Vec<H32>,
+            posting_timeframe: u32,
+            config_tip_hash: H32,
+        }
+        #[derive(Deserialize)]
+        struct Identity {
+            tip: Tip,
+            channel: Channel,
+        }
+        let Identity { tip, channel } = serde_json::from_slice(json).context("an identity file that does not parse")?;
+        ensure!(!channel.keys.is_empty(), "an identity file with an empty key set");
+        let key_set = KeySet { from_block: tip.id, keys: channel.keys, posting_timeframe: channel.posting_timeframe };
+        let no_burns = Sha256::new().chain_update(b"ferrata/burn-frontier/v1").chain_update([0u8; 32 * 32]).finalize();
+        let genesis_state = Sha256::new()
+            .chain_update(b"ferrata/lez-state/v1")
+            .chain_update(tip.id.to_be_bytes())
+            .chain_update(tip.hash.0)
+            .chain_update(key_set.hash())
+            .chain_update(channel.config_tip_hash.0)
+            .chain_update(0u64.to_be_bytes())
+            .chain_update(no_burns)
+            .chain_update(0u64.to_be_bytes())
+            .chain_update([0u8])
+            .finalize();
+        Ok(Self { key_set, genesis_state: H32(genesis_state.into()) })
+    }
+}
+
 /// The checkpoint journal fields the node's own checkpoint computation gives at a tip (optional).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

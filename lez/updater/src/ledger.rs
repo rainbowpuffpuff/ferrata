@@ -75,6 +75,15 @@ pub trait Ledger {
         let _ = (root, after);
         Ok(None)
     }
+    /// The messages of the transactions the chain applied with root actor `root` in blocks newer than the reads reflect:
+    /// on the sequencer backend, the blocks published after its follower's last one, not final on Bedrock yet. Read just
+    /// before an `Open` is sent (`policy.join_wait_rounds`; RFP-021 R.9): another party's `Open` among them is waited for
+    /// until its block is final and [`Ledger::messages_to`] gives it, so that no job is opened beside its. None (the
+    /// default): there is none, or the backend does not say.
+    fn messages_ahead(&self, root: Actor) -> Result<Vec<Vec<u8>>> {
+        let _ = root;
+        Ok(Vec::new())
+    }
 }
 
 /// This machine's clock, in Unix milliseconds.

@@ -664,7 +664,9 @@ built, and the test or recorded run that shows the mitigation.
   risc0-zkvm 3.0.5, risc0-groth16 3.0.4 and risc0-circuit-recursion 4.0.4, in whose `Receipt::verify` a composite,
   succinct or Groth16 receipt is accepted alike (risc0-zkvm 3.0.5 `src/receipt.rs:344-354`; a fake one only in dev
   mode). LEZ's own prover makes succinct receipts (`circuit/mod.rs:658` at rc3, `:655` at rc1) and its fee model assumes one
-  (LEZ's `lez/programs/fee/core/src/market.rs:45-51`, rc1 and rc3); we found no check that refuses another kind. These versions are in
+  (LEZ's `lez/programs/fee/core/src/market.rs:45-51`, rc1 and rc3); we found no check that refuses another kind there.
+  From v0.4.0 LEZ takes one kind, a succinct receipt with its claim pruned to the digest (`circuit/mod.rs:59-82` at
+  v0.4.1; in dev mode a fake one too). The release candidates' versions are in
   the ranges of RISC Zero's advisory GHSA-g6qg-9j8p-7j87, whose Groth16 verifier accepts a receipt with a substituted
   claim digest. Whether a forged receipt passes LEZ's check has not been tested: we built none, and it is for Logos to
   confirm ([security note](security/risc0-groth16-advisory-2026-11-21/README.md) §3 and its correction of 23
@@ -680,10 +682,13 @@ built, and the test or recorded run that shows the mitigation.
   real private run. A receiving program sees a replayed call as it sees any call from that sender (`ReceiveInput`,
   `lee/state_machine/core/src/program/mod.rs:373-385`, has no field that tells them apart), and the delivery's
   inherited authorizations and PDA seeds decide whether it is authorized (`authorize`, `execution_state.rs:1431-1470`).
-  So, by our reading of LEZ's source (not tested), every check of who sent a call (a named sender, an actor of the
+  So every check of who sent a call (a named sender, an actor of the
   receiver's own program: `ReceiveInput::from_own_program`, `program/mod.rs:390-393`) or of its authorization is met by
   a journal that names it; the receiver's own checks of the call's content still run, since LEZ executes the receiver
-  on the replayed call (`deliver_to_public`, `execution_state.rs:910-917`). A forged receipt LEZ accepted could reach:
+  on the replayed call (`deliver_to_public`, `execution_state.rs:910-917`). Read from LEZ's source on 23 November 2026 and
+  run on 23 December 2026 on LEZ v0.4.1 and v0.4.0-rc1 for eight calls to the bridge and attestation programs
+  (`lez/harness/tests/receipt_unsound.rs`, EVIDENCE row 362: RISC Zero's development mode stands in for a check that
+  accepts what no program ran; without it LEZ refuses each by its proof). A forged receipt LEZ accepted could reach:
   - in the attestation program, `ApplyVerified` from any actor of the program (`lez/guests/program/src/main.rs:288-305`),
     `Apply` in a job actor's name (`:269-286`) and `Record` in the instance actor's name (`:405-425`; `attest` trusts a
     record because only `Record`, accepted from `instance(id)` alone, writes one: `:429-430`). A job is applied after
@@ -697,7 +702,9 @@ built, and the test or recorded run that shows the mitigation.
     accepts the fees account's (`:835`); and, at `config(cid)`, the role messages (`Sunset`, `Freeze`, `SetCap`,
     `SetDepth`, `ProposeRoles`, `CancelRoles`, `Pause`), which it authorizes by the role actor that sent them
     (`from_account`, `:1036-1039`, `:1096-1100`): a replayed call delivered at `config(cid)` can name a role's actor
-    (added 27 November 2026, [`security/lez-receipt-unsound.md`](security/lez-receipt-unsound.md) §1);
+    (added 27 November 2026, [`security/lez-receipt-unsound.md`](security/lez-receipt-unsound.md) §1); and, at
+    `holder(cid, owner)`, a transfer or a burn in the name of the owner's own actor, which moves what an honest holder
+    keeps on a public account (added 23 December 2026, the same document);
   - in the reference consumer, `spend` (`lez/guests/consumer/src/main.rs:185`) and its credits (`:219`, `:285`); and in
     `ferrata_holdings`, `ferrata_statements`, the statements reader and `ferrata_rebate`, the replies they accept by
     their sender, a record's, an entry's or an instance's (`lez/guests/holdings/src/main.rs:40`,
@@ -786,7 +793,7 @@ freeze reopens the forged path.
 | Rule (A) outside F1–F4, watchers down or eclipsed | a released burn later dropped on LEZ (double spend) | as above | the same |
 | Proof system unsound (the verifier accepts any seal) | forged checkpoints and releases, a forged sunset's refunds (to the leaves' depositors) | escrow, token by token, any depositor's | per-token escrow; the wait, cancel and revoke; the release delay; release caps; freezes; the stop, which anyone can then trip with a junk proof of exploit (with an accept-all verifier; under GHSA-mm6c-35cm-g4x2 no such proof was known and the stop did not trip) ([`vault/README.md`](../vault/README.md) "Under a broken verifier") |
 | Proof system unsound | anything a proof gates, until the stop trips | after the stop: every unreleased burn and unrefunded deposit stays in the vault | caps and freezes before; the stop after; the stop may never trip (§5) |
-| LEZ's check of private-transaction receipts unsound (LEZ v0.4.0-rc1 and rc3 on risc0-zkvm 3.0.5; GHSA-g6qg-9j8p-7j87, for Logos to confirm; §5) | a forged receipt delivers the bridge program's `Mint` from a nullifier's actor and writes a burn record from a token's actor, neither through the gate that holds LEZ's mint and burn caps and freezes (`lez/guests/bridge/src/main.rs:185-199`, `:873-880`); it can also write the attestation program's records (§5) | wrapped supply above escrow, without bound on LEZ; a forged burn record is LEZ state, so an honest checkpoint carries it and its release pays out of escrow, token by token; the shortfall falls on late redeemers. What happens to each in-flight position, and why no failsafe meets Security #9 here: [`security/lez-receipt-unsound.md`](security/lez-receipt-unsound.md) (the Ethereum side shown by `vault/test/LezReceiptUnsound.t.sol`, the LEZ side by reading) | on Ethereum only: the release caps; the release and checkpoint freezes while renewed; `revokeFrom` inside the window, at the freeze authority's judgement (the checkpoint is true to LEZ's state, so the wait and the watchers do not refuse it), which only delays: LEZ's burn tree keeps the forged burn and the next checkpoint carries it again; retirement. Nothing on LEZ (the role messages that set LEZ's caps and freezes are in reach too). The fix is LEZ's (a LEZ on RISC Zero 3.1) |
+| LEZ's check of private-transaction receipts unsound (LEZ v0.4.0-rc1 and rc3 on risc0-zkvm 3.0.5, GHSA-g6qg-9j8p-7j87; v0.4.0 and v0.4.1 on 3.1.0, GHSA-2hwm-f3w3-mqh4; for Logos to confirm; §5) | a forged receipt delivers the bridge program's `Mint` from a nullifier's actor and writes a burn record from a token's actor, neither through the gate that holds LEZ's mint and burn caps and freezes (`lez/guests/bridge/src/main.rs:185-199`, `:873-880`); it moves what a holder keeps on a public account; it can also write the attestation program's records (§5) | the balances holders keep on public LEZ accounts; wrapped supply above escrow, without bound on LEZ; a forged burn record is LEZ state, so an honest checkpoint carries it and its release pays out of escrow, token by token; the shortfall falls on late redeemers. What happens to each in-flight position, and why no failsafe meets Security #9 here: [`security/lez-receipt-unsound.md`](security/lez-receipt-unsound.md) (the Ethereum side shown by `vault/test/LezReceiptUnsound.t.sol`, the LEZ side by `lez/harness/tests/receipt_unsound.rs`) | on Ethereum only: the release caps; the release and checkpoint freezes while renewed; `revokeFrom` inside the window, at the freeze authority's judgement (the checkpoint is true to LEZ's state, so the wait and the watchers do not refuse it), which only delays: LEZ's burn tree keeps the forged burn and the next checkpoint carries it again; retirement. Nothing on LEZ (the role messages that set LEZ's caps and freezes are in reach too). The fix is LEZ's (a LEZ on RISC Zero 3.2.0; no release has it yet) |
 | A bug in Ferrata's guests | depends on the bug | depends | release freeze and `revokeFrom` ([`bridge.md`](design/bridge.md) §14) |
 | A bug in the vault | depends; no upgrade | depends | freezes, retirement; caps |
 | A wrong checkpoint not revoked within 7 days | the vault halts for good | every position not yet released | caps bound what the error itself released |

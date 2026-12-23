@@ -5,12 +5,12 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use alloy::{primitives::Address, signers::local::PrivateKeySigner};
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 
 use crate::alert::{Alerts, Level};
 use crate::chain::Chain;
 use crate::daemon::{self, Config};
-use crate::node::{NodeSource, H32};
+use crate::node::{Founding, NodeSource, H32};
 
 #[derive(clap::Args, Clone, Debug)]
 pub struct RunArgs {
@@ -83,6 +83,12 @@ pub struct RunArgs {
     /// Rule (B): the channel id, to audit the attestors' published final-tier messages and certificates.
     #[arg(long)]
     pub channel_id: Option<H32>,
+    /// Also accept the committee the vault was deployed with, for a vault that keeps it while the channel's key set
+    /// grows (ADR 0068): the deployment's identity file (its `tip` and `channel`), which must give the vault's own
+    /// `genesisState`. A candidate that names it is still cancelled once the channel has dropped one of its keys or
+    /// changed its posting timeframe. Without this option a candidate must name the channel's live key set.
+    #[arg(long, value_name = "IDENTITY_JSON")]
+    pub founding_committee: Option<PathBuf>,
     /// With --send-via logos: seconds a transaction may stay unmined before the poll gives up on it (alerted;
     /// retried). A plain transaction is never waited for inside a poll: it is looked at again at every poll and
     /// replaced at its nonce (both fees 12.5% higher, or the node's estimate) once unmined for 24 s.
@@ -169,6 +175,21 @@ pub async fn run(a: RunArgs, stop: Option<tokio::sync::watch::Receiver<bool>>) -
         });
         chain.me = Some(from);
     }
+    let founding = match &a.founding_committee {
+        None => None,
+        Some(p) => {
+            let f = Founding::from_identity(&std::fs::read(p).with_context(|| format!("reading {}", p.display()))?)
+                .with_context(|| p.display().to_string())?;
+            let genesis = chain.genesis_state().await?;
+            ensure!(
+                f.genesis_state == genesis,
+                "{}: its keys give the checkpoint state {}, and this vault was deployed with {genesis}",
+                p.display(),
+                f.genesis_state
+            );
+            Some(f.key_set)
+        }
+    };
     let alerts = Alerts {
         log: a.alert_log.clone(),
         cmd: a.alert_cmd.clone(),
@@ -194,6 +215,7 @@ pub async fn run(a: RunArgs, stop: Option<tokio::sync::watch::Receiver<bool>>) -
         stall_pause_after: a.stall_pause_after,
         dry_run: a.dry_run,
         channel_id: a.channel_id,
+        founding,
         chain_id,
     };
     daemon::run_with(cfg, chain, alerts, stop).await

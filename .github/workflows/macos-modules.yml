@@ -28,23 +28,34 @@ concurrency:
 permissions:
   contents: read
 
+# vault/foundry.toml keeps forge offline; a fresh runner has no solc 0.8.26 yet, so forge may fetch that one compiler (as
+# in ci.yml): the devnets of the bridge, monitor and relayer modules build the vault themselves.
+env:
+  FOUNDRY_OFFLINE: "false"
+
 jobs:
   at-work:
     name: at-work (${{ matrix.group }})
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 350
     strategy:
       fail-fast: false # each module's result on its own
+      # Two images (both arm64), so that four jobs do not wait for one queue: on 22 December three of the four waited 36 to
+      # 41 minutes for a macos-15 machine and were cancelled without having started. macos.yml's own job is on macos-15.
       matrix:
         include:
           - group: attest-bridge
+            os: macos-15
             modules: ferrata_attest_module ferrata_bridge_module
             bridge_e2e: "1" # and the bridge module against the mini-app's devnet: imports, claims, burns, releases
           - group: attestor-monitor
+            os: macos-26
             modules: ferrata_attestor_module ferrata_monitor_module
           - group: updater
+            os: macos-26
             modules: ferrata_updater_module
           - group: relayer
+            os: macos-15
             modules: ferrata_relayer_module
     env:
       CARGO_BUILD_JOBS: "3"

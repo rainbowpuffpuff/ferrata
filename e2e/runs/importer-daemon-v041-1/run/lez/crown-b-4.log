@@ -1,0 +1,6 @@
+[crown-b] crown STAND-IN: vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516, configId 0x1af803d4fac634011bda871f518bdcb282eb3d5c1bc9943b9e8255ed719d4845, instance 0xb3bd7fedbcd21d4776ed27e47bdfa6d56d0154b5654872fd2b31b8f1622e6215
+[crown-b] stage 4 finality update (block 261) Open (step 1)          applied        gas   1997088 block 1074 +  3.2s 5a9f3d6ad0e7480d27c29352b3aafc24b01a29040ede2b8cd0b2fc928245be5d
+[crown-b] stage 4 finality update (block 261) Miller (step 2)        applied        gas   3305354 block 1076 +  4.9s 04ed16a06c0e67dc5d116815de4f6a4904728db58bf073bbdc04afb107da889c
+[crown-b] stage 4 finality update (block 261) Finish (step 3)        applied        gas   3721143 block 1078 +  6.0s 7874f085f9b5623864d849444578600614ea15c7654bb7f4593a47c45423963f
+[crown-b] stage 4: header(id, 11845952) of block 261 recorded (--updates-only: no bridge call)
+[crown-b] blocks 24..=1079 (T1 0x37ca88937d2c036fc1d8500813d05a20f883d383c9ac0e985ed6e4b80104a9c3); 0 burn note(s) written to <scratch>/work/notes-4.json

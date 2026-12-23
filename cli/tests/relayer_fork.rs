@@ -179,7 +179,8 @@ async fn relayer_on_a_sepolia_fork_with_crown_live_1_proofs() -> Result<()> {
             .context("starting anvil")?,
     );
     let url = format!("http://127.0.0.1:{port}");
-    let p = eth::provider(&url)?;
+    // Longer than eth::RPC_TIMEOUT: a fork reads each account it has not seen from the public endpoint before it answers.
+    let p = eth::provider_with_timeout(&url, Duration::from_secs(180))?;
     let mut up = false;
     for _ in 0..120 {
         if p.get_block_number().await.is_ok() {

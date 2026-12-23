@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # web/depositor: the full browser test of the deposit page.
 #
-#   bash web/depositor/test/run.sh
+#   bash web/depositor/test/run.sh             the page's cases with a stand-in wallet (below)
+#   bash web/depositor/test/run.sh metamask    the page with the real MetaMask extension (metamask_test.py)
 #
 # Starts a local anvil (chain id 11155111, port 18645, loopback only), builds the vault once, deploys
 # script/WebDepositorLocal.s.sol (the CLI e2e vault plus two registered test tokens, an ERC-20 and a
@@ -12,11 +13,22 @@
 # web/depositor/results/anvil-<date>.png. Exits non-zero on any failure; anvil and the server are stopped on
 # exit. No network request leaves this machine: foundry talks only to the loopback anvil, the browser only to
 # the loopback server, and the page only to the injected wallet.
+#
+# With `metamask`: MetaMask's own release for Chrome, unpacked from METAMASK_ZIP or downloaded once from its GitHub
+# release (the only request that leaves this machine) into METAMASK_DIR (default web/depositor/test/.metamask, ignored by
+# git), its SHA-256 checked either way. anvil runs with chain id 31337 and accounts of another phrase, so that it holds no
+# key of the wallet's account; that account is given 10 test ETH and the test tokens.
 set -euo pipefail
+
+MODE="${1:-stand-in}"
+case "$MODE" in stand-in|metamask) ;; *) echo "usage: run.sh [metamask]" >&2; exit 2;; esac
+METAMASK_VERSION=13.61.1
+METAMASK_SHA256=8ca334c5d086f2b269c7f7f820b90ce631282d1074780127b0a06c673f3b3d1c
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 PORT=18645
 CHAIN_ID=11155111
+[ "$MODE" = stand-in ] || CHAIN_ID=31337
 RPC="http://127.0.0.1:$PORT"
 PAGE_PORT=18646
 RESULTS="$ROOT/web/depositor/results"
@@ -33,8 +45,23 @@ python3 -c 'from playwright.sync_api import sync_playwright' 2>/dev/null \
 
 mkdir -p "$RESULTS"
 
+ANVIL_ARGS=()
+if [ "$MODE" = metamask ]; then
+  command -v cast >/dev/null || { echo "cast (foundry) is not in PATH" >&2; exit 1; }
+  ANVIL_ARGS=(--mnemonic "legal winner thank year wave sausage worth useful legal winner thank yellow") # BIP-39's own test phrase
+  MM="${METAMASK_DIR:-$ROOT/web/depositor/test/.metamask}"
+  mkdir -p "$MM"
+  ZIP="${METAMASK_ZIP:-$MM/metamask-chrome-$METAMASK_VERSION.zip}"
+  [ -f "$ZIP" ] || curl -fsSL -o "$ZIP" \
+    "https://github.com/MetaMask/metamask-extension/releases/download/v$METAMASK_VERSION/metamask-chrome-$METAMASK_VERSION.zip"
+  echo "$METAMASK_SHA256  $ZIP" | sha256sum --check --quiet - || { echo "$ZIP is not MetaMask $METAMASK_VERSION's release" >&2; exit 1; }
+  rm -rf "$MM/extension"; mkdir "$MM/extension"
+  python3 -I -m zipfile -e "$ZIP" "$MM/extension/"
+  echo "MetaMask $METAMASK_VERSION: its GitHub release for Chrome, SHA-256 $METAMASK_SHA256"
+fi
+
 # ---- anvil, local only; the code-size limit is the one the CLI's e2e test uses (the linked vault is large)
-anvil --port "$PORT" --chain-id "$CHAIN_ID" --code-size-limit 100000 >"$ANVIL_LOG" 2>&1 &
+anvil --port "$PORT" --chain-id "$CHAIN_ID" --code-size-limit 100000 "${ANVIL_ARGS[@]}" >"$ANVIL_LOG" 2>&1 &
 ANVIL_PID=$!
 SERVE_PID=""
 cleanup() {
@@ -52,7 +79,7 @@ try:
 except Exception:
     print("MISSING")'; }
 for _ in $(seq 1 100); do
-  if [ "$(jfield '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}')" = "0xaa36a7" ]; then
+  if [ "$(jfield '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}')" = "$(printf '0x%x' "$CHAIN_ID")" ]; then
     break
   fi
   sleep 0.2
@@ -62,6 +89,11 @@ echo "anvil: chain id $CHAIN_ID on $RPC"
 ACCOUNTS="$(jfield '{"jsonrpc":"2.0","id":1,"method":"eth_accounts","params":[]}')"
 SENDER="$(printf '%s' "$ACCOUNTS" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])')"
 DEPOSITOR="$(printf '%s' "$ACCOUNTS" | python3 -c 'import json,sys; print(json.load(sys.stdin)[1])')"
+if [ "$MODE" = metamask ]; then
+  DEPOSITOR=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 # the first account of the phrase MetaMask imports (metamask.py)
+  [ "$(jfield "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"anvil_setBalance\",\"params\":[\"$DEPOSITOR\",\"0x8ac7230489e80000\"]}")" = null ] \
+    || { echo "anvil did not set the wallet's balance" >&2; exit 1; }
+fi
 echo "anvil: deployer $SENDER, the browser's wallet account $DEPOSITOR"
 
 # ---- the vault: build once, then deploy the CLI e2e vault plus the registered test token
@@ -97,9 +129,18 @@ echo "serve.py: $(head -1 "$SERVE_LOG")"
 
 # ---- the browser test
 echo
+if [ "$MODE" = metamask ]; then
+  RECORD="$RESULTS/metamask-$DATE.txt"
+  FERRATA_RPC="$RPC" FERRATA_VAULT="$VAULT" FERRATA_TOKEN="$TOKEN" FERRATA_PAGE_URL="$PAGE_URL" FERRATA_RECORD_DATE="$DATE" \
+    FERRATA_METAMASK="$MM/extension" FERRATA_METAMASK_PROFILE="$MM/profile" \
+    FERRATA_METAMASK_RELEASE="MetaMask $METAMASK_VERSION, its GitHub release for Chrome, SHA-256 $METAMASK_SHA256" \
+    python3 "$ROOT/web/depositor/test/metamask_test.py"
+  rm -rf "$MM/profile"
+else
 FERRATA_RPC="$RPC" FERRATA_VAULT="$VAULT" FERRATA_TOKEN="$TOKEN" FERRATA_TETHER="$TETHER" FERRATA_ACCOUNT="$DEPOSITOR" \
   FERRATA_PAGE_URL="$PAGE_URL" FERRATA_RECORD_DATE="$DATE" \
   python3 "$ROOT/web/depositor/test/depositor_test.py"
+fi
 
 # ---- keep the scratch logs only when something failed
 rm -f "$ANVIL_LOG" "$DEPLOY_LOG" "$RESULTS/build-$PORT.log" "$SERVE_LOG"

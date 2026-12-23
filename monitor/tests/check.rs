@@ -6,10 +6,10 @@ use attestor_core::{key_set_hash, sign_certificate, Deployment, FinalTip, Signed
 use ed25519_dalek::SigningKey;
 use ferrata_monitor::check::Candidate as Cand;
 use ferrata_monitor::check::{
-    attested_by, audit_attestations, audit_finalized, evaluate, AttestationFinding, Candidate, Policy, Reason, Rule,
-    Verdict,
+    attested_by, audit_attestations, audit_finalized, evaluate, evaluate_with, AttestationFinding, Candidate, Policy,
+    Reason, Rule, Verdict,
 };
-use ferrata_monitor::node::{threshold, KeySet, NodeView, TipState, H32};
+use ferrata_monitor::node::{threshold, Founding, KeySet, NodeView, TipState, H32};
 use ferrata_monitor::store::{Status, Store, Tracked};
 
 fn hb(tag: &str, i: u64) -> H32 {
@@ -140,6 +140,80 @@ fn key_set_not_live_is_cancelled_under_both_rules() {
     assert_eq!(evaluate(&B, &cand(12, hb("block", 12), 4, 3, T0), &[r], T0), Verdict::Pass);
 }
 
+/// A vault that keeps its founding committee (ADR 0068), as ours on LEZ's public testnet, whose channel grew from the
+/// vault's four keys to six: judged by the live set alone, every honest checkpoint of that vault is cancelled.
+#[test]
+fn a_kept_founding_committee_is_accepted_only_while_the_channel_has_all_of_it() {
+    let founding = KeySet { from_block: 0, keys: keys(4), posting_timeframe: 900 };
+    let with = |c: &Candidate, v: &NodeView| evaluate_with(&A, Some(&founding), c, std::slice::from_ref(v), T0);
+    let live = |keys: Vec<H32>, posting_timeframe: u32| {
+        let mut v = node("n1", 20);
+        v.key_sets = vec![KeySet { from_block: 0, keys, posting_timeframe }];
+        v
+    };
+    let grown = live(keys(6), 900);
+    let c = cand(10, hb("block", 10), 4, 3, T0);
+
+    assert!(matches!(
+        evaluate(&A, &c, std::slice::from_ref(&grown), T0),
+        Verdict::Cancel { reason: Reason::KeySetNotLive { live_n: 6, live_t: 4, candidate_n: 4, candidate_t: 3, .. } }
+    ));
+    assert!(audit_finalized(None, &c, std::slice::from_ref(&grown), T0).is_some());
+    assert_eq!(with(&c, &grown), Verdict::Pass);
+    assert_eq!(audit_finalized(Some(&founding), &c, std::slice::from_ref(&grown), T0), None);
+
+    // The live committee stays acceptable; a third one, and another block at the tip, do not become so.
+    assert_eq!(with(&cand(10, hb("block", 10), 6, 4, T0), &grown), Verdict::Pass);
+    assert!(matches!(
+        with(&cand(10, hb("block", 10), 5, 4, T0), &grown),
+        Verdict::Cancel { reason: Reason::KeySetNotLive { .. } }
+    ));
+    assert!(matches!(
+        with(&cand(10, hb("forged", 10), 4, 3, T0), &grown),
+        Verdict::Cancel { reason: Reason::TipConflict { .. } }
+    ));
+
+    // A founding key the channel dropped ends it, also when another key took its place (n and t are then unchanged).
+    let mut fewer = keys(6);
+    let gone = fewer.remove(2);
+    let mut replaced = keys(4);
+    replaced[2] = keys(6)[5];
+    for v in [live(fewer, 900), live(replaced, 900)] {
+        assert!(matches!(
+            with(&c, &v),
+            Verdict::Cancel { reason: Reason::FoundingKeyNotLive { key, .. } } if key == gone
+        ));
+        assert!(audit_finalized(Some(&founding), &c, std::slice::from_ref(&v), T0).is_some());
+        // One such node among several is enough.
+        assert!(matches!(evaluate_with(&A, Some(&founding), &c, &[grown.clone(), v], T0), Verdict::Cancel { .. }));
+    }
+    assert!(matches!(
+        with(&c, &live(keys(6), 300)),
+        Verdict::Cancel { reason: Reason::FoundingTimeframeNotLive { live: 300, founding: 900, .. } }
+    ));
+}
+
+/// The vault binds its founding keys in `genesisState`: the identity file of the public testnet's deployment gives the
+/// state that vault was deployed with (`params-A.json`; read back from Sepolia by the run), and no other key set does.
+#[test]
+fn the_public_vaults_identity_file_gives_its_genesis_state() {
+    let params = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../e2e/runs/testnet041-bridge-1/params");
+    let identity = std::fs::read_to_string(params.join("identity.json")).unwrap();
+    let deployed: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(params.join("params-A.json")).unwrap()).unwrap();
+    let genesis: H32 = deployed["genesisState"].as_str().unwrap().parse().unwrap();
+
+    let f = Founding::from_identity(identity.as_bytes()).unwrap();
+    assert_eq!(f.genesis_state, genesis);
+    assert_eq!((f.key_set.n(), f.key_set.t(), f.key_set.posting_timeframe), (4, 3, 900));
+
+    let first = f.key_set.keys[0].to_string();
+    let other = identity.replacen(&first, &H32([7; 32]).to_string(), 1);
+    assert_ne!(other, identity);
+    assert_ne!(Founding::from_identity(other.as_bytes()).unwrap().genesis_state, genesis);
+    assert!(Founding::from_identity(b"{}").is_err());
+}
+
 #[test]
 fn a_tip_must_be_final_by_delta_g() {
     let v = node("n1", 20);
@@ -201,13 +275,13 @@ fn several_nodes_must_all_agree() {
 #[test]
 fn a_finalised_wrong_checkpoint_is_reported_for_revocation() {
     let v = node("n1", 20);
-    assert_eq!(audit_finalized(&cand(10, hb("block", 10), 4, 3, T0), std::slice::from_ref(&v), T0), None);
+    assert_eq!(audit_finalized(None, &cand(10, hb("block", 10), 4, 3, T0), std::slice::from_ref(&v), T0), None);
     assert!(matches!(
-        audit_finalized(&cand(10, hb("forged", 10), 4, 3, T0), std::slice::from_ref(&v), T0),
+        audit_finalized(None, &cand(10, hb("forged", 10), 4, 3, T0), std::slice::from_ref(&v), T0),
         Some(Reason::TipConflict { .. })
     ));
     assert!(matches!(
-        audit_finalized(&cand(40, hb("block", 40), 4, 3, T0), &[v], T0),
+        audit_finalized(None, &cand(40, hb("block", 40), 4, 3, T0), &[v], T0),
         Some(Reason::TipNotFinal { .. })
     ));
 }
@@ -445,7 +519,7 @@ fn the_live_round_trips_attestation_and_checkpoint() {
     };
     assert_eq!((c.tip_id, c.tip_hash, c.n, c.t), (tip_id, tip_hash, 1, 1));
     assert_eq!(evaluate(&B, &c, std::slice::from_ref(&view), T0), Verdict::Pass);
-    assert_eq!(audit_finalized(&c, std::slice::from_ref(&view), T0), None);
+    assert_eq!(audit_finalized(None, &c, std::slice::from_ref(&view), T0), None);
 
     // One flipped byte in the certificate, the signature or the signed tip, and the audit refuses it.
     for (at, want) in [(64usize, "badCertificate"), (200, "badSignature"), (140, "badSignature")] {

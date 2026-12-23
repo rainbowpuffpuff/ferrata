@@ -1,0 +1,14 @@
+{
+ "artifact": "attest-v0.4.0-build",
+ "built": {
+  "attempt": "1",
+  "commit": "a8f790ec51284eb2dd7d2fd7d38be977e8c62288",
+  "job": "sequencer-attest-v040",
+  "ref": "refs/heads/main",
+  "run": "51133187817",
+  "time": "2026-12-22T18:50:22Z"
+ },
+ "bytes": 148602880,
+ "key": "attest-v0.4.0-build-31ce62ecf5ec8cb1a4810af5609668825337b31a6a54133aef4a28b2c6b362b0",
+ "sha256": "eadc2c3e7d9b2e01e3c51955357f62669518b29959a9698c14e6a767b4d68291"
+}

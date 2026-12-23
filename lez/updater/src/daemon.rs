@@ -82,6 +82,9 @@ impl Ledger for MachineClock {
     fn messages_to(&self, root: Actor, after: u64) -> Result<Option<(Vec<Vec<u8>>, u64)>> {
         self.0.messages_to(root, after)
     }
+    fn messages_ahead(&self, root: Actor) -> Result<Vec<Vec<u8>>> {
+        self.0.messages_ahead(root)
+    }
 }
 
 /// A path of the configuration, relative to its file's directory `base`.

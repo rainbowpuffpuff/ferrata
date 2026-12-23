@@ -507,6 +507,22 @@ impl Live {
         Ok(receipts)
     }
 
+    /// The blocks the sequencer has published after the follower's last one (with `wait_final`, those not final on
+    /// Bedrock yet), at most [`span::MAX_SPAN`] of them: read, not checked or applied.
+    pub async fn blocks_ahead(&self) -> Result<Vec<common::block::Block>> {
+        use sequencer_service_rpc::RpcClient as _;
+        let (first, head) = (self.follower.height() + 1, self.head().await?);
+        if head < first {
+            return Ok(Vec::new());
+        }
+        let last = head.min(self.follower.height() + span::MAX_SPAN);
+        self.wallet
+            .client()
+            .get_block_range(first, last)
+            .await
+            .map_err(|e| anyhow::anyhow!("getBlockRange {first}..={last}: {e}"))
+    }
+
     pub fn set_gas_limit(&mut self, gas_limit: u64) {
         let mut config = self.wallet.config().clone();
         config.gas_limit = gas_limit;

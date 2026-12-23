@@ -1,0 +1,6 @@
+ferrata-relayer ea2baaab6dfccf13696af04cf3a1c074bf8659b14cb01b43cf2d98391810768e
+nproc 20
+MemTotal:       131598596 kB
+import-every 900
+poll-secs 12
+minutes 135

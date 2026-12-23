@@ -1,0 +1,141 @@
+{
+ "root": "0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944",
+ "checks": [
+  {
+   "check": "the instance's checkpoint: ok, three https providers of three operators agree and are counted, at slot 11,824,448",
+   "ok": true,
+   "got": {
+    "verdict": "ok",
+    "ok": true,
+    "agreeing": 3,
+    "needed": 3,
+    "slot": 11824448,
+    "providers": [
+     [
+      "lodestar",
+      "agrees",
+      true,
+      11824448
+     ],
+     [
+      "nimbus-unstable",
+      "agrees",
+      false,
+      11824448
+     ],
+     [
+      "publicnode",
+      "agrees",
+      true,
+      11824448
+     ],
+     [
+      "ethpandaops",
+      "agrees",
+      true,
+      11824448
+     ]
+    ]
+   }
+  },
+  {
+   "check": "the module's built-in providers alone do not reach the quorum of three",
+   "ok": true,
+   "got": {
+    "verdict": "failed",
+    "ok": true,
+    "agreeing": 1,
+    "needed": 3,
+    "slot": 11824448,
+    "providers": [
+     [
+      "lodestar",
+      "agrees",
+      true,
+      11824448
+     ],
+     [
+      "nimbus-unstable",
+      "agrees",
+      false,
+      11824448
+     ]
+    ]
+   }
+  },
+  {
+   "check": "another root is refused",
+   "ok": true,
+   "got": {
+    "verdict": "failed",
+    "ok": true,
+    "agreeing": 0,
+    "needed": 3,
+    "slot": null,
+    "providers": [
+     [
+      "lodestar",
+      "disagrees",
+      false,
+      null
+     ],
+     [
+      "nimbus-unstable",
+      "disagrees",
+      false,
+      null
+     ],
+     [
+      "publicnode",
+      "disagrees",
+      false,
+      null
+     ],
+     [
+      "ethpandaops",
+      "disagrees",
+      false,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "check": "the right root under another chain's genesis_validators_root is refused",
+   "ok": true,
+   "got": {
+    "verdict": "failed",
+    "ok": true,
+    "agreeing": 0,
+    "needed": 3,
+    "slot": null,
+    "providers": [
+     [
+      "lodestar",
+      "disagrees",
+      false,
+      11824448
+     ],
+     [
+      "nimbus-unstable",
+      "disagrees",
+      false,
+      11824448
+     ],
+     [
+      "publicnode",
+      "disagrees",
+      false,
+      11824448
+     ],
+     [
+      "ethpandaops",
+      "disagrees",
+      false,
+      11824448
+     ]
+    ]
+   }
+  }
+ ]
+}

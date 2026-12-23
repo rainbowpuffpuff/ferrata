@@ -1,0 +1,9 @@
+{"capture":1,"steps":[{"step":"bridge Init (pairing: configId in the vault's slot 2)","status":"applied","block":"66"},{"step":"bridge Register ETH (registry entry, schedules 0 and 1, leaf count)","status":"applied","block":"68"}]}
+{"capture":2,"steps":[]}
+{"capture":3,"steps":[]}
+{"capture":4,"steps":[]}
+{"capture":5,"steps":[]}
+{"capture":6,"steps":[]}
+{"capture":7,"steps":[]}
+{"capture":8,"steps":[]}
+{"capture":9,"steps":[]}

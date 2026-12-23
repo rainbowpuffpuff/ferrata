@@ -177,6 +177,7 @@ def _row(root: Path, row_id: str, status: str | None = None, evidence: str | Non
     cells[names.index("Evidence")] = evidence if evidence is not None else cells[names.index("Evidence")]
     lines[where] = "| " + " | ".join(cells) + " |"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _with_counts_sentence(root, _sentence(_statuses(root)))
 
 
 def _copy_into(root: Path, rel: str) -> None:
@@ -208,11 +209,15 @@ def _sentence(counts: dict[str, int], total: int | None = None, drop: str | None
 
 
 def _copy_cited(root: Path) -> None:
-    """Every repository path the page cites (backticked, or a relative link from docs/), so that the copy's recorded
-    runs and commands find what they name, as in the tree."""
+    """Every repository path the page cites (backticked, in a backticked command, or a relative link from docs/), so that
+    the copy's recorded runs and commands find what they name, as in the tree; and what the model of CI's jobs reads,
+    which the tested rows need."""
     import re as _re
+    for rel in (".github/workflows", "justfile", "scripts/ci"):
+        _copy_into(root, rel)
     text = (root / c41.PORT_DOC).read_text(encoding="utf-8")
-    for token in set(_re.findall(r"`([^`\s]+/[^`\s]*)`", text)) | {
+    words = {w for command in _re.findall(r"`([^`\n]+)`", text) for w in command.split() if "/" in w and w[0] not in "/-"}
+    for token in words | {
             str((Path("docs") / link).as_posix()) for link in _re.findall(r"\]\((\.\./[^)#\s]+)", text)}:
         rel = Path(token)
         try:
@@ -227,12 +232,13 @@ def _copy_cited(root: Path) -> None:
 
 
 def _with_counts_sentence(root: Path, sentence: str) -> None:
-    """Put a counts sentence after the page's **Status of paragraph, where port-v0.4.0.md carries its own."""
+    """Put a counts sentence in place of the page's own."""
+    import re as _re
     path = root / c41.PORT_DOC
-    lines = path.read_text(encoding="utf-8").splitlines()
-    at = next(i for i, l in enumerate(lines) if l.endswith("**")) + 1
-    lines.insert(at, sentence)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    text, n = _re.subn(r"Of the \d+ rows,.*?\.(?=\s)", lambda _: sentence, path.read_text(encoding="utf-8"), count=1, flags=_re.S)
+    if n != 1:
+        raise AssertionError(f"{c41.PORT_DOC}: no counts sentence")
+    path.write_text(text, encoding="utf-8")
 
 
 class CatalogueTamperTests(unittest.TestCase):
@@ -296,12 +302,13 @@ class CatalogueTamperTests(unittest.TestCase):
         self.assertEqual(self.run_on(self.tmp).status, "PASS")
 
     def test_a_tested_row_whose_command_path_is_missing(self):
+        (self.tmp / "scripts/test_lez041_decode.py").unlink()
         _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_lez041_decode.py`")
         self.assert_fails("S2: command path 'scripts/test_lez041_decode.py' does not exist under the repository root")
 
     def test_a_tested_row_needs_a_test_gating_ci_runs_on_v041(self):
         # The test exists, but no CI job of the copy runs it (the copy has no workflows): not tested on v0.4.1.
-        _copy_into(self.tmp, "scripts/test_lez041_decode.py")
+        shutil.rmtree(self.tmp / ".github")
         _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_lez041_decode.py`")
         self.assert_fails("S2: tested on v0.4.1, but no cited test is run on v0.4.1 by an unguarded on-change CI job")
 
@@ -330,11 +337,13 @@ class CatalogueTamperTests(unittest.TestCase):
         self.assert_fails("neither the command nor its environment selects LEZ v0.4.1")
 
     def test_a_command_only_a_continue_on_error_v041_job_runs_does_not_make_a_row_tested(self):
-        # Only the continue-on-error sequencer-zone-v041 job runs check_zone_v040.py with --tag v0.4.1; the
-        # unguarded sequencer-zone-v040 job that runs the same script does so on a v0.4.0 record, without the
-        # flag. Citing the v0.4.1 form must not borrow the v0.4.0 job (and the v0.4.1 one does not gate).
+        # Only sequencer-zone-v041 runs check_zone_v040.py with --tag v0.4.1; the sequencer-zone-v040 job that runs
+        # the same script does so on a v0.4.0 record, without the flag. With the v0.4.1 job made informational here
+        # (it gates since 23 December 2026), citing the v0.4.1 form must not borrow the v0.4.0 job.
         for rel in ("checkpoint/attestor/check_zone_v040.py", ".github/workflows", "justfile", "scripts/ci"):
             _copy_into(self.tmp, rel)
+        _replace(self.tmp / ".github/workflows/sequencer.yml", "\n  sequencer-zone-v041:\n    runs-on: ubuntu-latest\n",
+                 "\n  sequencer-zone-v041:\n    runs-on: ubuntu-latest\n    continue-on-error: true\n")
         record = self.tmp / "e2e/runs/ci-zone-v041"
         record.mkdir(parents=True)
         (record / "record").write_text("the run record the citation names", encoding="utf-8")

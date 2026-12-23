@@ -2,9 +2,11 @@
 """The watcher's view of this zone for `monitor run --node cmd:ferrata-bridge-nodeview` (monitor/README.md, "The node
 view"): one JSON document per call with
   finalHeight, finalBlocks  every LEZ block final on Bedrock from the configuration's T0 (identity.json) up, id -> hash;
-  keySets                   the channel's live key set (the node's /channel/0101..01: accredited keys, posting timeframe).
-`states` and `attestations` are left out (monitor then skips those checks). The sequencer's and the node's own answers
-on loopback. Standard library only.
+  keySets                   the channel's live key set (the node's /channel/<FERRATA_NODEVIEW_CHANNEL>, by default
+                            0101..01, this zone's: accredited keys, posting timeframe).
+`states` and `attestations` are left out (monitor then skips those checks). The sequencer's and the node's own answers,
+on loopback here; another zone's sequencer (LEZ's public testnet, for one) is read at most one request per
+FERRATA_NODEVIEW_PACE seconds (default 0: no pause). Standard library only.
 
 Final blocks' hashes are cached (FERRATA_NODEVIEW_CACHE), and the cache is checked against the chain at every call (an
 independent review of the monitor, 30 November 2026, M2: a cached height ended the search with its old hash, never read
@@ -14,11 +16,14 @@ history the configuration was made on), and it holds a hash chain from T0 (each 
 hash is checked against the one cached below it), so one block read again vouches for every cached block below it. At
 each call:
   - block T0 must still have identity.json's hash and be final, or there is no view (another history: Blind);
-  - the newest final block F is found on the chain itself: one by one down from the head (final blocks lag it by a few),
-    and when none of the SEARCH below the head is final (a finality outage) by bisection between T0 and those (the final
-    tier is a prefix of the chain);
+  - the newest final block F is found on the chain itself, upward from a block known final in this call: the cached
+    top block, read again, when it is at or below the head, still final and still has its cached hash; else T0. From
+    there 1, 2, 4, ... blocks up until one is not final or the head is passed, then bisection (the final tier is a prefix
+    of the chain). A cached top read again does not vouch for anything it no longer matches: then the search starts at
+    T0. (Until 22 December 2026 the search went one by one down from the head, up to 300 blocks, which assumed final
+    blocks lag the head by a few: on LEZ's public testnet they lag it by 300 to 600, so each call read over 300 blocks.)
   - cached blocks above F are dropped (a head or a final tier that went back), and the newest cached block left is read
-    again: another hash cuts the cache at the last block that still matches (found by bisection; above a changed block
+    again (unless the search above just did): another hash cuts the cache at the last block that still matches (found by bisection; above a changed block
     none matches);
   - the blocks from there to F are read and checked (final, each following the one below); past FERRATA_NODEVIEW_BUDGET
     seconds (a rebuild) the cache is saved as far as it got and there is no view yet.
@@ -39,9 +44,10 @@ IDENTITY = os.environ.get("FERRATA_BRIDGE_IDENTITY", "/var/lib/ferrata/bridge/id
 CACHE = os.environ.get("FERRATA_NODEVIEW_CACHE", os.path.join(os.environ.get("HOME", "."), "nodeview-cache.json"))
 # Seconds one call may spend on reading blocks: under the watcher unit's --command-timeout of 30.
 BUDGET_S = float(os.environ.get("FERRATA_NODEVIEW_BUDGET") or 20)
-CHANNEL = "01" * 32
+CHANNEL = (os.environ.get("FERRATA_NODEVIEW_CHANNEL") or "01" * 32).lower().removeprefix("0x")
+PACE_S = float(os.environ.get("FERRATA_NODEVIEW_PACE") or 0)
 FINALIZED = 2  # common::block::BedrockStatus: 0 Pending, 1 Safe, 2 Finalized (the block's last byte)
-SEARCH = 300
+_last = [0.0]
 
 
 class NoView(Exception):
@@ -49,6 +55,10 @@ class NoView(Exception):
 
 
 def rpc(method, params):
+    wait = _last[0] + PACE_S - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last[0] = time.monotonic()
     q = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     req = urllib.request.Request(RPC, data=q, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=10) as r:
@@ -99,22 +109,29 @@ def final_tier():
         raise NoView(f"block {t0} (T0) has hash {h}, not identity.json's {t0_hash}: the zone is on another history")
     if not final:
         raise NoView(f"block {t0} (T0) is not final")
-    newest, floor = None, max(t0, head - SEARCH + 1)
-    for i in range(head, floor - 1, -1):
-        if block(i)[2]:
-            newest = i
-            break
-    if newest is None:  # none final in the search: the newest final block is in [T0, floor - 1], T0 final
-        lo, hi = t0, floor - 1
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if block(mid)[2]:
-                lo = mid
-            else:
-                hi = mid - 1
-        newest = lo
+    lo, checked = t0, None  # lo: a block final in this call; checked: the cached top, read again and matching
+    if cache and max(cache) == t0:
+        checked = t0  # its hash is identity.json's (load_cache), read again above
+    elif cache and max(cache) <= head:
+        top = max(cache)
+        h, _, final = block(top)
+        if final and h == cache[top]:
+            lo, checked = top, top
+    hi, step = head + 1, 1  # hi: the lowest block known not final (head + 1: none known)
+    while lo + step < hi:
+        if block(lo + step)[2]:
+            lo, step = lo + step, step * 2
+        else:
+            hi = lo + step
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if block(mid)[2]:
+            lo = mid
+        else:
+            hi = mid
+    newest = lo
     cache = {k: v for k, v in cache.items() if k <= newest}
-    if cache:
+    if cache and max(cache) != checked:
         top = max(cache)
         if block(top)[0] != cache[top]:
             lo, hi = t0, top  # block lo matches its cached hash (T0, checked above), block hi does not

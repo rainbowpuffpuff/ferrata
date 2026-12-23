@@ -10,8 +10,8 @@ use serde_json::json;
 
 use crate::alert::{Alerts, Level};
 use crate::chain::{Chain, InFlight, Landing, Sent, Start, VaultEvent, REPLACE_AFTER, RESEND_AFTER};
-use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Candidate, Policy, Rule, Verdict};
-use crate::node::{NodeSource, NodeView, H32};
+use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate_with, Candidate, Policy, Rule, Verdict};
+use crate::node::{KeySet, NodeSource, NodeView, H32};
 use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked, Undelivered};
 
 fn wall_secs() -> u64 {
@@ -64,6 +64,8 @@ pub struct Config {
     pub dry_run: bool,
     /// The channel id, for the audit of published attestations (rule (B)); `None` skips it.
     pub channel_id: Option<H32>,
+    /// The committee the vault was deployed with, for a vault that keeps it (ADR 0068); `None`: the live one only.
+    pub founding: Option<KeySet>,
     pub chain_id: u64,
 }
 
@@ -830,10 +832,38 @@ impl Ctx {
         }
         self.watch_stall(&views, now).await?;
         self.audit_attestations(&views, now);
+        self.report_founding_committee(&views, now);
         self.check_pending(&views, now, to).await?;
         self.audit_finalized(&views, now).await?;
         self.drive_in_flight(now).await?;
         Ok(())
+    }
+
+    /// With `--founding-committee`: says once per live key set how it differs from the committee the vault keeps. Added
+    /// keys are a warning; a dropped key or another posting timeframe is critical (every new candidate that names the
+    /// founding committee is then cancelled).
+    fn report_founding_committee(&mut self, views: &[NodeView], now: u64) {
+        let Some(f) = self.cfg.founding.clone() else { return };
+        for v in views {
+            let Some(live) = v.key_sets.last() else { continue };
+            if live.keys == f.keys && live.posting_timeframe == f.posting_timeframe {
+                continue;
+            }
+            let added: Vec<_> = live.keys.iter().filter(|k| !f.keys.contains(k)).collect();
+            let dropped: Vec<_> = f.keys.iter().filter(|k| !live.keys.contains(k)).collect();
+            let kept = dropped.is_empty() && live.posting_timeframe == f.posting_timeframe;
+            self.alert_once(
+                format!("founding-committee:{}:{}", v.node, hex::encode(live.hash())),
+                if kept { Level::Warn } else { Level::Critical },
+                "founding-committee-not-live",
+                now,
+                json!({ "node": v.node, "foundingN": f.n(), "foundingT": f.t(), "liveN": live.n(), "liveT": live.t(),
+                        "added": added, "dropped": dropped, "foundingTimeframe": f.posting_timeframe,
+                        "liveTimeframe": live.posting_timeframe,
+                        "note": if kept { "the vault keeps its founding committee; the channel still has all of it" }
+                                else { "candidates that name the founding committee are cancelled from here on" } }),
+            );
+        }
     }
 
     async fn watch_stall(&mut self, views: &[NodeView], now: u64) -> Result<()> {
@@ -1024,7 +1054,7 @@ impl Ctx {
             }
             let c = t.candidate.clone();
             let deadline = c.deadline(self.policy.turn_seconds);
-            let verdict = evaluate(&self.policy, &c, views, now);
+            let verdict = evaluate_with(&self.policy, self.cfg.founding.as_ref(), &c, views, now);
             let base = json!({ "newState": k, "tipId": c.tip_id, "tipHash": c.tip_hash, "n": c.n, "t": c.t,
                                "submittedAt": c.submitted_at, "deadline": deadline });
             match &verdict {
@@ -1231,7 +1261,7 @@ impl Ctx {
         let todo: Vec<u64> = self.store.to_audit.keys().copied().collect();
         for index in todo {
             let Some(c) = self.store.to_audit.get(&index).cloned() else { continue };
-            let Some(reason) = audit_finalized(&c, views, now) else {
+            let Some(reason) = audit_finalized(self.cfg.founding.as_ref(), &c, views, now) else {
                 self.store.to_audit.remove(&index);
                 self.store.finalized.insert(index, "ok".into());
                 continue;
@@ -1349,7 +1379,7 @@ pub async fn run_with(
         json!({ "vault": vault_label, "rule": rule, "me": me.map(|m| format!("{m:#x}")), "isWatcher": is_watcher,
                 "isFreezeAuthority": is_freeze, "dryRun": cfg.dry_run, "resumed": resumed, "nextBlock": store.next_block,
                 "pendingKnown": store.candidates.values().filter(|t| t.status == Status::Pending).count(),
-                "policy": policy, "nodes": cfg.nodes.iter().map(NodeSource::label).collect::<Vec<_>>(),
+                "policy": policy, "foundingCommittee": cfg.founding, "nodes": cfg.nodes.iter().map(NodeSource::label).collect::<Vec<_>>(),
                 "sendVia": chain.logos.as_ref().map_or_else(
                     || json!("plain"),
                     |r| json!({ "path": "logos", "module": crate::logos_send::TX_SENDER, "from": format!("{:#x}", r.from),

@@ -60,9 +60,10 @@ qualify `lez-040-next` at `7daf3030`. This tree differs from `e267e2c7` in files
 `lez/scripts/lez-select.sh`, which `scripts/ci/lez-harness.sh` runs, changed for macOS, and the testnet host's scripts and
 tests), so no recorded run qualifies it; `python3 -I scripts/verify.py
 lez040-ci-gates` re-evaluates the working tree. The old passes remain valid at their own commits.
-`sequencer-roundtrip-v040` keeps job-level `continue-on-error`; the updater's day1 step and the guests' fidelity step also
-keep their own step-level flags. This is missing current-tree qualification, not a retroactive failure of the
-recorded jobs. The clients' build record the host gate takes is now
+This is missing current-tree qualification, not a retroactive failure of the recorded jobs. (Since: every run of record
+from 21 to 22 December 2026 qualified the tree it was made on, `ci-3ddf5c24` to `ci-f4ec1aac`; `sequencer-roundtrip-v040`,
+the updater's day1 step and the guests' fidelity step, which kept `continue-on-error` until then, passed in each and gate
+since 23 December.) The clients' build record the host gate takes is now
 [`cli/results/v040-box-builds-5/`](../cli/results/v040-box-builds-5/README.md) (built and tested at `64a93fdc`, with
 C-8 and the relayer's C-18 to C-22); `v040-box-builds-4` (at `9ee0aabd`, before C-18 to C-22) and `v040-box-builds-3`
 (before C-8) are kept as history.

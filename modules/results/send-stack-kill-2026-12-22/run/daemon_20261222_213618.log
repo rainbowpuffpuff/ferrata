@@ -1,0 +1,117 @@
+[2026-12-22 21:36:18.364] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
+[2026-12-22 21:36:18.365] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[2026-12-22 21:36:18.402] [out] [capability_module] [2026-12-22 21:36:18.401] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-12-22 21:36:18.402] [info] [logos] Module loaded: capability_module
+[2026-12-22 21:36:18.416] [info] [logos] Module loaded: modules_state
+[2026-12-22 21:36:18.438] [info] [logos] Pushed module snapshot to modules_state
+[2026-12-22 21:36:18.461] [info] [logos] Module loaded: package_manager
+[2026-12-22 21:36:18.497] [info] [logos] [storage_module] StorageModuleImpl: Initializing...
+[2026-12-22 21:36:18.498] [info] [logos] Module loaded: storage_module
+[2026-12-22 21:36:18.515] [info] [logos] Module loaded: package_downloader
+[2026-12-22 21:36:18.532] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:18.533] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+Logosctl daemon started (pid 3429135, instance 80e14ccc170d)
+Daemon state: OUT/session/daemon/state.json
+Local client config: OUT/session/client/config.yaml
+[2026-12-22 21:36:19.284] [warning] [logos] [package_manager] Warning: Package is unsigned: STACK/lgx-eth_rpc_module/logos-eth_rpc_module-module-lib.lgx
+[2026-12-22 21:36:19.849] [warning] [logos] [package_manager] Warning: Package is unsigned: STACK/lgx-fee_module/logos-fee_module-module-lib.lgx
+[2026-12-22 21:36:20.509] [warning] [logos] [package_manager] Warning: Package is unsigned: STACK/lgx-keystore_module/logos-keystore_module-module-lib.lgx
+[2026-12-22 21:36:21.129] [warning] [logos] [package_manager] Warning: Package is unsigned: STACK/lgx-signer_manager_module/logos-signer_manager_module-module-lib.lgx
+[2026-12-22 21:36:21.796] [warning] [logos] [package_manager] Warning: Package is unsigned: STACK/lgx-tx_sender_module/logos-tx_sender_module-module-lib.lgx
+[2026-12-22 21:36:22.364] [warning] [logos] [package_manager] Warning: Package is unsigned: STACK/lgx-evm_signer_cli/logos-evm_signer_cli-module-lib.lgx
+[2026-12-22 21:36:23.674] [warning] [logos] [package_manager] Warning: Package is unsigned: FERRATA_LGX/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+[2026-12-22 21:36:25.052] [warning] [logos] [package_manager] Warning: Package is unsigned: FERRATA_LGX/lgx-ferrata_monitor_module/logos-ferrata_monitor_module-module-lib.lgx
+[2026-12-22 21:36:25.381] [info] [logos] Optional dependency 'keycard_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-22 21:36:25.381] [info] [logos] Optional dependency 'keycard_shell_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-22 21:36:25.381] [info] [logos] Optional dependency 'qr_signer_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-22 21:36:25.381] [info] [logos] Optional dependency 'verified_proxy_module' of 'eth_rpc_module' is not installed; loading without it
+[2026-12-22 21:36:25.409] [info] [logos] Module loaded: keystore_module
+[2026-12-22 21:36:25.444] [info] [logos] Module loaded: eth_rpc_module
+[2026-12-22 21:36:25.477] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:25.478] [info] [logos] Module loaded: signer_manager_module
+[2026-12-22 21:36:25.510] [info] [logos] Module loaded: fee_module
+[2026-12-22 21:36:25.540] [info] [logos] Module loaded: tx_sender_module
+[2026-12-22 21:36:25.547] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:25.549] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_shell_module_80e14ccc170d" -- request for "keycard_shell_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-12-22 21:36:25.581] [info] [logos] Optional dependency 'token_list_module' of 'evm_signer_cli' is not installed; loading without it
+[2026-12-22 21:36:25.606] [info] [logos] Module loaded: evm_signer_cli
+[2026-12-22 21:36:25.608] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:25.681] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:25.691] [info] [logos] Module loaded: ferrata_relayer_module
+[2026-12-22 21:36:25.775] [info] [logos] Module loaded: ferrata_monitor_module
+[2026-12-22 21:36:26.571] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_shell_module"
+[2026-12-22 21:36:26.571] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_module_80e14ccc170d" -- request for "keycard_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-12-22 21:36:27.671] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_module"
+[2026-12-22 21:36:27.671] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_qr_signer_module_80e14ccc170d" -- request for "qr_signer_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-12-22 21:36:28.671] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "qr_signer_module"
+[2026-12-22 21:36:28.772] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:28.895] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:28.958] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:29.018] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:29.169] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:29.169] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"signer_accounts_changed"' still not reachable after 3693 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:29.169] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"sign_progress"' still not reachable after 3693 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:29.169] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"signer_accounts_changed"' still not reachable after 3693 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:29.169] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"sign_progress"' still not reachable after 3693 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:29.169] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"signer_accounts_changed"' still not reachable after 3693 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:29.169] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"sign_progress"' still not reachable after 3692 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:29.226] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:30.309] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:30.323] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:30.329] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:34.715] [critical] [logos] Module process crashed: fee_module
+[2026-12-22 21:36:34.715] [critical] [logos] Module process crashed: ferrata_relayer_module
+[2026-12-22 21:36:34.719] [critical] [logos] Module process crashed: signer_manager_module
+[2026-12-22 21:36:34.720] [critical] [logos] Module process crashed: ferrata_monitor_module
+[2026-12-22 21:36:34.721] [critical] [logos] Module process crashed: keystore_module
+[2026-12-22 21:36:34.731] [warning] [logos] [evm_signer_cli] Warning: LogosAPIConsumer: '"signer_manager_module"::"approval_offered"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-12-22 21:36:34.731] [warning] [logos] [evm_signer_cli] Warning: LogosAPIConsumer: '"signer_manager_module"::"approval_settled"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-12-22 21:36:34.731] [critical] [logos] Module process crashed: eth_rpc_module
+[2026-12-22 21:36:34.731] [critical] [logos] Module process crashed: tx_sender_module
+[2026-12-22 21:36:35.705] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: no listener at "local:logos_signer_manager_module_80e14ccc170d" -- request for "signer_manager_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-12-22 21:36:35.810] [info] [logos] Optional dependency 'verified_proxy_module' of 'eth_rpc_module' is not installed; loading without it
+[2026-12-22 21:36:35.825] [info] [logos] Module loaded: eth_rpc_module
+[2026-12-22 21:36:36.049] [info] [logos] Module loaded: fee_module
+[2026-12-22 21:36:36.403] [info] [logos] Module loaded: keystore_module
+[2026-12-22 21:36:36.693] [info] [logos] Optional dependency 'keycard_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-22 21:36:36.693] [info] [logos] Optional dependency 'keycard_shell_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-22 21:36:36.693] [info] [logos] Optional dependency 'qr_signer_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-22 21:36:36.710] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:36.721] [info] [logos] Module loaded: signer_manager_module
+[2026-12-22 21:36:36.925] [info] [logos] [evm_signer_cli] Info: LogosAPIConsumer: '"signer_manager_module"::"approval_offered"' subscription RE-ARMED (generation 2) after 2202 ms -- events emitted while it was down were not delivered
+[2026-12-22 21:36:36.928] [info] [logos] [evm_signer_cli] Info: LogosAPIConsumer: '"signer_manager_module"::"approval_settled"' subscription RE-ARMED (generation 2) after 2202 ms -- events emitted while it was down were not delivered
+[2026-12-22 21:36:36.928] [warning] [logos] [signer_manager_module] Warning: ModuleProxy: rejecting unauthorized call to "pending" - auth token not recognized
+[2026-12-22 21:36:36.928] [warning] [logos] [evm_signer_cli] Warning: LogosAPIClient: token for "signer_manager_module" rejected by provider; re-exchanging and retrying once
+[2026-12-22 21:36:36.928] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:36.929] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:37.133] [info] [logos] Module loaded: tx_sender_module
+[2026-12-22 21:36:37.149] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:37.160] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_shell_module_80e14ccc170d" -- request for "keycard_shell_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-12-22 21:36:37.590] [info] [logos] Module loaded: ferrata_relayer_module
+[2026-12-22 21:36:38.152] [info] [logos] Module loaded: ferrata_monitor_module
+[2026-12-22 21:36:38.170] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_shell_module"
+[2026-12-22 21:36:38.175] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_module_80e14ccc170d" -- request for "keycard_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-12-22 21:36:39.270] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_module"
+[2026-12-22 21:36:39.270] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_qr_signer_module_80e14ccc170d" -- request for "qr_signer_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-12-22 21:36:40.273] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "qr_signer_module"
+[2026-12-22 21:36:40.508] [info] [logos] [tx_sender_module] tx_sender_module: 2 unsettled nonces carried over from disk
+[2026-12-22 21:36:40.624] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"signer_accounts_changed"' still not reachable after 3915 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:40.624] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"sign_progress"' still not reachable after 3915 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:40.624] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"signer_accounts_changed"' still not reachable after 3915 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:40.624] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"sign_progress"' still not reachable after 3915 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:40.624] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"signer_accounts_changed"' still not reachable after 3915 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:40.624] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"sign_progress"' still not reachable after 3914 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-22 21:36:40.830] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:40.937] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:40.995] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:41.002] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:41.127] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:41.229] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:41.297] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:42.169] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:42.179] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:46.876] [critical] [logos] Module process crashed: ferrata_relayer_module
+[2026-12-22 21:36:48.440] [info] [logos] Module loaded: ferrata_relayer_module
+[2026-12-22 21:36:53.926] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:54.065] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-22 21:36:54.767] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)

@@ -1,0 +1,65 @@
+{
+ "by": {
+  "getAccount": {
+   "down": 67380,
+   "errors": 0,
+   "n": 53,
+   "up": 12041
+  },
+  "getAccountView": {
+   "down": 29571203,
+   "errors": 0,
+   "n": 168,
+   "up": 52707
+  },
+  "getBlockRange": {
+   "down": 1980774433,
+   "errors": 0,
+   "n": 1202,
+   "up": 229335
+  },
+  "getFeeState": {
+   "down": 3023,
+   "errors": 0,
+   "n": 8,
+   "up": 1355
+  },
+  "getLastBlockId": {
+   "down": 102532,
+   "errors": 0,
+   "n": 629,
+   "up": 108417
+  },
+  "getProofsAndRoot": {
+   "down": 2290,
+   "errors": 0,
+   "n": 8,
+   "up": 1530
+  },
+  "getSequencerStatus": {
+   "down": 204,
+   "errors": 0,
+   "n": 1,
+   "up": 173
+  },
+  "getZoneId": {
+   "down": 449,
+   "errors": 0,
+   "n": 2,
+   "up": 330
+  },
+  "sendTransaction": {
+   "down": 1811,
+   "errors": 0,
+   "n": 8,
+   "up": 38907
+  }
+ },
+ "down": 2010523325,
+ "errors": 0,
+ "requests": 2079,
+ "seconds": 8105.6,
+ "started": 1797953136.5434325,
+ "to": "http://127.0.0.1/",
+ "up": 444795
+}
