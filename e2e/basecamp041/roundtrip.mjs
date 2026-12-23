@@ -547,11 +547,21 @@ step(GASDROP ? "the private claim through the network's gas drop, once its rando
   await tab(app, "claim");
   await click(app, "claim.pick.0");
   check((await get(app, "claimMode")) === "private", "the private claim pre-selected");
-  check((await evalIn(app, "claim.submit", "enabled")) === false, "held by the deposit's random delay");
-  await picture(app, "b14-claim-held-by-its-delay");
-  await userWaits(app, "heldUntil[0]");
-  await waitFor(app, async () => { if ((await get(app, "held(0)")) !== false) throw new Error("held"); }, 10000, "the delay passed");
-  check((await get(app, "skipDelay")) === false, "the delay was waited out, not overridden");
+  if ((await get(app, "heldUntil[0] !== undefined")) === true) {
+    check((await evalIn(app, "claim.submit", "enabled")) === false, "held by the deposit's random delay");
+    await picture(app, "b14-claim-held-by-its-delay");
+    await userWaits(app, "heldUntil[0]");
+    await waitFor(app, async () => { if ((await get(app, "held(0)")) !== false) throw new Error("held"); }, 10000, "the delay passed");
+    check((await get(app, "skipDelay")) === false, "the delay was waited out, not overridden");
+  } else {
+    // The view keeps a deposit's random delay only in its memory (Main.qml: heldUntil, set when the deposit is sent): a
+    // Basecamp opened after the deposit holds nothing for it. Only a resumed Basecamp may be in that case.
+    check(!!RESUME_FROM, "the view holds no delay for the deposit only when this Basecamp opened after it (resumed)");
+    st.claimDelayNotHeld = "this Basecamp opened after the deposit (resumed): the view keeps a deposit's random delay only in memory, so it held nothing here, and the delay was not waited out";
+    log({ claim_delay: st.claimDelayNotHeld });
+    check((await evalIn(app, "claim.submit", "enabled")) === true, "the claim button enabled (no hold in this view)");
+    await picture(app, "b14-claim-not-held-in-a-resumed-view");
+  }
   if (GASDROP) {
     const fp = await evalIn(app, "claim.feePayer", "text");
     st.claimFeePayerShown = fp;
@@ -908,6 +918,7 @@ step("records: the view's calls, the module's reports, the relayer's lines, the 
   writeJson("summary.json", { deposit: st.deposit, leaf: st.leaf, deposit_tx: st.depositTx, claim: st.claim, burn: st.burn, fresh: st.fresh,
     claim_job: st.claimJob, burn_job: st.burnJob, checkpoint: st.checkpoint, checkpoint_job: st.checkpointJob, release_job: st.releaseJob,
     replay: st.replay, setcap: st.setcap, revocation: st.revocation, approvals: st.approvals, resumed_from: RESUME_FROM || null,
+    claim_delay_not_held: st.claimDelayNotHeld || null, lez_admin: st.lezAdmin || null,
     gas_drop: GASDROP ? { info: st.gasDropInfo, opt_out: st.gasDropOptOut, deposit_leaks_on: st.depositLeaksOn, deposit_leaks_off: st.depositLeaksOff,
       claim_fee_payer_shown: st.claimFeePayerShown, native_before: st.nativeBefore, native_after: st.nativeAfter, relayer_lines: st.gasDropLines } : null });
   await callModule(app, "ferrata_relayer_module", "stop", [JSON.stringify({ reason: "the run's end" })]);
