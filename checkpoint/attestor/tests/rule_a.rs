@@ -74,7 +74,7 @@ fn span() -> Span {
 }
 
 fn ask(max_support: Option<usize>, allow_short: bool) -> Ask {
-    Ask { t0: T0, tip: TIP, echo_nonce: [0; 32], prover: prover(), allow_short, max_support }
+    Ask { t0: T0, tip: TIP, echo_nonce: [0; 32], prover: prover(), allow_short, max_support, config_seen: Vec::new() }
 }
 
 fn run(s: &Span, blocks: &BTreeMap<u64, Vec<u8>>, a: &Ask) -> Result<(Vec<u8>, Value)> {
@@ -162,6 +162,42 @@ fn a_configuration_change_inside_the_span_is_refused() {
     s.configs.push(ConfigSeen { slot: t_slot + 1, tx_hash: "00".repeat(32), payload: Value::Null });
     let e = run(&s, &s.blocks, &ask(None, false)).unwrap_err();
     assert!(format!("{e:#}").contains("configuration change"), "{e:#}");
+}
+
+/// A configuration op inside the span that `config_seen` names and that keeps every key of the parent state and its
+/// posting timeframe is let through and recorded, not applied: the input and the journal are those of the span without
+/// it. Named but dropping a key, or changing the timeframe, it still refuses; not named, it refuses as before.
+#[test]
+fn a_named_configuration_change_that_keeps_the_keys_is_recorded_not_applied() {
+    let mut s = span();
+    let t_slot = s.ins[&TIP][0].slot;
+    let keys: Vec<String> = s.view.keys().unwrap().iter().map(hex::encode).collect();
+    let timeframe = s.view.posting_timeframe().unwrap();
+    let op = |keys: &[String], timeframe: u32| {
+        serde_json::json!({"channel": "04".repeat(32), "parent": "11".repeat(32), "keys": keys,
+            "posting_timeframe": timeframe, "posting_timeout": 150, "configuration_threshold": 4, "transfer_threshold": 4})
+    };
+    let tx = "ab".repeat(32);
+    let mut more = keys.clone();
+    more.push("cd".repeat(32));
+    s.configs.push(ConfigSeen { slot: t_slot + 1, tx_hash: tx.clone(), payload: op(&more, timeframe) });
+    let mut a = ask(None, false);
+    let e = run(&s, &s.blocks, &a).unwrap_err();
+    assert!(format!("{e:#}").contains("lies inside the span"), "{e:#}");
+    a.config_seen = vec![format!("0x{}", tx.to_uppercase())];
+    let (_, meta) = run(&s, &s.blocks, &a).unwrap();
+    assert_eq!(meta["native"], "accepted");
+    assert_eq!(meta["inputSha256"], INPUT_SHA256);
+    assert_eq!(meta["journalSha256"], JOURNAL_SHA256);
+    assert_eq!(meta["configSeen"][0]["tx"], tx);
+    assert_eq!(meta["configSeen"][0]["applied"], false);
+    assert_eq!(meta["configSeen"][0]["keys"].as_array().unwrap().len(), keys.len() + 1);
+    s.configs[0].payload = op(&keys[1..], timeframe);
+    let e = run(&s, &s.blocks, &a).unwrap_err();
+    assert!(format!("{e:#}").contains("drops the parent state's key"), "{e:#}");
+    s.configs[0].payload = op(&more, timeframe + 1);
+    let e = run(&s, &s.blocks, &a).unwrap_err();
+    assert!(format!("{e:#}").contains("posting timeframe"), "{e:#}");
 }
 
 #[test]

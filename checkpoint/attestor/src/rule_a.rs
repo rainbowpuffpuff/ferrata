@@ -25,7 +25,9 @@
 //! first inscription after `Y` by each accredited key other than the producer, in LEZ block order, until `t(n)` keys.
 //! The blocks of `T` and of the support entries are the bytes that were inscribed (the zone serves the same bytes with
 //! a later status byte, which lies outside the hash; any other difference refuses). A channel configuration change
-//! between the parent state and the last block refuses: the parent's key set would not be the one in force.
+//! between the parent state and the last block refuses: the parent's key set would not be the one in force. The one
+//! exception is a change named in `Ask::config_seen` (`--config-seen`) that keeps every key of the parent state and its
+//! posting timeframe: it is recorded in the metadata as seen and not applied, and the rule keeps the parent's key set.
 //!
 //! What it does not do: choose `T0` (the vault's genesis state is the deployer's choice), judge finality (the
 //! finality view [`finality_view`] reports it; rule (A)'s watchers judge it), or send anything.
@@ -39,7 +41,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use checkpoint_core::bedrock_0_3_5;
 use checkpoint_core::hash::threshold;
-use checkpoint_core::input::{CheckpointInput, Support};
+use checkpoint_core::input::{CheckpointInput, SegmentInput, Support};
 use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, prover, rule, Actor, NoVisitor, Origin, Visitor};
 use checkpoint_core::mantle::{tx_hash, ElidedInscription, OP_CHANNEL_CONFIG, OP_CHANNEL_INSCRIBE};
 use checkpoint_core::state::{key_set_hash, Config, State};
@@ -578,6 +580,11 @@ pub struct Ask {
     pub allow_short: bool,
     /// At most this many support entries (a negative probe: fewer keys than the threshold).
     pub max_support: Option<usize>,
+    /// Channel configuration ops (transaction hashes, hex) acknowledged as seen: one of these inside the span is let
+    /// through only if it keeps every key of the parent state and its posting timeframe, and is then recorded in the
+    /// metadata as seen and not applied (the guest gets no `config_changes`, so its key set stays the parent's). Any
+    /// other op inside the span refuses, as does a named one that drops a key or changes the timeframe.
+    pub config_seen: Vec<String>,
 }
 
 /// The parent state at `t0` (`T0`): the vault's genesis state when it is the first checkpoint.
@@ -596,6 +603,37 @@ pub fn parent_state(t0: u64, t0_block: &[u8], keys: Vec<Hash>, posting_timeframe
     })
 }
 
+/// The parent of a checkpoint after the first: `genesis` (the state at `T0`, [`parent_state`]) carried over the zone's
+/// blocks `T0 + 1 ..= tip` by the rule's own extension ([`rule::run_segment`]: each block parsed, re-hashed and linked;
+/// its public bridge calls applied, burns appended, `ImportRoot` and `Sunset` applied). The vault's `finalState` is this
+/// state's digest when `tip` is the last finalised checkpoint's tip and nothing changed the channel's configuration in
+/// between (the finalised checkpoint carried none). `tip == T0` gives `genesis` back.
+pub fn replay_parent(config: &Config, genesis: State, blocks: &BTreeMap<u64, Vec<u8>>, tip: u64) -> Result<State> {
+    let t0 = genesis.tip_id;
+    ensure!(tip >= t0, "the parent's tip {tip} is before T0 = {t0}");
+    if tip == t0 {
+        return Ok(genesis);
+    }
+    let list = (t0 + 1..=tip)
+        .map(|id| blocks.get(&id).map(Vec::as_slice).with_context(|| format!("LEZ block {id} missing (parent replay)")))
+        .collect::<Result<Vec<&[u8]>>>()?;
+    let input = SegmentInput { config: config.clone(), parent: genesis, blocks: list };
+    let (_, state) = rule::run_segment(&input).map_err(|e| anyhow!("the parent replay {}..={tip}: {e:?}", t0 + 1))?;
+    ensure!(state.tip_id == tip, "the parent replay ended at {}, not {tip}", state.tip_id);
+    Ok(state)
+}
+
+/// The blocks after `after` that carry a public `Echo{nonce}` call to `bridge`, in order (rule (A)'s `Y` is the first).
+pub fn find_echo(blocks: &BTreeMap<u64, Vec<u8>>, bridge: &Hash, nonce: &Hash, after: u64) -> Result<Vec<u64>> {
+    let mut found = Vec::new();
+    for (id, b) in blocks.range(after + 1..) {
+        if carries_echo(b, bridge, nonce)? {
+            found.push(*id);
+        }
+    }
+    Ok(found)
+}
+
 /// The inscription of block `id` whose payload is the block the zone serves (all but the status byte).
 fn inscribed<'a>(ins: &'a BTreeMap<u64, Vec<Ins>>, blocks: &BTreeMap<u64, Vec<u8>>, id: u64) -> Result<Option<&'a Ins>> {
     let Some(served) = blocks.get(&id) else { return Ok(None) };
@@ -610,7 +648,8 @@ fn inscribed<'a>(ins: &'a BTreeMap<u64, Vec<Ins>>, blocks: &BTreeMap<u64, Vec<u8
 
 /// Builds the guest's input (rule (A), post-F-1: the prover appended) and runs the rule natively on it. `blocks`: the
 /// zone's blocks from `ask.t0` on; `ins`: the channel's inscriptions by LEZ id; `configs`: configuration ops seen in
-/// the L1 window read (any one after `T0`'s inscription and up to the last block used refuses).
+/// the L1 window read (any one after `T0`'s inscription and up to the last block used refuses, unless `ask.config_seen`
+/// names it and it keeps the parent state's keys and posting timeframe).
 pub fn build(
     config: &Config,
     parent: State,
@@ -667,11 +706,60 @@ pub fn build(
     }
     let end = support.last().map(|(id, _)| *id).unwrap_or(y).max(y);
 
-    // No configuration change between T0's inscription and the last block used.
+    // No configuration change between T0's inscription and the last block used, except one named in
+    // `ask.config_seen` that keeps every key of the parent state and its posting timeframe: that one is recorded as
+    // seen, not applied.
     let t0_slot = ins.get(&t0).and_then(|v| v.first()).map(|i| i.slot);
     let end_slot = support.last().map(|(_, i)| i.slot).unwrap_or(t_ins.slot);
-    if let Some(c) = configs.iter().find(|c| t0_slot.map_or(true, |s| c.slot >= s) && c.slot <= end_slot) {
-        bail!("a channel configuration change at slot {} (tx {}) lies inside the span: not supported", c.slot, c.tx_hash);
+    let mut seen_in_span: Vec<Value> = Vec::new();
+    for c in configs.iter().filter(|c| t0_slot.map_or(true, |s| c.slot >= s) && c.slot <= end_slot) {
+        let tx = c.tx_hash.trim_start_matches("0x").to_ascii_lowercase();
+        if !ask.config_seen.iter().any(|x| x.trim_start_matches("0x").eq_ignore_ascii_case(&tx)) {
+            bail!(
+                "a channel configuration change at slot {} (tx {}) lies inside the span: not supported",
+                c.slot,
+                c.tx_hash
+            );
+        }
+        let new_keys = c.payload["keys"]
+            .as_array()
+            .with_context(|| format!("the configuration change {tx}: no keys"))?
+            .iter()
+            .map(|k| k.as_str().map(|s| s.trim_start_matches("0x").to_ascii_lowercase()))
+            .collect::<Option<Vec<String>>>()
+            .with_context(|| format!("the configuration change {tx}: a key is not hex text"))?;
+        let dropped: Vec<String> = keys.iter().map(|k| h(k)).filter(|k| !new_keys.contains(k)).collect();
+        ensure!(
+            dropped.is_empty(),
+            "the channel configuration change at slot {} (tx {}) drops the parent state's key(s) {}: refused, named or not",
+            c.slot,
+            c.tx_hash,
+            dropped.join(", ")
+        );
+        let timeframe = c.payload["posting_timeframe"]
+            .as_u64()
+            .with_context(|| format!("the configuration change {tx}: no posting_timeframe"))?;
+        ensure!(
+            timeframe == u64::from(parent.posting_timeframe),
+            "the channel configuration change at slot {} (tx {}) sets the posting timeframe {timeframe}, not the parent \
+             state's {}: refused, named or not",
+            c.slot,
+            c.tx_hash,
+            parent.posting_timeframe
+        );
+        seen_in_span.push(json!({
+            "slot": c.slot,
+            "tx": c.tx_hash,
+            "parent": c.payload["parent"],
+            "keys": new_keys,
+            "postingTimeframe": timeframe,
+            "postingTimeout": c.payload["posting_timeout"],
+            "configurationThreshold": c.payload["configuration_threshold"],
+            "transferThreshold": c.payload["transfer_threshold"],
+            "applied": false,
+            "note": "named with --config-seen; keeps every key of the parent state and its posting timeframe; not \
+                     applied: the input carries no configuration change, so the rule's key set is the parent state's",
+        }));
     }
 
     // The blocks: the zone's, with T's and the support blocks' inscribed bytes.
@@ -719,6 +807,8 @@ pub fn build(
         "parentTipId": t0,
         "parentTipHash": hx(&parent.tip_hash),
         "parentState": hx(&parent.digest()),
+        "parentBurnCount": parent.burns.count,
+        "parentImportedLeafCount": parent.imported_leaf_count,
         "t": {"id": ask.tip, "producer": hx(&producer), "slot": t_ins.slot, "l1Block": t_ins.l1_block,
               "tx": hx(&t_ins.tx_hash)},
         "y": y,
@@ -729,6 +819,8 @@ pub fn build(
         "n": n,
         "need": need,
         "have": have,
+        "configSeen": seen_in_span,
+        "configSeenNamed": ask.config_seen,
     });
     match native {
         Ok(out) => {
