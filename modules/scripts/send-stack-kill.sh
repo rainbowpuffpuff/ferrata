@@ -72,7 +72,8 @@ for _ in $(seq 60); do cast chain-id --rpc-url "$up" > /dev/null 2>&1 && break; 
 CTL="$R/proxy.ctl"; echo pass > "$CTL"
 python3 -I "$repo/e2e/netfault/holdproxy.py" --upstream "$up" --port-file "$R/proxy.port" --ctl "$CTL" --log "$R/proxy.jsonl" \
   > "$R/proxy.out" 2>&1 & proxy_pid=$!
-for _ in $(seq 50); do [ -s "$R/proxy.port" ] && break; sleep 0.1; done
+for _ in $(seq 600); do [ -s "$R/proxy.port" ] && break; sleep 0.1; done
+[ -s "$R/proxy.port" ] || { echo "send-stack-kill.sh: holdproxy.py has no port after a minute:" >&2; cat "$R/proxy.out" >&2; exit 1; }
 rpc="http://127.0.0.1:$(cat "$R/proxy.port")"
 cleanup() { kill_core; kill "$proxy_pid" "$anvil_pid" 2>/dev/null; }
 trap cleanup EXIT

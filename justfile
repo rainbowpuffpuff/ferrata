@@ -150,6 +150,7 @@ links:
     python3 -I scripts/test_lez041_decode.py
     python3 -I scripts/test_live_testnet041.py
     python3 -I modules/scripts/test_stage_tag.py
+    python3 -I modules/scripts/test_mac_package.py
     python3 -I deploy/testnet/tests/test_zone_keys.py && python3 -I deploy/testnet/tests/test_checkpoint_attestors.py
     python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py && python3 -I deploy/testnet/tests/test_live_roundtrip.py && python3 -I deploy/testnet/tests/test_live_roundtrip_v041.py
     [ -d ../upstream/lez-v0.4.1/.git ] || git clone -q --depth 1 --branch v0.4.1 https://github.com/logos-blockchain/logos-execution-zone.git ../upstream/lez-v0.4.1

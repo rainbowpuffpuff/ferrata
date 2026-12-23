@@ -7,7 +7,7 @@ name: macos
 # artifacts, then the five non-updater modules are installed into a headless Logos Core, loaded, and called by the
 # gating modules-runtime job. stage-updater.sh selects the same macos-aarch64 circuits and iden3 macOS-arm64
 # rapidsnark archives as the pinned upstream build scripts, and rewrites the exported crate's LBC_ROOT_DIR to match.
-# Its architecture-independent RISC-V guests are built on the runner before export (no proving: RISC0_DEV_MODE=1).
+# The LEZ programs it embeds are built on Linux first (lez-guests.yml): built on a Mac they have other ids.
 # Groth16 wrapping still needs Linux x86 (docs/traceability.md, RFP-022 S.2), so the wrap is not run here.
 #
 # GitHub's macOS runners have BSD tar, sed and find, no GNU coreutils, and bash 3.2: every script these
@@ -85,34 +85,28 @@ jobs:
       - name: no_std build for the RISC Zero guest ISA
         run: cargo build -p ferrata-core --no-default-features --features zkcrypto --target riscv32im-unknown-none-elf --release --locked
 
+  # The LEZ programs the updater module embeds, built on Linux: a Mac's build has other ids (lez-guests.yml).
+  programs:
+    uses: ./.github/workflows/lez-guests.yml
+
   # Six modules: export each as its own repository (export.sh, which stages the crates, LEZ's
   # lee_core and, for the relayer and updater, the LEZ tree from the upstream sources), `nix build .#lgx-portable`
   # in it, then `lgx verify` with the lgx tool of the pinned logos-package. Nix builds the host crates itself.
-  # Only the updater's export needs a host toolchain first: lez/methods supplies guest ELFs, not host code; its
-  # RISC-V output is the same on every host, and RISC0_DEV_MODE=1 builds it without proving.
+  # The updater's export takes the LEZ programs that the job `programs` built on Linux (METHODS_RS): the ids of
+  # docs/image-ids.md are a Linux build's.
   # Nix flakes need a larger stack than a macOS runner's default. The relayer links risc0-zkp's prover code only
   # for the Groth16 step's input.json (risc0-groth16's `prove`) and never proves in-process, so its flake skips RISC
   # Zero's Metal kernels (RISC0_SKIP_BUILD_KERNELS), which risc0-sys would compile on macOS with Xcode's tools and a
   # cache under $HOME, neither of which Nix offers; its CMakeLists.txt links Metal and the Objective-C runtime,
-  # which risc0-zkp's verifier objects reference. The updater uses pcsc-sys's built-in PCSC.framework link on macOS;
-  # its metadata overlay asks Nix for pcsclite on Linux only.
+  # which risc0-zkp's verifier objects reference. The updater's CMakeLists.txt links PCSC and SystemConfiguration (its
+  # metadata overlay asks Nix for pcsclite on Linux only). A library whose names belong to no library links on a Mac and
+  # fails when it is loaded, so each package is checked for that (macho-unbound.py).
   modules:
+    needs: programs
     runs-on: macos-15
     timeout-minutes: 240
-    env:
-      CARGO_BUILD_JOBS: "2"
-      CARGO_INCREMENTAL: "0"
-      FERRATA_RUSTC_CACHE: sccache
-      SCCACHE_GHA_ENABLED: "true"
-      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0 action revision
-        with:
-          toolchain: 1.98.1 # lez/rust-toolchain.toml, for lez/methods only
-      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-        with:
-          version: v0.19.0
       - name: Install Nix
         uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
       - name: Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)
@@ -120,26 +114,16 @@ jobs:
         with:
           path: ${{ github.workspace }}/../upstream
           key: upstream-lez-1806e87-e3edf47-logos-blockchain-d480efc6
-      # Do not share the Linux jobs' cache key: a restored directory of guest toolchains is host-specific.
-      - name: Cache RISC Zero's macOS guest-build toolchains
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.risc0
-            ~/risc0-home-lez
-          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-macos-arm64-${{ hashFiles('scripts/ci/install-risc0.sh') }}
       - name: Fetch the upstream sources (the LEZ tree the attestation, bridge, relayer and updater modules vendor)
         run: scripts/fetch-upstream.sh
-      - name: RISC Zero toolchains for the updater's guest ELFs
-        env:
-          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: this job's read-only token
-        run: scripts/ci/install-risc0.sh
-      - name: Build the updater's architecture-independent guest ELFs (no proving)
-        working-directory: lez
-        run: RISC0_HOME="$HOME/risc0-home-lez" RISC0_DEV_MODE=1 cargo build --locked -p methods
+      - name: The updater's programs, built on Linux by this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: lez-guests
+          path: out/lez-guests
       - name: jq (export.sh reads metadata.json with it)
         run: command -v jq > /dev/null || brew install jq
-      - name: All six modules as .lgx for darwin-arm64 (export.sh, nix build .#lgx-portable, lgx verify)
+      - name: All six modules as .lgx for darwin-arm64 (export.sh, nix build .#lgx-portable, lgx verify, macho-unbound.py)
         env:
           LGX_PACKAGE: github:logos-co/logos-package/4bdd9041ebfbd06c2b22134afdcd27fce8a43f3c
           UPDATER_PLATFORM: darwin-arm64
@@ -149,7 +133,7 @@ jobs:
           ulimit -s 65536 2>/dev/null || ulimit -s hard
           mkdir -p out/src out/dist
           nix build "$LGX_PACKAGE#lgx" -o out/lgx-tool
-          export PATH="$PWD/out/lgx-tool/bin:$PATH"
+          export PATH="$PWD/out/lgx-tool/bin:$PATH" METHODS_RS="$PWD/out/lez-guests/methods.rs"
           for m in $MODULES; do
             modules/scripts/export.sh "$m" "out/src/$m"
             (cd "out/src/$m" && nix build .#lgx-portable --print-out-paths --no-link > "$OLDPWD/out/out-$m.txt")
@@ -160,6 +144,7 @@ jobs:
             cp "$built" "out/dist/$m-v$version/$lgx"
             chmod u+w "out/dist/$m-v$version/$lgx"
             lgx verify "out/dist/$m-v$version/$lgx"
+            python3 -I modules/scripts/macho-unbound.py "out/dist/$m-v$version/$lgx"
           done
       - name: Upload the .lgx files
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

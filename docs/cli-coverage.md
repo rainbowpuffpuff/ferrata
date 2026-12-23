@@ -30,6 +30,8 @@ could not confirm.
     `4ca8d7c6` with its earlier two jobs, and with all three on a side branch at `3dd17af7` (EVIDENCE 313, 326).
   - `macos-modules.yml`, by hand and when it changes on `testnet-041`: `at-work`, in four groups (the six modules built,
     installed, loaded and doing their work on macOS, as `modules/scripts/check.sh` does on Linux).
+  - `lez-guests.yml`, called by both (their jobs `programs` and `at-work-programs`): `lez-guests` (the LEZ programs the
+    updater module embeds, built on Linux and compared with `docs/image-ids.md`, for the Mac packages).
   - `verify-online.yml`, daily and by hand: `online` (`python3 -I scripts/verify.py --all --online`, read-only).
   - `public-testnet.yml`, every six hours and by hand: `live` (`python3 -I scripts/live-testnet041.py --text`, read-only:
     the run on LEZ's public testnet; the job's summary is the report).

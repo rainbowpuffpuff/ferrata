@@ -27,6 +27,7 @@ import base64
 import http.server
 import json
 import os
+import socketserver
 import sys
 import urllib.parse
 
@@ -75,6 +76,15 @@ def save_lez(answers, out, channel):
         with open(os.path.join(out, "lez", f"getBlock-{block_id}.json"), "w") as f:
             json.dump(get_block_reply(lez, 1, block_id), f)
     print(f"recorded_node.py: {len(lez)} inscribed LEZ blocks saved as a LEZ node's final blocks under {out}/lez")
+
+
+class Server(http.server.ThreadingHTTPServer):
+    """http.server's, without its look-up of the machine's own name when it binds (`socket.getfqdn`): on GitHub's Macs
+    that took more than ten seconds, and the script waiting for the port had given up."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def serve(answers, port, log, channel):
@@ -127,7 +137,7 @@ def serve(answers, port, log, channel):
         def log_message(self, *args):
             pass
 
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    Server(("127.0.0.1", port), Handler).serve_forever()
 
 
 if __name__ == "__main__":

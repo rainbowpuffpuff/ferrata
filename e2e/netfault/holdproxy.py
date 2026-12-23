@@ -28,6 +28,7 @@ with it goes to L (JSONL: time, method, action). Local only: the upstream must b
 import argparse
 import json
 import os
+import socketserver
 import threading
 import time
 import urllib.error
@@ -36,6 +37,15 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOCK = threading.Lock()
+
+
+class Server(ThreadingHTTPServer):
+    """http.server's, without its look-up of the machine's own name when it binds (`socket.getfqdn`): on GitHub's Macs
+    that took more than ten seconds, and the script waiting for the port had given up."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def main():
@@ -184,7 +194,7 @@ def main():
             except OSError:
                 pass
 
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv = Server(("127.0.0.1", 0), H)
     srv.daemon_threads = True
     with open(a.port_file + ".part", "w") as f:
         f.write(f"{srv.server_address[1]}\n")

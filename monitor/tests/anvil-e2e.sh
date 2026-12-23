@@ -236,7 +236,8 @@ px="$run/holdproxy"; mkdir -p "$px"; echo pass > "$px/ctl"
 python3 -I "$here/../e2e/netfault/holdproxy.py" --upstream "$rpc" --port-file "$px/port" --ctl "$px/ctl" --log "$px/log.jsonl" \
   > "$px/out" 2>&1 &
 px_pid=$!
-for _ in $(seq 1 40); do [ -s "$px/port" ] && break; sleep 0.25; done
+for _ in $(seq 1 240); do [ -s "$px/port" ] && break; sleep 0.25; done
+[ -s "$px/port" ] || { echo "anvil-e2e.sh: holdproxy.py has no port after a minute:" >&2; cat "$px/out" >&2; exit 1; }
 direct_rpc=$rpc; rpc="http://127.0.0.1:$(cat "$px/port")"; mon_cmd "$state" WATCHER_KEY; rpc=$direct_rpc
 "$mon" "${margs[@]}" 2>> "$run/monitor-stderr.log" &
 mon_pid=$!

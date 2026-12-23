@@ -34,8 +34,13 @@ env:
   FOUNDRY_OFFLINE: "false"
 
 jobs:
+  # The programs the updater module embeds, built on Linux: a Mac's build has other ids (lez-guests.yml).
+  at-work-programs:
+    uses: ./.github/workflows/lez-guests.yml
+
   at-work:
     name: at-work (${{ matrix.group }})
+    needs: at-work-programs
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350
     strategy:
@@ -106,7 +111,7 @@ jobs:
           key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-macos-arm64-${{ hashFiles('scripts/ci/install-risc0.sh') }}
       - name: Fetch the upstream sources
         run: scripts/fetch-upstream.sh
-      - name: RISC Zero toolchains (the updater's guests, the relayer's wrap)
+      - name: RISC Zero toolchains (r0vm for the updater's and the relayer's modules, the bridge's release guest)
         env:
           GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: this job's read-only token
         run: scripts/ci/install-risc0.sh
@@ -117,6 +122,12 @@ jobs:
         if: matrix.bridge_e2e == '1'
         working-directory: bridge
         run: PATH="$HOME/.risc0/bin:$PATH" cargo build --release --locked -p methods
+      - name: The updater's programs, built on Linux by this run
+        if: matrix.group == 'updater'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: lez-guests
+          path: out/lez-guests
       - name: The modules at work in a headless Logos Core (modules/scripts/check.sh)
         env:
           MODULES: ${{ matrix.modules }}
@@ -127,6 +138,7 @@ jobs:
           set -euo pipefail
           ulimit -s 65520 2>/dev/null || ulimit -s hard
           export RISC0_HOME="$HOME/risc0-home-lez" PATH="$HOME/.risc0/bin:$PATH"
+          if [ -f out/lez-guests/methods.rs ]; then export METHODS_RS="$PWD/out/lez-guests/methods.rs"; fi
           if [ "$BRIDGE_E2E" = 1 ]; then RELEASE_ELF=$(find "$PWD/bridge/target/riscv-guest" -name release.bin | head -n 1); export RELEASE_ELF; fi
           bash modules/scripts/check.sh out/check
       - name: The report

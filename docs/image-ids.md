@@ -38,6 +38,15 @@ The id is risc0-build's own (`*_ID` in the methods crate's `methods.rs`) and equ
 every row; sha256 and bytes are of the binary risc0-build embeds (`*_PATH`: the R0BF program, the user ELF with its
 kernel); the user ELF's sha256 beside it.
 
+**Built on a Mac, the LEZ programs have other ids.** `guest-rustc` renames the paths of what it compiles, but RISC
+Zero's guest toolchain brings the standard library compiled, and its panic messages name their sources: as
+`/src/rust/library/…` in the Linux toolchain (guest Rust 1.91.1), as `/Users/risc0/actions-runner/_work/rust/rust/rust/library/…`
+in the Mac's. All seven programs of `lez/methods` built on GitHub's Mac on 23 December 2026 differed (`ferrata_lez`:
+`0xaae5250182937316b7edfcf34a0cda8450fbefa88ebb76b5d6d5970a07644661`, 627,436 bytes; run 51271704375). The ids here are a
+Linux build's, so the Mac packages of `ferrata_updater_module` take their programs from a Linux job
+([`lez-guests.yml`](../.github/workflows/lez-guests.yml), [`pack-guests.py`](../modules/scripts/pack-guests.py)), which
+compares them with this table first.
+
 EVIDENCE rows of earlier runs keep the ids they ran with (built at their worktrees' paths); the crown run's first
 live run, `crown-live-1`, ran programs built at the maintainer's checkout path ([`e2e/crown/README.md`](../e2e/crown/README.md),
 "The programs of crown-live-1"). These are the final programs: the live run `crown-live-3` deployed them on Sepolia (vault `0x04eE…e44c`,

@@ -17,11 +17,17 @@ string(JSON MODULE_NAME GET ${METADATA_JSON} name)
 
 # The sequencer backend links LEZ's wallet, whose keycard support calls PC/SC. On Linux pcsc-sys leaves libpcsclite
 # undefined in the Rust static library: logos_module's LINK_LIBRARIES come after that archive, and metadata.json's
-# Linux nix platform overlay puts pcsclite in the build. On macOS pcsc-sys emits `framework=PCSC` itself, so pcsclite
-# must not be requested from nixpkgs and no extra CMake library is needed. (The pinned builder reads but does not
-# pass on nix.cmake.extra_link_libraries.)
+# Linux nix platform overlay puts pcsclite in the build. (The pinned builder reads but does not pass on
+# nix.cmake.extra_link_libraries.)
+#
+# On macOS PC/SC is a framework of the system, and so is SystemConfiguration, where the HTTP client reads the machine's
+# proxies and the network crate its interfaces. Their crates ask for both (`framework=PCSC`, ...), but a Rust static
+# library does not carry that into this link, and LogosModule.cmake links a Rust module with CoreFoundation and Security
+# only. The library links without them all the same, and Logos Core cannot load it: until 23 December 2026 this module
+# had 52 names that belonged to no library (modules/scripts/macho-unbound.py lists them for a package).
 if(APPLE)
     logos_module(NAME ${MODULE_NAME})
+    target_link_libraries(${MODULE_NAME}_module_plugin PRIVATE "-framework PCSC" "-framework SystemConfiguration")
 else()
     logos_module(NAME ${MODULE_NAME} LINK_LIBRARIES pcsclite)
 endif()

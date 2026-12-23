@@ -102,11 +102,13 @@ versions() {
   jq --version
 }
 
-# The guests risc0-build makes for lez/methods: the updater module embeds them (stage-updater.sh). On a Mac, blst's
-# RISC-V objects are archived with RISC Zero's own `ar`: Apple's keeps no object that is not Mach-O, and the link then
-# found none of blst's functions (GitHub's macOS run 51232239230).
+# The guests risc0-build makes for lez/methods: the updater module embeds them (stage-updater.sh). METHODS_RS names
+# programs built elsewhere (pack-guests.py): on a Mac they come from Linux, whose build docs/image-ids.md records.
+# Without it they are built here; on a Mac, blst's RISC-V objects are then archived with RISC Zero's own `ar`: Apple's
+# keeps no object that is not Mach-O, and the link found none of blst's functions (GitHub's macOS run 51232239230).
 guests() {
   local home=${RISC0_HOME:-$repo/../risc0-home-lez} ar
+  if [ -n "${METHODS_RS:-}" ]; then echo "the programs beside $METHODS_RS:"; ls -l "$(dirname "$METHODS_RS")"; return; fi
   if [ "$(uname -s)" = Darwin ]; then
     ar=$(find -L "$home/toolchains" -name riscv32-unknown-elf-ar -type f 2> /dev/null | head -n 1)
     [ -n "$ar" ] || { echo "no riscv32-unknown-elf-ar in $home/toolchains: rzup install cpp 2024.1.5" >&2; return 1; }
@@ -322,6 +324,7 @@ if [ "$E2E" != 0 ]; then step 0 native-daemons native_daemons || true; fi
 step 1 prepare-build prepare_build
 cd "$repo"
 step 1 build-lgx build lgx
+if [ "$(uname -s)" = Darwin ]; then step 0 mac-names python3 -I "$here/macho-unbound.py" "$out"/lgx-*/*.lgx || true; fi
 step 1 build-logosctl logosctl_build ctl logos
 core dev "$out/logos/bin/logosctl" lgx
 if [ "$PORTABLE" != 0 ]; then

@@ -12,8 +12,10 @@ cancel/replace one another, while cancelling superseded pending and in-progress 
 (`schedule`, automatically disabled by GitHub after 60 days without repository activity in a public repository) and on
 `workflow_dispatch`, runs `lez-harness-full` unsharded once as a backstop; the row checker counts it as manual, not as
 push/PR CI. [`macos.yml`](../../.github/workflows/macos.yml), on pushes to `main` and by hand, runs the light crates
-a user's machine runs and builds five of the six modules' `.lgx` for macOS (arm64) on `macos-15` (RFP-022 S.2; the
-updater's module builds for x86-64 Linux only). [`sequencer.yml`](../../.github/workflows/sequencer.yml), on pushes to `main`, daily at 05:43 UTC and by hand, runs two
+a user's machine runs, builds the six modules' `.lgx` for macOS (arm64) on `macos-15` (RFP-022 S.2) and loads five of
+them in a headless Logos Core; [`macos-modules.yml`](../../.github/workflows/macos-modules.yml), by hand, has all six do
+their work there. The LEZ programs in the updater's package come from a Linux job that both call
+([`lez-guests.yml`](../../.github/workflows/lez-guests.yml)): built on a Mac they have other ids. [`sequencer.yml`](../../.github/workflows/sequencer.yml), on pushes to `main`, daily at 05:43 UTC and by hand, runs two
 jobs against LEZ's own sequencer built from source in standalone mode: `sequencer-attest` (RFP-021 S.2) and
 `sequencer-roundtrip` (RFP-022 R.10), each on Sepolia data read when it runs (rows below).
 [`verify-online.yml`](../../.github/workflows/verify-online.yml), daily at 06:29 UTC and by hand, runs

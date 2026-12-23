@@ -1290,6 +1290,8 @@ jobs:
         run: python3 -I scripts/test_live_testnet041.py
       - name: The modules' staging takes a LEZ tag, rc1 by default (modules/scripts/test_stage_tag.py)
         run: python3 -I modules/scripts/test_stage_tag.py
+      - name: The Mac packages take the programs built on Linux, and none of their names is without a library (modules/scripts/test_mac_package.py)
+        run: python3 -I modules/scripts/test_mac_package.py
       # RFP-022 F.7 on the test network (deploy/testnet/MULTIKEY.md): the zone's configurations for 1 + N sequencers on one
       # host, and the checkpoint builder taking t(n) attestations of one tip from the host's attestors (one key: as before).
       - name: The test network's further sequencer keys and t-of-n checkpoints (deploy/testnet/tests/test_zone_keys.py, test_checkpoint_attestors.py)

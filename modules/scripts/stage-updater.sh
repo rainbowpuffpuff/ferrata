@@ -38,8 +38,10 @@
 # built separately, as below. The workflow uses the same native assets as the pinned upstream build scripts:
 # logos-blockchain-circuits-vVERSION-macos-aarch64 and iden3's rapidsnark-macOS-arm64-vVERSION on a Mac.
 #
-# Needs the guests built (`cargo build --locked -p methods` in lez/, RISC0_HOME as lez/RESULTS.md says).
-# METHODS_RS=path picks the risc0-build output (methods.rs); default: the newest under lez/target.
+# Needs the guests built (`cargo build --locked -p methods` in lez/, RISC0_HOME as lez/RESULTS.md says), on Linux: the
+# ids of docs/image-ids.md are a Linux build's, and RISC Zero's compiler for the Mac gives other programs.
+# METHODS_RS=path picks the risc0-build output (methods.rs), or a folder of programs packed on another machine
+# (modules/scripts/pack-guests.py); default: the newest under lez/target.
 #
 #   modules/scripts/stage-updater.sh
 set -euo pipefail
@@ -200,7 +202,8 @@ src, out, ids_out = sys.argv[1:4]
 text = open(src).read()
 lines, ids = ["//! The guests of lez/methods as risc0-build embedded them (modules/scripts/stage-updater.sh).", ""], {}
 for m in re.finditer(r'pub const ([A-Z0-9_]+)_ELF: &\[u8\] = include_bytes!\("([^"]+)"\);', text):
-    name, path = m.group(1), m.group(2)
+    name = m.group(1)
+    path = os.path.join(os.path.dirname(os.path.abspath(src)), m.group(2))  # beside it when packed, else an absolute path
     fname = name.lower() + ".bin"
     shutil.copyfile(path, os.path.join(out, "guests", fname))
     idm = re.search(r'pub const ' + name + r'_ID: \[u32; 8\] = \[([^\]]+)\];', text)

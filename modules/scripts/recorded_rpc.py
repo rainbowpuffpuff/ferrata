@@ -16,6 +16,7 @@ logged (method, params, bytes answered) to LOG_FILE when given.
 import json
 import pathlib
 import re
+import socketserver
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -23,6 +24,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 def result_of(path):
     data = json.loads(path.read_text())
     return data["result"] if isinstance(data, dict) and "jsonrpc" in data else data
+
+
+class Server(ThreadingHTTPServer):
+    """http.server's, without its look-up of the machine's own name when it binds (`socket.getfqdn`): on GitHub's Macs
+    that took more than ten seconds, and the script waiting for the port had given up."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def main():
@@ -112,7 +122,7 @@ def main():
         def log_message(self, *args):
             pass
 
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    Server(("127.0.0.1", port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
