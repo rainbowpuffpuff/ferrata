@@ -57,10 +57,17 @@ pin_circuits() {   # as build-module.sh: keccak first (its 4.2.0 needs recursion
   for c in risc0-circuit-keccak risc0-circuit-rv32im risc0-circuit-recursion; do
     cargo update --offline -p "$c" --precise 4.1.0 || cargo update -p "$c" --precise 4.1.0
   done
-  grep -A1 -E '^name = "risc0-(circuit-(recursion|keccak|rv32im)|zkvm)"$' Cargo.lock
+  # risc0-groth16 and risc0-build as in the v0.4.1 lock (cli/lockfiles/Cargo.lock.v0.4.1). cargo metadata takes
+  # risc0-groth16 3.0.7, whose Groth16 verifying key is not the one of wrap.sh's prover image and the vault's
+  # verifier: the relayer's check of the wrapped receipt then fails ("verification indicates proof is invalid", bc041-11).
+  cargo update --offline -p risc0-groth16 --precise 3.0.6 || cargo update -p risc0-groth16 --precise 3.0.6
+  cargo update --offline -p risc0-build --precise 3.0.7 || cargo update -p risc0-build --precise 3.0.7
+  grep -A1 -E '^name = "risc0-(circuit-(recursion|keccak|rv32im)|zkvm|groth16|build)"$' Cargo.lock
   [ "$(grep -A1 -E '^name = "risc0-circuit-(recursion|keccak|rv32im)"$' Cargo.lock | grep -c '^version = "4\.1\.0"$')" = 3 ] &&
-  [ "$(grep -A1 -E '^name = "risc0-zkvm"$' Cargo.lock | grep -c '^version = "3\.1\.0"$')" = 1 ]
+  [ "$(grep -A1 -E '^name = "risc0-zkvm"$' Cargo.lock | grep -c '^version = "3\.1\.0"$')" = 1 ] &&
+  diff <(risc0_versions "$REPO/cli/lockfiles/Cargo.lock.v0.4.1") <(risc0_versions Cargo.lock)   # every risc0 crate as in the v0.4.1 lock
 }
+risc0_versions() { grep -A1 -E '^name = "risc0-[a-z0-9-]+"$' "$1" | grep -v '^--$' | paste - - | sort -u; }
 run pin-circuits pin_circuits
 prepare() {   # check.sh's prepare_build
   local B="$OUT/build"
