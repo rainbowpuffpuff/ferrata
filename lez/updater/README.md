@@ -191,7 +191,10 @@ needs nothing saved: a transaction is either on chain or not, and the next start
    `_opens_dropped_total`). On the sequencer backend a read is checked against the follower of the final blocks, so the
    account of a job a block not yet final changed fails to read ("the sequencer and the follower disagree"): such a job
    is waited for as one that just moved (`_waits_for_unreadable_jobs_total`); any other failed read ends the round in
-   an error, as before. Another job *leads* this one when the chain holds more of its steps, or as many and its update
+   an error, as before. Before an `Open` the updater also reads the blocks published after its last final one: while one
+   holds another `Open` of the instance whose update moves the store, it sends nothing, and reads that `Open` as any other
+   once the block is final (`Ledger::messages_ahead`, `_waits_for_opens_ahead_total`;
+   [ADR 0077](../../docs/decisions/0077-an-open-waits-for-opens-not-final-yet.md)). Another job *leads* this one when the chain holds more of its steps, or as many and its update
    ranks higher (as a rule the newer update: the one every party is being served, whose job, applied, leaves the other's
    update superseded), then by job id; any open job leads an `Open`. A leading job that leaves the store as this one
    would (the same finalized header and adoption: a copy of the same update) is joined, its next step sent instead,
@@ -211,7 +214,8 @@ needs nothing saved: a transaction is either on chain or not, and the next start
    newer update's job as before; this, the jobs passed and the cap are kept in memory only, so after a restart a job
    this updater left is waited for once more, and every job open on the store counts as just read. A carrier asks its
    sources in each round it does not otherwise ask them (judging them as in any round), so it finds a newer job that
-   leads its own. Metrics `_waits_for_other_jobs_total`, `_waits_for_unreadable_jobs_total`, `_jobs_joined_total`,
+   leads its own. Metrics `_waits_for_other_jobs_total`, `_waits_for_unreadable_jobs_total`,
+   `_waits_for_opens_ahead_total`, `_jobs_joined_total`,
    `_stalled_jobs_passed_total`, `_join_waits_capped_total`; `join_wait_rounds = 0` turns it off.
 8. **Deferral.** Each (job, step) is sent by the updater whose wait, `H(key, job, step) mod defer_window` turns after
    it first found the step due, runs out first; the others find the step done and skip it. A turn is a block of the
@@ -445,7 +449,8 @@ counts blocks of the turn clock, item 7), `_turn_clock` (the clock's last readin
 chain's height, item 8; 0: the updater's rounds), `_gas_total{result}`, `_fee_total{result}`, `_budget_remaining`, `_transport_errors_total`,
 `_retries_total`, `_deferrals_total`, `_steps_done_by_others_total`, `_jobs_finished_total`, join or wait's
 `_waits_for_other_jobs_total` (rounds a step whose turn had come waited for another job), of them
-`_waits_for_unreadable_jobs_total`, `_jobs_joined_total`, `_stalled_jobs_passed_total` and `_join_waits_capped_total`,
+`_waits_for_unreadable_jobs_total` and `_waits_for_opens_ahead_total`, `_jobs_joined_total`, `_stalled_jobs_passed_total`
+and `_join_waits_capped_total`,
 `_finalized_slot`, `_period`, `_health` (0 ok, 1 degraded, 2 down), and per source
 `_source_requests_total`, `_source_errors_total`, `_source_refused_total`, `_source_lagging`,
 `_source_available`, `_source_demoted`, `_source_finalized_slot`, `_source_confirmed_total` and

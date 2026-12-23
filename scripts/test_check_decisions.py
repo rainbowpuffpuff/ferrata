@@ -182,6 +182,13 @@ D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13
         self.assertTrue(any("without a gap" in f for f in out), out)
         self.assertTrue(any("ADR 0003 is linked 0 times" in f for f in out), out)
 
+    def test_a_number_held_for_a_branch_not_merged_yet(self):
+        files = {"0001-one-core.md": GOOD, "0004-other.md": GOOD.replace("ADR 0001", "ADR 0004")}
+        gap = lambda held: [f for f in findings(files, readme=INDEX + held) if "without a gap" in f]
+        self.assertEqual(gap("\n**Numbers held.** 0002–0003, by branches not merged yet.\n"), [])
+        self.assertEqual(len(gap("\n**Numbers held.** 0002, by a branch not merged yet.\n")), 1)
+        self.assertEqual(len(gap("\n**Numbers held.** 0002–0004: its record arrived, the line was kept.\n")), 1)
+
 
 class Strictness(unittest.TestCase):
     """An internal review mutated one record thirteen ways; nine passed the check then. Each of the eight that a check

@@ -499,6 +499,9 @@ pub struct Metrics {
     /// ... rounds of those in which the job waited for could not be read (on the sequencer backend: a block not yet final
     /// holds a transaction of it).
     pub unreadable_waits: u64,
+    /// ... rounds in which an `Open` whose turn had come was not sent because another party's `Open` is in a block newer
+    /// than the reads reflect ([`Ledger::messages_ahead`]; on the sequencer backend: not final yet).
+    pub waits_for_opens_ahead: u64,
     /// ... and states of the instance on which this updater stopped waiting for moving jobs that led its own, because it
     /// had waited [`JOIN_WAIT_CAP`] times `join_wait_rounds` rounds since it first waited there: a party that opens a new
     /// job each round cannot hold it back for longer.
@@ -2006,6 +2009,20 @@ impl Updater {
         true
     }
 
+    /// How many `Open`s of this instance whose updates still move `store` are in blocks newer than the reads reflect
+    /// ([`Ledger::messages_ahead`]). A failed read counts none: the `Open` is sent on what the reads reflect.
+    fn opens_ahead(&self, ledger: &dyn Ledger, store: &CompactStore) -> usize {
+        let messages = ledger.messages_ahead(self.inst.actor()).unwrap_or_else(|e| {
+            self.log(&format!("the blocks not final yet could not be read: {e:#}"));
+            Vec::new()
+        });
+        let opens = |m: &Vec<u8>| match borsh::from_slice::<Message>(m) {
+            Ok(Message::Open { update, .. }) => !Self::moot(&self.inst.config, store, &update),
+            _ => false,
+        };
+        messages.iter().filter(|m| opens(m)).count()
+    }
+
     /// Whether an `Open`'s update (`update`, its compact encoding) decodes and no longer moves `store`: it finalizes no
     /// later header and adopts no next committee the store lacks (as [`Updater::learn_open`] first checks). It never
     /// will again (the store only moves on), so no job of it is open on this store.
@@ -2327,10 +2344,11 @@ impl Updater {
                 None => leader = Some((k, Some(steps), 0)),
             }
         }
-        // The end of a wait episode (no leading job left to wait for) restarts the step's turn, once.
-        let Some((k, steps, still)) = leader else {
+        // The end of a wait episode (nothing left to wait for) restarts the step's turn, once.
+        let ahead = if leader.is_none() && step == Step::Open { self.opens_ahead(ledger, store) } else { 0 };
+        if leader.is_none() && ahead == 0 {
             return Ok(std::mem::replace(&mut self.in_wait, false).then_some(JoinOrWait::Released));
-        };
+        }
         let cap = wait.saturating_mul(JOIN_WAIT_CAP);
         let started = self.wait_start.get_or_insert((round, false));
         if round.saturating_sub(started.0) >= cap {
@@ -2340,14 +2358,21 @@ impl Updater {
             }
             self.metrics.wait_caps += 1;
             self.log(&format!(
-                "{} of job 0x{}: this updater has waited {cap} {unit} on this state of the instance for jobs that lead \
-                 its own (JOIN_WAIT_CAP {JOIN_WAIT_CAP} x policy.join_wait_rounds {wait}): sent",
+                "{} of job 0x{}: this updater has waited {cap} {unit} on this state of the instance for other parties' \
+                 jobs (JOIN_WAIT_CAP {JOIN_WAIT_CAP} x policy.join_wait_rounds {wait}): sent",
                 step.name(),
                 &hex::encode(chosen.jid)[..16]
             ));
             return Ok(Some(JoinOrWait::Released));
         }
         self.in_wait = true;
+        let Some((k, steps, still)) = leader else {
+            self.metrics.waits_for_opens_ahead += 1;
+            return Ok(Some(JoinOrWait::Wait(
+                format!("{ahead} Open(s) of this instance in blocks not final yet, read once they are"),
+                chosen.jid,
+            )));
+        };
         let what = match steps {
             Some(n) => format!("{n} step(s) applied, last moved {still} {unit} ago"),
             None => {
@@ -3154,6 +3179,7 @@ impl Updater {
         let _ = writeln!(o, "ferrata_updater_stalled_jobs_passed_total{{{l}}} {}", m.stalled_jobs_passed);
         let _ = writeln!(o, "ferrata_updater_join_waits_capped_total{{{l}}} {}", m.wait_caps);
         let _ = writeln!(o, "ferrata_updater_waits_for_unreadable_jobs_total{{{l}}} {}", m.unreadable_waits);
+        let _ = writeln!(o, "ferrata_updater_waits_for_opens_ahead_total{{{l}}} {}", m.waits_for_opens_ahead);
         let _ = writeln!(o, "ferrata_updater_updates_from_chain_total{{{l}}} {}", m.updates_from_chain);
         let _ = writeln!(o, "ferrata_updater_opens_dropped_total{{{l}}} {}", m.opens_dropped);
         let _ = writeln!(o, "ferrata_updater_opens_judged_total{{{l}}} {}", m.opens_judged);

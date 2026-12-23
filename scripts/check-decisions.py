@@ -5,8 +5,9 @@ RFP-021 Supportability #11 and RFP-022 Supportability #4 ask for a log "recordin
 choice: the context, the options considered, the option chosen, and the rationale and trade-offs", "updated as
 decisions are made and current at each milestone delivery". This check fails (exit 1, one line per finding) if:
 
-* a record is not `docs/decisions/NNNN-slug.md` with numbers 0001, 0002, ... without a gap, or its title is not
-  `# ADR NNNN: ...` with its own number;
+* a record is not `docs/decisions/NNNN-slug.md` with numbers 0001, 0002, ... without a gap (but for the numbers the
+  README's "Numbers held" line names, for records on branches not merged yet), or its title is not `# ADR NNNN: ...` with
+  its own number;
 * a record lacks its Date (with a day, month and year), Status or Requirements line, or a status is not one of the
   README's (accepted ..., design only, superseded by ADR n naming an existing record);
 * a record lacks one of the sections Context, Options considered, Decision, Rationale and trade-offs, Sources, or one
@@ -169,6 +170,15 @@ def line_findings(where, path, lines, repo):
     if max(lines) > n or min(lines) < 1 or (len(lines) == 2 and lines[0] > lines[1]):
         return [f"{where}: {path}:{'-'.join(map(str, lines))} is not within its {n} lines"]
     return []
+
+
+def numbers_held(readme):
+    """The numbers of records on branches not merged yet, from the README's line `**Numbers held.** 0070–0074, ...`."""
+    held = set()
+    for line in re.findall(r"^\*\*Numbers held\.\*\*(.*)$", readme, re.M):
+        for first, last in re.findall(r"\b(\d{4})(?:–(\d{4}))?\b", line):
+            held |= set(range(int(first), int(last or first) + 1))
+    return held
 
 
 def branch_findings(where, text):
@@ -334,8 +344,10 @@ def check(repo):
             elif "/" in p or len(repo.basenames.get(p, [])) == 1:
                 findings += line_findings(name, p if "/" in p else repo.basenames[p][0], lines, repo)
         findings += branch_findings(name, re.sub(r"^- \*\*Status:\*\*.*$", "", text, flags=re.M))
-    if numbers != list(range(1, len(numbers) + 1)):
-        findings.append(f"record numbers are not 1..{len(numbers)} without a gap: {numbers}")
+    held = numbers_held(repo.readme)
+    if numbers != [n for n in range(1, max(numbers, default=0) + 1) if n not in held]:
+        findings.append(f"record numbers are not 1..{max(numbers, default=0)} without a gap: {numbers}"
+                        + (f" (held: {sorted(held)})" if held else ""))
     # The index: every record once, every cell equal to the record's; every ADR it names in the log.
     findings += adr_findings("README", repo.readme, repo)
     linked = {}

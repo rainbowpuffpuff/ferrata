@@ -1,7 +1,7 @@
 # ADR 0067: LEZ v0.4.1 is a selector tag of v0.4.0's generation; v0.4.0 and rc3 stay as they are
 
 - **Date:** 1 December 2026
-- **Status:** accepted; building, the round trip over a v0.4.1 zone recorded (docs/port-v0.4.1.md gives each part's status)
+- **Status:** accepted; built, on LEZ's public testnet (v0.4.1) since 18 December 2026, its CI jobs gating since 23 December (docs/port-v0.4.1.md gives each part's status)
 - **Requirements:** RFP-021 F.7, S.1; RFP-022 F.7 (the LEZ release the programs run on)
 
 ## Context
@@ -33,7 +33,8 @@ messages guests and, in the zone scripts, its generation (`zl_is_v040plus`; `zl_
 lockfile patch moves only what v0.4.1 changed (the drivers' Logos Blockchain and zone-sdk). The checkpoint's LEZ block
 parser is the v0.4.0 one: no change to an inscribed layout that it reads is known (LEZ v0.4.1's diff touches none), so
 the v0.4.0 checkpoint programs and `FerrataVaultV040`'s pins carry over, as the round trip over a v0.4.1 zone's blocks
-shows (e2e/runs/zone-bridge-v041/, docs/port-v0.4.1.md C10). v0.4.1's CI jobs are informational until GitHub runs them.
+shows (e2e/runs/zone-bridge-v041/, docs/port-v0.4.1.md C10). v0.4.1's CI jobs are informational until GitHub runs them
+(they gate since 23 December 2026).
 
 ## Rationale and trade-offs
 

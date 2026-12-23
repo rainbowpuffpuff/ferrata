@@ -11,7 +11,7 @@ use std::{cell::RefCell, collections::BTreeMap, time::Instant};
 
 use anyhow::{anyhow, ensure, Context as _, Result};
 use ferrata_updater::lez::PayerKey;
-use common::transaction::LeeTransaction;
+use common::{block::Block, transaction::LeeTransaction};
 use ferrata_updater::{
     ledger::{Ledger, Tx, TxOutcome},
     utc_now,
@@ -79,31 +79,38 @@ impl Ledger for SequencerLedger {
         Some(self.live.borrow().follower.height())
     }
 
-    /// From the blocks the follower holds (final on Bedrock): each public transaction to `root` that the block did not
-    /// revert (a block's last two transactions are its fee and clock transactions, never a program's: the follower's
-    /// own settlement, `../../live/driver/src/follower.rs` `apply`, takes the others as the user transactions). Every
-    /// block since the follower's start is held, so the first read after a start goes back to it.
+    /// From the blocks the follower holds (final on Bedrock; [`messages_in`]). Every block since the follower's start is
+    /// held, so the first read after a start goes back to it.
     fn messages_to(&self, root: Actor, after: u64) -> Result<Option<(Vec<Vec<u8>>, u64)>> {
         let live = self.live.borrow();
         let follower = &live.follower;
-        let mut out = Vec::new();
         let start = follower.blocks.partition_point(|b| b.header.block_id <= after);
-        for block in &follower.blocks[start..] {
-            let txs = &block.body.transactions;
-            for (i, tx) in txs.iter().enumerate().take(txs.len().saturating_sub(2)) {
-                if crate::compat::is_reverted(&block.body, i) {
-                    continue;
-                }
-                if let LeeTransaction::Public(ptx) = tx {
-                    let call = &ptx.message().execution.root;
-                    if call.to == root {
-                        out.push(call.message.clone());
-                    }
-                }
-            }
-        }
+        let out = follower.blocks[start..].iter().flat_map(|block| messages_in(block, root)).collect();
         Ok(Some((out, follower.height().max(after))))
     }
+
+    /// From the blocks the sequencer has published after the follower's last one, not final on Bedrock yet.
+    fn messages_ahead(&self, root: Actor) -> Result<Vec<Vec<u8>>> {
+        let live = self.live.borrow();
+        let blocks = self.rt.block_on(live.blocks_ahead())?;
+        Ok(blocks.iter().flat_map(|block| messages_in(block, root)).collect())
+    }
+}
+
+/// The messages of `block`'s public transactions to `root` that the block did not revert (a block's last two
+/// transactions are its fee and clock transactions, never a program's: the follower's own settlement,
+/// `../../live/driver/src/follower.rs` `apply`, takes the others as the user transactions).
+fn messages_in(block: &Block, root: Actor) -> Vec<Vec<u8>> {
+    let txs = &block.body.transactions;
+    let user = txs.iter().enumerate().take(txs.len().saturating_sub(2));
+    user.filter(|(i, _)| !crate::compat::is_reverted(&block.body, *i))
+        .filter_map(|(_, tx)| match tx {
+            LeeTransaction::Public(ptx) => Some(&ptx.message().execution.root),
+            _ => None,
+        })
+        .filter(|call| call.to == root)
+        .map(|call| call.message.clone())
+        .collect()
 }
 
 async fn submit(live: &mut Live, payer: &PayerKey, tx: &Tx, gas_limit: u64, max_fee: u128) -> Result<TxOutcome> {
