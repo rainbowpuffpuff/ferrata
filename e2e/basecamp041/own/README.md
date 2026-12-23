@@ -62,5 +62,6 @@ that is not up by then is started again (nothing has been done in it yet); a ste
 `recover.mjs` in Basecamp 2 (new, empty user directory and HOME): `lez_core` set up from the phrase again, the session
 opened with it; both deposits claimed, both burns found, the private one released; the registry as the admin left it.
 
-Records: `e2e/runs/NAME/`; the run of record is `e2e/runs/bc041-own-1/` (scrubbed: no machine path, key, phrase or
-password), checked by `scripts/verify.py basecamp041-logos-modules-only`.
+Records: `e2e/runs/NAME/`. The run of record is [`e2e/runs/bc041-own-1/`](../../runs/bc041-own-1/README.md) (scrubbed: no
+machine path, key, phrase or password), checked by `scripts/verify.py basecamp041-logos-modules-only`. It passed in one go on
+23 December 2026: 23 of 23 steps, then the recovery's 6 of 6 (EVIDENCE row 364).

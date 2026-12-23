@@ -1,0 +1,250 @@
+{
+  "keystore": {
+    "approvers": [
+      "evm_signer_ui"
+    ],
+    "custodians": [
+      "evm_keystore_ui",
+      "evm_keystore_cli"
+    ],
+    "managers": [
+      "signer_manager_module"
+    ],
+    "ok": true
+  },
+  "signer_manager": {
+    "approvers": [
+      "evm_signer_ui"
+    ],
+    "custodians": [
+      "evm_keystore_ui"
+    ],
+    "ok": true,
+    "signers": [
+      "keystore_module"
+    ]
+  },
+  "init_defaults": {
+    "applied": true,
+    "ok": true,
+    "seeded": {
+      "1": [
+        "*"
+      ],
+      "560048": [
+        "*"
+      ],
+      "11155111": [
+        "*"
+      ]
+    }
+  },
+  "chain_config": true,
+  "chain_enabled": {
+    "chainId": 11155111,
+    "enabled": true,
+    "ok": true
+  },
+  "verify_chain_id": {
+    "chainId": 11155111,
+    "ok": true,
+    "route": "direct"
+  },
+  "imports": [
+    {
+      "file": "eth-1.key",
+      "addresses": [
+        "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
+      ]
+    },
+    {
+      "file": "eth-2.key",
+      "addresses": [
+        "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"
+      ]
+    },
+    {
+      "file": "eth-4.key",
+      "addresses": [
+        "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65"
+      ]
+    }
+  ],
+  "accounts": {
+    "accounts": [
+      {
+        "address": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "available": true,
+        "chain": null,
+        "family": "evm",
+        "id": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "key": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+        "label": null,
+        "origin": {
+          "devices": [
+            {
+              "id": "local",
+              "kind": "keystore",
+              "name": ""
+            }
+          ],
+          "kind": "imported-key",
+          "path": "",
+          "phrase": null
+        },
+        "signer": "keystore_module"
+      },
+      {
+        "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "available": true,
+        "chain": null,
+        "family": "evm",
+        "id": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "key": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+        "label": null,
+        "origin": {
+          "devices": [
+            {
+              "id": "local",
+              "kind": "keystore",
+              "name": ""
+            }
+          ],
+          "kind": "imported-key",
+          "path": "",
+          "phrase": null
+        },
+        "signer": "keystore_module"
+      },
+      {
+        "address": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "available": true,
+        "chain": null,
+        "family": "evm",
+        "id": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "key": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+        "label": null,
+        "origin": {
+          "devices": [
+            {
+              "id": "local",
+              "kind": "keystore",
+              "name": ""
+            }
+          ],
+          "kind": "imported-key",
+          "path": "",
+          "phrase": null
+        },
+        "signer": "keystore_module"
+      }
+    ],
+    "ok": true
+  },
+  "lez_core_create_new": "a new wallet (it answered with a mnemonic of its own: not recorded, replaced by the restore)",
+  "lez_core_restore_ms": 10939,
+  "lez_core_restore_storage": {
+    "depth": 2,
+    "reply": 0
+  },
+  "lez_core_save": 0,
+  "lez_core_sequencer": "http://127.0.0.1:13440/",
+  "lez_core_accounts": [
+    {
+      "account_id": "695ce2601ccf9a3fb72972656d09e2f7e55c28a1b5dc1dab1f859723b55ce961",
+      "is_public": true
+    },
+    {
+      "account_id": "e391b0dee2172aaaf138a073b5b6f9019fba9ea4be6c62fd7ad19f7d92723666",
+      "is_public": true
+    },
+    {
+      "account_id": "eee03007cb2a2998d7c6b10226cfcc3456def3c363a19de57d2d30f730a9cf0d",
+      "is_public": false
+    },
+    {
+      "account_id": "34e91df3b9f4b025c5f7fd5e51e6b87e7c9c1ea97c51763feea711e9f5b13129",
+      "is_public": false
+    }
+  ],
+  "relayer_start": {
+    "args": [
+      "--eth-rpc",
+      "http://127.0.0.1:13445",
+      "--vault",
+      "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "--chain-id",
+      "11155111",
+      "--from-block",
+      "12396326",
+      "--state",
+      "<work>/relayer-state",
+      "--send-via",
+      "logos",
+      "--from",
+      "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "--approval-timeout",
+      "3600",
+      "--confirmations",
+      "1",
+      "--wrap-command",
+      "<repo>/e2e/basecamp041/wrap.sh",
+      "run",
+      "--inbox",
+      "<work>/relayer-inbox",
+      "--poll-secs",
+      "5"
+    ],
+    "error": null,
+    "events": [
+      {
+        "chainId": 11155111,
+        "configId": "0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc",
+        "confirmations": 1,
+        "event": "start",
+        "finalState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+        "gasDrops": false,
+        "importEvery": 3600,
+        "importRoots": false,
+        "maxGas": 1000000,
+        "profitMarginBps": null,
+        "relayer": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+        "sendVia": {
+          "fallback": false,
+          "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+          "module": "tx_sender_module",
+          "path": "logos"
+        },
+        "t": 1798031929,
+        "tokenWeiPerUnit": {},
+        "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+        "zone": null
+      }
+    ],
+    "events_from": 0,
+    "events_total": 1,
+    "exit": null,
+    "running": true,
+    "started_at": 1798031929,
+    "stopped_at": null,
+    "verdict": "started"
+  },
+  "host": {
+    "ok": true,
+    "result": {
+      "host": {
+        "admin": "0x000000000000000000000000000000005e9de901",
+        "freeze_authority": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+        "program_bin": "<tools>/ferrata_bridge.bin",
+        "relayer": {
+          "address": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+          "inbox": "<work>/relayer-inbox",
+          "module": "ferrata_relayer_module",
+          "release_program": "<tools>/release.bin",
+          "wait_s": 5400
+        }
+      },
+      "taken": "into the next network session when it opens, fixed for its life"
+    }
+  }
+}

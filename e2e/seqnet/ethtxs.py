@@ -2,7 +2,10 @@
 """Every transaction of the seqnet run's local anvil chain, one TSV line each: block, time, hash, from, to (named),
 the function called (from forge's method identifiers in vault/out), value, status, gas used, contract created.
 
-  ethtxs.py --rpc URL --vault-out DIR --names 'deployer=0x..,relayer=0x..,...' > transactions.tsv
+  ethtxs.py --rpc URL --vault-out DIR --names 'deployer=0x..,relayer=0x..,...' [--from BLOCK] > transactions.tsv
+
+--from is the first block to read (default 0). On a fork, give the block after the fork's: anvil asks the public chain about
+every older one.
 """
 import argparse
 import json
@@ -42,6 +45,7 @@ def main():
     a.add_argument("--rpc", required=True)
     a.add_argument("--vault-out", required=True)
     a.add_argument("--names", default="")
+    a.add_argument("--from", dest="first", type=int, default=0)
     o = a.parse_args()
     who = {}
     for kv in filter(None, o.names.split(",")):
@@ -51,7 +55,7 @@ def main():
     last = int(rpc(o.rpc, "eth_blockNumber", []), 16)
     print("block\ttime\ttx_hash\tfrom\tto\tcall\tvalue_wei\tstatus\tgas_used\tcreated")
     empty = 0
-    for n in range(0, last + 1):
+    for n in range(o.first, last + 1):
         if int(rpc(o.rpc, "eth_getBlockTransactionCountByNumber", [hex(n)]), 16) == 0:
             empty += 1
             continue
@@ -65,7 +69,7 @@ def main():
             print("\t".join([str(n), str(int(b["timestamp"], 16)), tx["hash"], name(tx["from"].lower()), name(to) if to else "-", call,
                              str(int(tx["value"], 16)), "ok" if r["status"] == "0x1" else "REVERTED", str(int(r["gasUsed"], 16)),
                              name(created) if created else "-"]))
-    print(f"blocks 0..={last}: {empty} without transactions", file=sys.stderr)
+    print(f"blocks {o.first}..={last}: {empty} without transactions", file=sys.stderr)
 
 
 if __name__ == "__main__":

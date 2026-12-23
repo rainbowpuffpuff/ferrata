@@ -41,8 +41,9 @@ Every call is `call(method, params)` with one JSON value in and one out:
 
 - **In Logos** (the host injects `logos`): `logos.callModule("ferrata_bridge_module", "wallet",
   [json])` with `{"method", "params"}`, on the user's first action. The module's `wallet` method runs each
-  call with its own methods over the chains a chain service reads and sends to (`modules/README.md`; on a
-  LEZ sequencer `e2e/seqnet`'s `seqnet-chain`, the stand-in for Logos Core's own modules). Basecamp's sandbox
+  call with its own methods: in a network session (below) through Logos modules only, otherwise over the chains a chain
+  service reads and sends to (`modules/README.md`; on a LEZ sequencer `e2e/seqnet`'s `seqnet-chain`, the stand-in for
+  Logos Core's own modules). Basecamp's sandbox
   refuses a ui module any network access (measured: `RESULTS.md`), so inside Logos this is the only path, as
   the design has it. Where the host has `logos.callModuleAsync` (Basecamp) the view calls asynchronously, so it
   does not hold Basecamp's GUI thread. Basecamp's bridge serialises the module's string reply once more as a JSON
@@ -204,12 +205,14 @@ MAC; Qt 6's `qmltestrunner`, offscreen).
 
 ## Not done
 
-- **What the runs inside Basecamp leave out.** The whole round trip ran in this view inside one Logos Basecamp
-  (`b642a9a`) on a LEZ v0.4.1 sequencer we ran, on 23 December 2026: ten modules loaded together, the private claim and
-  burn proven for real by `lez_core`, every Ethereum send approved in Logos's `evm_signer_ui`, the release proven by
-  `ferrata_bridge_module` and sent by `ferrata_relayer_module` to a vault with RISC Zero's own verifier, the admin
-  actions, and the recovery from the phrase in a second, empty Basecamp (EVIDENCE row 356; the record is
-  [`e2e/runs/bc041-12/`](../../e2e/runs/bc041-12/README.md)). The runs of November went through a stand-in for Ethereum
+- **What the runs inside Basecamp leave out.** On 23 December 2026 the whole round trip, the admin's session and the
+  recovery in a second, empty Basecamp ran in this view inside Logos Basecamp (`b642a9a`) with Logos modules only, on a
+  LEZ v0.4.1 sequencer we ran: ten modules loaded together and no service of ours beside them, the private claim and burn
+  proven for real by `lez_core`, every Ethereum send approved in Logos's `evm_signer_ui`, the release proven by
+  `ferrata_bridge_module` and sent by `ferrata_relayer_module` to a vault with RISC Zero's own verifier (EVIDENCE row 364;
+  the record is [`e2e/runs/bc041-own-1/`](../../e2e/runs/bc041-own-1/README.md)). The same day before it, with the
+  session held by a stand-in service (row 356, [`e2e/runs/bc041-12/`](../../e2e/runs/bc041-12/README.md)), and with the
+  network's relayer paying the LEZ fees (row 360). The runs of November went through a stand-in for Ethereum
   (13 of 13 steps in dev mode, [`results-basecamp-roundtrip/`](results-basecamp-roundtrip/README.md), and with the
   private claim and burn proven for real, [`real-proofs-jobs/`](results-basecamp-roundtrip/real-proofs-jobs/README.md)).
   Still not done:
@@ -228,8 +231,9 @@ MAC; Qt 6's `qmltestrunner`, offscreen).
     the chain service's, which answers nothing else meanwhile: not run with real proofs.
 - On the devnet of `box-test.sh` the checkpoint and release proofs and the Groth16 wrap are the mock verifier's (named in
   the replies); there only the private transactions' proofs can be real.
-- One token (ETH) on the devnet; ERC-20 deposits need the token's approval step, which the view does not
-  have yet.
+- One token (ETH) on the devnet and in the runs inside Basecamp; the view reads and shows a second one (TUSD on LEZ's
+  public testnet, EVIDENCE row 364), but an ERC-20 deposit needs the token's approval step, which the view does not have
+  yet.
 - In the published catalog since 25 November 2026 (`ferrata_bridge_ui` 0.1.0, added with
   `release-publish.sh --update` and released by the action; [`../catalog/README.md`](../catalog/README.md)), and
   installed from it by Basecamp 0.4.0-rc.2's own Package Manager

@@ -1,0 +1,5 @@
+[clients 14:03:05] ferrata lez-version: exit 0: this ferrata: LEZ v0.4.1 the sequencer at http://127.0.0.1:13440: LEZ v0.4.1 match: this ferrata may sign and send there 
+[clients 14:03:05] attest-monitor: exit -: skipped: TOOLS has no attest-monitor
+[clients 14:03:05] ferrata-relayer --sequencer: exit 1:   Caused by:     No such file or directory (os error 2) 
+[clients 14:03:05] seqnet-chain: exit -: skipped: TOOLS has no seqnet-chain
+[clients 14:03:05] seqnet-chain: exit -: skipped: TOOLS has no seqnet-chain, or the round trip stopped before the vault and its mock

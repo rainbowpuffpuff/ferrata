@@ -1,0 +1,20 @@
+$ ferrata --seed <key-dir>/admin.phrase --eth-rpc http://127.0.0.1:13445 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 12396326 --sequencer http://127.0.0.1:13440 --lez-wallet <key-dir>/admin/lez-wallet --lez-password-file <key-dir>/admin/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a claim --plaintext --i-accept-plaintext-links-deposit --leaf 0 --payer 0x5f229e23abbb1c1440e0ff601572f4cb25274ca1459ad1869e8f59942279071f --send --yes
+
+claim on LEZ (configuration 0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc):
+  deposit      0.001 ETH (1000000000000000 base units, 18 decimals) to your public account /0, under root(cid, 1)
+  would send   Claim in a public transaction (the witness in the clear) to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a
+  nullifier N  0x6af34fab27427f3987ea546f0d7bdc3650672ec2c84792fa1d3559ab101979c9
+  anonymity    1: a plaintext claim names its deposit
+  relay fee    0.000002 ETH (2000000000000 base units, 18 decimals) minted here (paid with the deposit on Ethereum); the LEZ fee is paid by the payer account, in public
+  delay        9 h after the deposit: from Ethereum block 12399035 (now 12399036), passed
+what becomes public (Plaintext claim (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the whole witness: the leaf index, the depositor, j, the secret s and the destination; the nullifier N; the denomination; which imported root was read; the destination and its balance
+  stays private:      nothing
+privacy of these choices: High: a direct link is public
+  !! Plaintext claim: names on LEZ which deposit paid which account.
+  !! Public destination: the account and its new balance are public.
+  !  Self-submitted: the account paying the LEZ fee is linked to the claim.
+WARNING: these choices make a direct link public on a chain, for everyone and for good. The private path is the default; drop the option that chose this path to use it.
+public: PLAINTEXT CLAIM: the whole witness is public — which deposit (leaf, depositor, j), the secret s, the destination; anyone can link this mint to the Ethereum deposit
+sent: f37eaac9a0497b8f369cb045848d934887af68210f955f45a5095369feba1828

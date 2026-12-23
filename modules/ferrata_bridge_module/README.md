@@ -67,5 +67,8 @@ without Multicall3, or an RPC that answers no batch, is asked one by one.
 
 - Native: `cargo test --release -p ferrata-bridge-calls --features lez-041` in `rust-lib` (the network session's tests:
   `net::own`, `zone`, `session::relayer_tests`, `lez`, `jobs`).
-- In Logos Basecamp: `e2e/basecamp041/own/` (the public testnet opened read-only; the user's and the admin's run on a
-  LEZ v0.4.1 sequencer with Logos modules only).
+- In Logos Basecamp, with Logos modules only (`e2e/basecamp041/own/`, EVIDENCE row 364): the user's round trip, the
+  admin's session and the recovery on a LEZ v0.4.1 sequencer, in one go
+  ([`e2e/runs/bc041-own-1/`](../../e2e/runs/bc041-own-1/README.md)); LEZ's public testnet opened read only, its registry
+  compared with the tokens' LEZ accounts
+  ([`records/d-public-open/`](../../e2e/basecamp041/own/records/d-public-open/)).

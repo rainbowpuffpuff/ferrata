@@ -1,0 +1,72 @@
+{"t":"2026-12-23T13:58:15.159Z","ops":"env","ms":20,"exit":0,"out":"{\"rpc\":\"http://127.0.0.1:13446\",\"chain_id\":11155111,\"vault\":\"0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516\",\"from_block\":12396326,\"depositor\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"relayer\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"freeze_authority\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"admin\":\"0x000000000000000000000000000000005E9DE901\",\"chain_url\":\"\",\"config_id\":\"0x2a589f7138adb5046d7ded50a0ccbcf9652e21b9a48ec1439e0febaaadc20ccc\",\"genesis_state\":\"0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f\",\"groth16_verifier\":\"0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1\",\"sequencer\":\"http://127.0.0.1:13440\",\"gasdrop\":null,\"tools\":\"<home>/ferrata-testnet041/fast/own/rt-bc041-own-1/tools\",\"zone\":\"4a7bb8f6f4fd52650d0bd3f8d71719b03727bd7b928dc3c71dac96153c6ae490\",\"deployment_file\":\"<work>/deployment.json\",\"user_public_0\":\"0xe391b0dee2172aaaf138a073b5b6f9019fba9ea4be6c62fd7ad19f7d92723666\",\"user_private_0\":\"0x34e91df3b9f4b025c5f7fd5e51e6b87e7c9c1ea97c51763feea711e9f5b13129\",\"admin_public_0\":\"0x5f229e23abbb1c1440e0ff601572f4cb25274ca1459ad1869e8f59942279071f\",\"lez_admin\":\"0xbdfdd8260088a38a76980969c97de2fc8b2263587d49416406755cb2950451bb\",\"lez_freeze_authority\":\"0x1f401f92567f510a49229a82efdecc7baff3677d279df1a1a65d4125d35001ef\"}\n"}
+{"t":"2026-12-23T13:58:19.779Z","check":"inside Logos: the view's transport is the core module"}
+{"t":"2026-12-23T13:58:19.894Z","shot":"r01-empty-basecamp-opens-the-mini-app","width":1440,"height":1300}
+{"t":"2026-12-23T13:58:19.894Z","step":"a second, empty Basecamp opens the mini-app","ok":true,"ms":1167}
+{"t":"2026-12-23T13:58:20.055Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T13:58:20.919Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_81"}
+{"t":"2026-12-23T13:58:22.105Z","click":"moduleRow.loadToggle.eth_rpc_module","inspector":"Module Inspector"}
+{"t":"2026-12-23T13:58:22.682Z","loaded":"eth_rpc_module","was":"Load","load_ms":588}
+{"t":"2026-12-23T13:58:22.778Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T13:58:23.450Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_81"}
+{"t":"2026-12-23T13:58:24.616Z","click":"moduleRow.loadToggle.lez_core","inspector":"Module Inspector"}
+{"t":"2026-12-23T13:58:25.177Z","loaded":"lez_core","was":"Load","load_ms":565}
+{"t":"2026-12-23T13:58:25.293Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T13:58:25.976Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_81"}
+{"t":"2026-12-23T13:58:27.175Z","loaded":"ferrata_bridge_module","was":"Unload","load_ms":35}
+{"t":"2026-12-23T13:58:28.758Z","shot":"r02-module-inspector","width":1440,"height":1300}
+{"t":"2026-12-23T13:58:28.794Z","click":"sidebar.app.ferrata_bridge_ui"}
+{"t":"2026-12-23T13:58:29.899Z","host_call":"wallet calls","params":"{\"reset\":true}","reply":"{\"ok\":true,\"result\":{\"since_ms\":0,\"targets\":{},\"total\":0,\"what\":\"every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method\"}}"}
+{"t":"2026-12-23T13:58:29.899Z","check":"wallet calls: "}
+{"t":"2026-12-23T13:58:29.899Z","step":"the modules of the recovery loaded (Module Inspector); no chain service","ok":true,"ms":10005}
+{"t":"2026-12-23T13:58:29.932Z","host_call":"eth_rpc_module.init_defaults","args":"[]","reply":"{\"applied\":true,\"ok\":true,\"seeded\":{\"1\":[\"*\"],\"560048\":[\"*\"],\"11155111\":[\"*\"]}}"}
+{"t":"2026-12-23T13:58:29.950Z","host_call":"eth_rpc_module.set_chain_config","args":"[11155111,\"{\\\"endpoint\\\":\\\"http://127.0.0.1:13446\\\"}\"]","reply":"true"}
+{"t":"2026-12-23T13:58:29.984Z","host_call":"eth_rpc_module.set_chain_enabled","args":"[11155111,true]","reply":"{\"chainId\":11155111,\"enabled\":true,\"ok\":true}"}
+{"t":"2026-12-23T13:58:30.020Z","host_call":"eth_rpc_module.verify_chain_id","args":"[11155111]","reply":"{\"chainId\":11155111,\"ok\":true,\"route\":\"direct\"}"}
+{"t":"2026-12-23T13:58:30.020Z","check":"eth_rpc_module reaches chain 11155111"}
+{"t":"2026-12-23T13:58:30.585Z","host_call":"lez_core.create_new","args":"<config, storage, the host's password>","reply":"a new wallet (it answered with a mnemonic of its own: not recorded, replaced by the restore)"}
+{"t":"2026-12-23T13:58:30.585Z","check":"lez_core.create_new made a wallet (the run's set-up)"}
+{"t":"2026-12-23T13:58:50.806Z","host_call":"lez_core.restore_storage","args":"<the phrase>, depth 2","reply":"Basecamp stopped waiting after 20 s; lez_core goes on"}
+{"t":"2026-12-23T13:58:56.417Z","host_call":"lez_core.restore_storage","args":"<the phrase>, depth 2","reply":"0","ms":25801}
+{"t":"2026-12-23T13:58:56.417Z","check":"lez_core.restore_storage from the phrase answered 0 (0: success)"}
+{"t":"2026-12-23T13:58:56.515Z","lez_core":{"save":0,"sequencer":"http://127.0.0.1:13440/","accounts":[{"account_id":"695ce2601ccf9a3fb72972656d09e2f7e55c28a1b5dc1dab1f859723b55ce961","is_public":true},{"account_id":"e391b0dee2172aaaf138a073b5b6f9019fba9ea4be6c62fd7ad19f7d92723666","is_public":true},{"account_id":"eee03007cb2a2998d7c6b10226cfcc3456def3c363a19de57d2d30f730a9cf0d","is_public":false},{"account_id":"34e91df3b9f4b025c5f7fd5e51e6b87e7c9c1ea97c51763feea711e9f5b13129","is_public":false}]}}
+{"t":"2026-12-23T13:58:56.530Z","host_call":"wallet host","params":"{\"program_bin\":\"<tools>/ferrata_bridge.bin\",\"relayer\":{\"module\":\"ferrata_relayer_module\",\"address\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"inbox\":\"<work>/relayer-inbox\",\"release_program\":\"<tools>/release.bin\",\"wait_s\":5400}}","reply":"{\"ok\":true,\"result\":{\"host\":{\"admin\":null,\"freeze_authority\":null,\"program_bin\":\"<tools>/ferrata_bridge.bin\",\"relayer\":{\"address\":\"0x70997970c51812dc3a010c7d01b50e0d17dc79c8\",\"inbox\":\"<work>/relayer-inbox\",\"module\":\"ferrata_relayer_module\",\"release_program\":\"<tools>/release.bin\",\"wait_s\":5400}},\"taken\":\"into the next network session when it opens, fixed for its life\"}}"}
+{"t":"2026-12-23T13:58:56.530Z","check":"wallet host: "}
+{"t":"2026-12-23T13:58:56.531Z","step":"the host's setup: the Ethereum endpoint, lez_core's wallet from the phrase, the module's host settings","ok":true,"ms":26632}
+{"t":"2026-12-23T13:58:56.945Z","click":"net.bare"}
+{"t":"2026-12-23T13:58:57.113Z","typed":"net.address","value":"http://127.0.0.1:13440"}
+{"t":"2026-12-23T13:58:57.317Z","click":"net.ethLogos"}
+{"t":"2026-12-23T13:58:57.488Z","typed":"net.depositor","value":"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"}
+{"t":"2026-12-23T13:58:57.549Z","typed":"net.phrase","value":"<the phrase, not recorded>","words":12}
+{"t":"2026-12-23T13:58:57.566Z","check":"the view can open: an address and 12 words"}
+{"t":"2026-12-23T13:58:58.016Z","shot":"r03-user-a-network-panel-filled","width":1440,"height":1300}
+{"t":"2026-12-23T13:58:58.177Z","click":"net.open"}
+{"t":"2026-12-23T13:58:58.941Z","net_status":"Open (Logos Core named this view as the caller: module:ferrata_bridge_ui). Deployment: named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships. Ethereum: Logos Core's eth_rpc_module (its endpoint for chain 11155111). Private claim and burn: through LEZ's wallet in lez_core. Checked: LEZ: http://127.0.0.1:13440 is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone; LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for; LEZ: the network's zone is 0x4a7bb8f6f4fd52650d0bd3f8d71719b03727bd7b928dc3c71dac96153c6ae490: the run's own zone (anvil fork of Sepolia) (named by this machine's settings) (named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships); every signature of this session is bound to this zone (LEZ #1168); Ethereum: Logos Core's eth_rpc_module (its endpoint for chain 11155111) answers chain 11155111; the vault holds this configuration (block 12399046); LEZ (head 1062): the bridge program carries its image id 0xb6cafbf73b35…; its configuration is paired with this vault (as this host reports it); the bridge program's binary this machine names (<tools>/ferrata_bridge.bin) runs the deployment's image 0xb6cafbf73b35…: private calls are executed and proven with it."}
+{"t":"2026-12-23T13:58:58.958Z","check":"the network session is open: Open (Logos Core named this view as the caller: module:ferrata_bridge_ui). Deployment: named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships. Ethereum: Logos Core's eth_rpc_module (its endpoint for chain 11155111). Private claim and burn: through LEZ's wallet in lez_core. Checked: LEZ: http://127.0.0.1:13440 is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone; LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for; LEZ: the network's zone is 0x4a7bb8f6f4fd52650d0bd3f8d71"}
+{"t":"2026-12-23T13:58:59.000Z","check":"the phrase field is empty after the open"}
+{"t":"2026-12-23T13:58:59.410Z","shot":"r03-user-b-session-open","width":1440,"height":1300}
+{"t":"2026-12-23T13:58:59.410Z","check":"the zone's deployment found by its zone id (named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships)"}
+{"t":"2026-12-23T13:58:59.578Z","click":"wallet.connect"}
+{"t":"2026-12-23T13:59:00.457Z","click":"wallet.account.0"}
+{"t":"2026-12-23T13:59:00.619Z","step":"the user opens the network session with the phrase","ok":true,"ms":4088}
+{"t":"2026-12-23T13:59:00.760Z","click":"tab.positions"}
+{"t":"2026-12-23T13:59:01.309Z","click":"positions.recover"}
+{"t":"2026-12-23T13:59:01.488Z","positions_read":"the positions recovered","tries":1}
+{"t":"2026-12-23T13:59:01.504Z","check":"the private deposit #1 and the public deposit #2 claimed; the private burn released to 0xbE530742CD2031850A758029CA5F57bA63211134; the public burn to 0xbb47483Bb4A49cD4A1B4b9177221Eee124Ffc4D4 found"}
+{"t":"2026-12-23T13:59:01.504Z","check":"the burns' places in the zone's burn tree (the operator's burn is 0): 1 and 2, their counters 0 and 1"}
+{"t":"2026-12-23T13:59:01.504Z","check":"the zone's blocks 1 to 1063 read by the module, its head 1063"}
+{"t":"2026-12-23T13:59:01.504Z","check":"the module's burn tree is the checkpoint's: 3 burns, root 0xdc1e35528359072689d81f981610bb61302e3b7ebfca3222cc02b1e6d18f8a7d"}
+{"t":"2026-12-23T13:59:01.526Z","positions_summary":"Found 2 deposits of this wallet (0 not claimed) among 3 in the vault, and 2 burns (1 not released)."}
+{"t":"2026-12-23T13:59:01.890Z","shot":"r04-positions-recovered","width":1440,"height":1300}
+{"t":"2026-12-23T13:59:01.890Z","step":"everything found again from the phrase: both deposits claimed, both burns, the private one released","ok":true,"ms":1270}
+{"t":"2026-12-23T13:59:02.030Z","click":"tab.registry"}
+{"t":"2026-12-23T13:59:02.603Z","click":"registry.refresh"}
+{"t":"2026-12-23T13:59:02.793Z","registry_read":"the registry","tries":1}
+{"t":"2026-12-23T13:59:02.814Z","check":"the admin's mint cap read back ({\"capacity\":\"12000000000\",\"last_ms\":0,\"level\":\"12000000000\",\"refill_per_second\":\"10000000\"})"}
+{"t":"2026-12-23T13:59:03.197Z","shot":"r05-registry","width":1440,"height":1300}
+{"t":"2026-12-23T13:59:03.219Z","check":"the count is reset only while no session is open"}
+{"t":"2026-12-23T13:59:03.802Z","check":"the view's info carries the module's count of its calls"}
+{"t":"2026-12-23T13:59:03.802Z","check":"the recovery called only LEZ JSON-RPC, eth_rpc_module, lez_core; nothing sent"}
+{"t":"2026-12-23T13:59:04.171Z","click":"net.close"}
+{"t":"2026-12-23T13:59:04.407Z","host_call":"wallet calls","params":"{}","reply":"{\"ok\":true,\"result\":{\"since_ms\":1798034309899,\"targets\":{\"LEZ JSON-RPC\":{\"calls\":46,\"methods\":{\"getAccount\":29,\"getBlockRange\":5,\"getLastBlockId\":6,\"getSequencerStatus\":1,\"getZoneId\":5}},\"eth_rpc_module\":{\"calls\":42,\"methods\":{\"get_chain_config\":3,\"raw_rpc eth_blockNumber\":7,\"raw_rpc eth_call\":14,\"raw_rpc eth_chainId\":1,\"raw_rpc eth_getBalance\":3,\"raw_rpc eth_getBlockByNumber\":9,\"raw_rpc eth_getCode\":1,\"raw_rpc eth_getLogs\":4}},\"lez_core\":{\"calls\":40,\"methods\":{\"get_account_private\":2,\"get_account_public\":28,\"get_current_block_height\":2,\"get_sequencer_addr\":3,\"list_accounts\":3,\"sync_to_block\":2}}},\"total\":128,\"what\":\"every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method\"}}"}
+{"t":"2026-12-23T13:59:04.407Z","check":"wallet calls: "}
+{"t":"2026-12-23T13:59:04.407Z","step":"the registry as the admin left it; the module's calls (Logos modules and LEZ JSON-RPC only)","ok":true,"ms":2516}

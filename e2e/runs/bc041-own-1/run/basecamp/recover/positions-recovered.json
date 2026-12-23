@@ -1,0 +1,61 @@
+{
+  "burns": [
+    {
+      "amount": "1000000000000000",
+      "burn_index": 1,
+      "i": 0,
+      "nullifier": "0x319b84c4a099c96d9cd702f68625eb179fc90792034042bf1536c7d3241d75a3",
+      "recipient": "0xbe530742cd2031850a758029ca5f57ba63211134",
+      "released": true
+    },
+    {
+      "amount": "1000000000000000",
+      "burn_index": 2,
+      "i": 1,
+      "nullifier": "0x8f7e9792b3cb4bbabb287e40ae8f00d4a9314b64b51442f64426fa0fd692e5d0",
+      "recipient": "0xbb47483bb4a49cd4a1b4b9177221eee124ffc4d4",
+      "released": false
+    }
+  ],
+  "deposits": [
+    {
+      "account": 0,
+      "amount": "1000000000000000",
+      "depositor": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+      "dest": "0x34e91df3b9f4b025c5f7fd5e51e6b87e7c9c1ea97c51763feea711e9f5b13129",
+      "j": 0,
+      "kind": "private",
+      "leaf_index": 1,
+      "nullifier": "0x0ac40edc1a906d4a27e4cba854d3898752e07dc7527e95d00e8ea725a68ae731",
+      "state": "claimed"
+    },
+    {
+      "account": 0,
+      "amount": "1000000000000000",
+      "depositor": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+      "dest": "0xe391b0dee2172aaaf138a073b5b6f9019fba9ea4be6c62fd7ad19f7d92723666",
+      "j": 1,
+      "kind": "public",
+      "leaf_index": 2,
+      "nullifier": "0x406bff6f1a352439e1428dcb0fc89eefbc1ae4c29a9377bd82a14079160992a2",
+      "state": "claimed"
+    }
+  ],
+  "holdings": [],
+  "how": "ferrata_bridge_module recover over the vault's whole deposit list (checked against depositRoot) and the zone's blocks, read through the network's RPC and parsed as the checkpoint program parses them: no per-item query",
+  "imported_roots": [
+    3
+  ],
+  "next_burn_counter": 2,
+  "vault_deposits": 3,
+  "zone_read": {
+    "burn_root": "0xdc1e35528359072689d81f981610bb61302e3b7ebfca3222cc02b1e6d18f8a7d",
+    "burns": 3,
+    "from": 1,
+    "head": 1063,
+    "read_to": 1063,
+    "refused_burns": 0,
+    "trouble": null,
+    "whole": true
+  }
+}

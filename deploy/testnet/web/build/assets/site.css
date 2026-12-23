@@ -560,20 +560,17 @@ a.btn { display: inline-block; text-decoration: none; }
 .g2{flex-grow:2}
 .g3{flex-grow:3}
 .g4{flex-grow:4}
-.g5{flex-grow:5}
-.g6{flex-grow:6}
 .g8{flex-grow:8}
 .g10{flex-grow:10}
-.g11{flex-grow:11}
 .g14{flex-grow:14}
 .g17{flex-grow:17}
-.g18{flex-grow:18}
 .g19{flex-grow:19}
+.g22{flex-grow:22}
 .g28{flex-grow:28}
 .g33{flex-grow:33}
-.g35{flex-grow:35}
+.g37{flex-grow:37}
 .g54{flex-grow:54}
-.g56{flex-grow:56}
+.g59{flex-grow:59}
 .gs1-1{grid-column:1 / span 1}
 .gs2-1{grid-column:2 / span 1}
 .gs3-1{grid-column:3 / span 1}
@@ -585,6 +582,5 @@ a.btn { display: inline-block; text-decoration: none; }
 .gs11-1{grid-column:11 / span 1}
 .gs12-3{grid-column:12 / span 3}
 @container (min-width: 3rem) { .fit3 > .seg-n { display: inline-block } }
-@container (min-width: 4rem) { .fit4 > .seg-n { display: inline-block } }
-@container (min-width: 15rem) { .fit15 > .seg-n { display: inline-block } }
+@container (min-width: 16rem) { .fit16 > .seg-n { display: inline-block } }
 @container (min-width: 27rem) { .fit27 > .seg-n { display: inline-block } }

@@ -1,0 +1,62 @@
+{
+  "handle": "smh_e608dc4d3da480aa14cedf9bfe9f8c0c1",
+  "bundle_id": "4fc08f9331b84f3aa6adc5ddab1fb9d47ad5773576b9db1f9d559d1f5e64b95e",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "deposit-private",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T13:19:11.103Z",
+  "sections": {
+    "sectionRequester": [
+      "Requested by: tx_sender_module"
+    ],
+    "claimLine": [
+      "Purpose (claimed by the requester): Ferrata Bridge deposit: denomination 0 of ETH to a private LEZ account (hidden in the commitment) (vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516 on chain 11155111) [asked by ferrata_bridge_module]"
+    ],
+    "noClaimLine": [
+      ""
+    ],
+    "sectionSigned": [
+      "What you are signing"
+    ],
+    "renderLine": [
+      "Account: 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "Commitment: 4fc08f9331b84f3aa6adc5ddab1fb9d47ad5773576b9db1f9d559d1f5e64b95e",
+      "1 item(s) to sign:",
+      "  [1] Transaction on chain 11155111",
+      "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "      Value: 0x38f504e10a000 (1002000000000000)",
+      "      Nonce: 0x7c86 (31878)",
+      "      Gas limit: 0x3e79f (255903)",
+      "      Max fee per gas: 1000000014 wei (1.000000014 gwei)",
+      "      Max priority fee per gas: 1000000000 wei (1 gwei)",
+      "      Fee at most: 255903003582642 wei (0.000255903003582642 of the native coin)",
+      "      Selector: 0xf7edb857",
+      "      Data: 0xf7edb85700000000000000000000000000000000000000000000000000000000000000005f18f6b156a3e3605c66b00764f1fe1fc95fc4b81ba60c729da9b6308ca29b2c0000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "sectionInterpretation": [
+      "What this signer makes of section 2"
+    ],
+    "interpretationLine": [
+      "Interpreted: unavailable — selector 0xf7edb857 could not be resolved",
+      "  Sends 0.001002 of the native coin with this call (value 1002000000000000 wei).",
+      "  ! Neither this contract nor this selector is known."
+    ],
+    "noInterpretationLine": [
+      ""
+    ],
+    "signerLine": [
+      "Signs with: This device (Keystore) — asks for the account's password"
+    ]
+  },
+  "view_named": "smh_e608dc4d3da480aa14cedf9bfe9f8c0c1",
+  "same_as_the_view_named": true,
+  "after": {
+    "status": "Approved — 1 item signed",
+    "error": "",
+    "queue": 0
+  }
+}
