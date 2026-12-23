@@ -45,7 +45,13 @@ Item {
         property int opens: 0
         property int sealedBytes: 0
         property int jobId: 7
+        property var zone: far(27000, 27000, null)     // how far the two histories are read, as the module says it
+        property var vault: far(12395000, 12395000, null)
+        property var burns: []
+        property int burnCounter: 0
+        property var lastParams: ({})           // by method
 
+        function far(readTo, head, trouble) { return { from: 1, read_to: readTo, head: head, whole: readTo >= head, trouble: trouble }; }
         function reply(result) {
             var r = { ok: true, result: result };
             if (open) r.session_account = answerAs !== "" ? answerAs : account0;
@@ -74,6 +80,10 @@ Item {
                 method = inner.method; params = inner.params;
             }
             methods.push(method);
+            lastParams[method] = params;
+            if (method === "reading") return reply({ zone: zone, vault: vault });
+            if (method === "scan" && !vault.whole) return refuse("the vault's events are not all read yet");
+            if (method === "release") return reply({ released: false, i: params.i, what: "a stand-in's release of burn " + params.i });
             if (method === "jobs") return reply({ jobs: [], qt_debug_logging: debugLog });
             if (method === "seal_key") {
                 secret = new Uint8Array(32); for (var i = 0; i < 32; i++) secret[i] = 0x42;
@@ -117,19 +127,19 @@ Item {
                                                       vault: { deposits: 1, checkpoints: 0, retired: false, deposits_frozen_until: 0, releases_frozen_until: 0 } });
             if (method === "price") return reply({ denomination: "1000000000000000", mint_fee: "0", relay_fee: "2000000000000", total: "1002000000000000", schedule: 0 });
             if (method === "scan") return reply({ deposits: [{ leaf_index: 0, j: 0, amount: "1000000000000000", kind: "public", account: 0, state: "claimable", nullifier: "0x" + "ab".repeat(32), dest: "0x" + "cd".repeat(32) }],
-                                                  burns: [], holdings: [{ kind: "public", account: 0, balance: "1000000000000000" }], vault_deposits: 1 });
+                                                  burns: burns, zone_read: zone, holdings: [{ kind: "public", account: 0, balance: "1000000000000000" }], vault_deposits: 1 });
             if (method === "claim" || method === "burn") {
                 pendingKind = method;
                 var rec = { pending_id: "p-" + method, kind: method, what: method === "claim" ? "Claim of leaf 0" : "Burn (public) of /0 with tag counter 0",
                             payer: "public /0 (" + account0 + ")", signers: ["public /0 (" + account0 + ")"], gas_limit: 1000000, max_fee: "64032000", fee_unit: "10^-9 LGO",
                             payer_balance: "10000000000", message_hash: "0x" + "5e".repeat(32), signed: false, account: 0, amount: params.amount || "1000000000000000" };
-                if (method === "burn") { rec.recipient = params.recipient; rec.recipient_note = "check it is yours"; rec.i = 0; }
+                if (method === "burn") { rec.recipient = params.recipient; rec.recipient_note = "check it is yours"; rec.i = burnCounter; }
                 else { rec.leaf_index = params.leaf_index; rec.destination = "your public account /0"; }
                 return reply({ to_approve: rec });
             }
             if (method === "confirm") {
                 var res = pendingKind === "burn"
-                    ? { settled: true, private: false, what: "Burn (public) of /0 (block 6, transaction 0x01)", i: 0, account: 0, amount: "1000000000000000", recipient: "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", release_delay_ms: 0, balance: "0", approved: { pending_id: params.pending_id } }
+                    ? { settled: true, private: false, what: "Burn (public) of /0 (block 6, transaction 0x01)", i: burnCounter, account: 0, amount: "1000000000000000", recipient: "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", release_delay_ms: lastParams.burn.release_delay_ms, balance: "0", approved: { pending_id: params.pending_id } }
                     : { settled: true, private: false, what: "Claim of leaf 0 (block 6, transaction 0x02)", account: 0, nullifier: "0x" + "ab".repeat(32), balance: "1000000000000000", approved: { pending_id: params.pending_id } };
                 jobId += 1;
                 return reply({ job: { id: jobId, kind: pendingKind, state: "settled", result: res, error: null, elapsed_ms: 10, phases: [] }, started: true });
@@ -290,6 +300,60 @@ Item {
             verify(host.app.claimText.indexOf("Claimed") === 0, host.app.claimText);
         }
 
+        // The burn list and the release name a burn by the wallet's own counter: a burn's reply knows it, and its place
+        // among the zone's burns (`burn_index`, other people's burns before it) only once its block is read. The hold the
+        // person chose is on the burn it was chosen for, and the hand-off names that burn.
+        function test_06b_a_burns_hold_and_release_go_by_its_counter() {
+            logos.burns = [{ i: 0, burn_index: 1, amount: "1000000000000000", recipient: "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", released: false },
+                           { i: 1, burn_index: 4, amount: "1000000000000000", recipient: "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", released: false }];
+            logos.burnCounter = 1;
+            host.app.releaseHeldUntil = {};
+            tab("redeem");
+            host.app.recipient = "0x9858EfFD232B4033E47d90003D41EC34EcaEda94";
+            host.app.burnText = "";
+            click("burn.submit");
+            tryVerify(function () { return host.app.approval !== null; }, 3000, "the approval prompt");
+            click("approval.approve");
+            tryVerify(function () { return host.app.burnText !== ""; }, 3000);
+            compare(Object.keys(host.app.releaseHeldUntil).join(), "1", "the hold is on counter 1");
+            click("redeem.refresh");
+            tryVerify(function () { return findChild(host.app, "release.pick.1") !== null; }, 3000, "the burn in the list");
+            verify(el("release.pick.1").text.indexOf("held by your delay") >= 0, el("release.pick.1").text);
+            verify(el("release.pick.0").text.indexOf("held") < 0, "burn 0 (the zone's burn 1) has no hold: " + el("release.pick.0").text);
+            verify(findChild(host.app, "release.pick.4") === null, "not named by its place");
+            click("release.pick.1");
+            verify(!el("release.submit").enabled, "held");
+            click("release.pick.0");
+            click("release.submit");
+            tryVerify(function () { return host.app.releaseText !== ""; }, 3000);
+            compare(JSON.stringify(logos.lastParams.release), JSON.stringify({ i: 0 }), "the hand-off names the burn by its counter");
+        }
+
+        // The module reads the zone's blocks and the vault's events on its own: the view says how far it is, asks again,
+        // and reads the positions when all of it is there; a reading that stopped short is said, with why.
+        function test_06c_the_reading_is_shown_until_it_is_whole() {
+            var mine = logos.burns, count = function (m) { return logos.methods.filter(function (x) { return x === m; }).length; };
+            var text = function () { return el("positions.reading").text; };
+            logos.burns = [];
+            logos.zone = logos.far(1024, 27000, null);
+            tab("positions");
+            click("positions.recover");
+            tryVerify(function () { return el("positions.reading").visible; }, 3000, "the reading is shown");
+            verify(text().indexOf("the zone's blocks on LEZ: block 1024 of 27000.") >= 0, text());
+            logos.zone = logos.far(9000, 27000, "HTTP 503");
+            tryVerify(function () { return text().indexOf("block 9000 of 27000, then: HTTP 503 (tried again on its own)") >= 0; }, 6000, "asked again on its own");
+            compare(host.app.positions.burns.length, 0);
+            var scans = count("scan");
+            logos.burns = mine;
+            logos.zone = logos.far(27000, 27000, null);
+            tryVerify(function () { return host.app.positions.burns.length === 2; }, 6000, "the positions read again once it is whole");
+            compare(count("scan"), scans + 1, "once");
+            verify(!el("positions.reading").visible, "nothing left to say");
+            var asked = count("reading");
+            wait(2500);
+            compare(count("reading"), asked, "and not asked any more");
+        }
+
         // Close: the module closes, the view wipes its key and shows nothing of the session.
         function test_07_close_wipes_the_views_side() {
             var k = host.app.netKeys.call;
@@ -299,6 +363,49 @@ Item {
             for (var i = 0; i < k.length; i++) if (k[i] !== 0) zero = false;
             verify(zero, "the call key is wiped");
             compare(host.app.recipient, "");
+            compare([host.app.claimText, host.app.burnText, host.app.releaseText, host.app.depositText, host.app.adminText].join(""), "", "no text of the session's steps");
+            compare([host.app.claimJob, host.app.burnJob, host.app.ethJob, host.app.claimReply, host.app.burnReply].filter(function (x) { return x !== null; }).length, 0);
+            compare([host.app.claimLeaf, host.app.releaseBurn].join(), "-1,-1");
+        }
+
+        // The random delays stay with the phrase they were chosen for: another phrase's burns have the same counters.
+        function test_07b_the_delays_stay_with_their_phrase() {
+            compare(Object.keys(host.app.releaseHeldUntil).length, 0, "nothing held with no session open");
+            var first = logos.account0;
+            logos.account0 = "Dm2tWkFHHhbBEZvKhKPqN3JCeZbvHvCrVEPCAqvnVv4B";
+            openWith(phrase);
+            compare(Object.keys(host.app.releaseHeldUntil).length, 0, "another account: no hold");
+            closeIt();
+            logos.account0 = first;
+            openWith(phrase);
+            compare(Object.keys(host.app.releaseHeldUntil).join(), "1", "the first account's hold again");
+            closeIt();
+            logos.burns = []; logos.burnCounter = 0;
+        }
+
+        // Positions asked for before the module has read the vault's events: refused, with how far it is, and there on
+        // their own once it has. Not asked for: nothing is read for the person when the reading ends.
+        function test_07c_positions_come_on_their_own_when_the_vaults_events_are_read() {
+            logos.vault = logos.far(12375000, 12395000, null);
+            openWith(phrase);
+            tryVerify(function () { return host.app.vaultRead !== null; }, 5000, "asked how far it is");
+            tab("positions");
+            click("positions.recover");
+            tryVerify(function () { return !host.app.lastOk; }, 3000, "not yet");
+            compare(host.app.positions, null);
+            verify(el("positions.reading").text.indexOf("the vault's events on Ethereum: block 12375000 of 12395000.") >= 0, el("positions.reading").text);
+            logos.vault = logos.far(12395000, 12395000, null);
+            tryVerify(function () { return host.app.positions !== null; }, 6000, "the positions, on their own");
+            closeIt();
+            logos.vault = logos.far(12375000, 12395000, null);
+            openWith(phrase);
+            tryVerify(function () { return host.app.vaultRead !== null; }, 5000, "asked how far it is");
+            var scans = logos.methods.filter(function (m) { return m === "scan"; }).length;
+            logos.vault = logos.far(12395000, 12395000, null);
+            tryVerify(function () { return host.app.vaultRead.whole; }, 5000, "read");
+            wait(300);
+            compare(logos.methods.filter(function (m) { return m === "scan"; }).length, scans, "nobody asked for positions");
+            closeIt();
         }
 
         // M1: a new phrase's words come back sealed and are shown once.

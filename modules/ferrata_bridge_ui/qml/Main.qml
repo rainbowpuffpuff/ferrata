@@ -156,6 +156,7 @@ Rectangle {
                 }
                 netKeys = a.keys; netN = 0; netAccount0 = String(v.account0);
                 netSession = v; netOpen = true;
+                delaysAgain();
                 recipient = "";
                 netStatus = "Open (Logos Core named this view as the caller: " + netCaller + "). Deployment: " + v.deployment_source + ". Ethereum: " + v.eth_via
                             + ". Private claim and burn: " + privateCallsText(v.private_calls) + ". Checked: " + v.checks.join("; ") + ".";
@@ -189,9 +190,23 @@ Rectangle {
     // The view's side of the session dropped: its key wiped, everything it showed cleared.
     function wipeNet() {
         Seal.wipeKeys(netKeys);
+        keepDelays();
         netKeys = null; netN = 0; netAccount0 = ""; netOpen = false; netSession = null; netWordsText = "";
-        info = null; positions = null; registry = null; connectedAccount = ""; faucetText = ""; recipient = "";
+        info = null; positions = null; zoneRead = null; vaultRead = null; positionsAsked = false; registry = null; admin = null; connectedAccount = ""; faucetText = ""; recipient = "";
+        claimJob = null; burnJob = null; ethJob = null; appliedJobs = {}; claimReply = null; burnReply = null;
+        claimText = ""; burnText = ""; releaseText = ""; depositText = ""; adminText = ""; claimLeaf = -1; releaseBurn = -1;
         approval = null; phraseClear();
+    }
+    // The random delays chosen for a phrase's claims and releases: only its sessions see them (another phrase's burns
+    // have the same counters), and they hold when it is opened again. In this view's memory only.
+    property var delaysOf: ({})
+    function keepDelays() {
+        if (netAccount0 !== "") delaysOf[netAccount0] = { claims: heldUntil, releases: releaseHeldUntil };
+        heldUntil = {}; releaseHeldUntil = {};
+    }
+    function delaysAgain() {
+        var d = delaysOf[netAccount0];
+        heldUntil = d ? d.claims : {}; releaseHeldUntil = d ? d.releases : {};
     }
     function netClose() {
         call("close", {}, function () {
@@ -213,8 +228,9 @@ Rectangle {
             faucetText = ok ? "LGO for LEZ fees: " + v.accounts.map(function (a) { return "/" + a.index + " " + Fmt.units(a.balance, 9, ""); }).join(", ") : String(v);
         }, true);
     }
-    // A burn in the positions list: by the zone's index, or (network session) by the wallet's counter.
-    function burnKey(b) { return (b.burn_index !== null && b.burn_index !== undefined) ? b.burn_index : b.i; }
+    // A burn in the positions list, and the hold on its release: in the network session by the wallet's own counter, which
+    // the burn's reply names (its place among the zone's burns is known once its block is read), else by the zone's index.
+    function burnKey(b) { return netOpen || b.burn_index === null || b.burn_index === undefined ? b.i : b.burn_index; }
     Component.onDestruction: if (netOpen) call("close", {}, null, true)
 
     // ---- state ---------------------------------------------------------------------------------
@@ -448,7 +464,43 @@ Rectangle {
     }
     function refreshPositions(done) {
         if (jobRunning()) { positionsDeferred = true; if (done) done(false, "deferred: a job is running"); return; }
-        call("scan", {}, function (ok, v) { if (ok) positions = v; if (done) done(ok, v); });
+        positionsAsked = true;
+        call("scan", {}, function (ok, v) {
+            if (ok) { positions = v; if (v.zone_read) { zoneRead = v.zone_read; vaultRead = null; } }
+            if (done) done(ok, v);
+        });
+    }
+
+    // ---- the two histories of a network session: the zone's blocks on LEZ and the vault's events on Ethereum. The module
+    // reads them on its own from the session's open, minutes for long ones; positions need all of the vault's events and
+    // show what is found in the zone's blocks so far. The view asks how far it is (`reading`: from the module's memory)
+    // and reads the positions again at the end, or every half minute when the reading stopped short.
+    property var zoneRead: null
+    property var vaultRead: null
+    property bool positionsAsked: false
+    property int readingTicks: 0
+    function stillReading() { return netOpen && (zoneRead === null || !zoneRead.whole || (vaultRead !== null && !vaultRead.whole)); }
+    function farText(what, r) {
+        return what + ": block " + r.read_to + " of " + r.head + (r.trouble ? ", then: " + r.trouble + " (tried again on its own)" : "");
+    }
+    function readingText() {
+        if (!stillReading() || zoneRead === null) return "";
+        var far = [];
+        if (vaultRead !== null && !vaultRead.whole) far.push(farText("the vault's events on Ethereum", vaultRead));
+        if (!zoneRead.whole) far.push(farText("the zone's blocks on LEZ", zoneRead));
+        return "Still reading " + far.join("; ") + ". Your burns and claims in the rest are not shown yet; a new burn waits until all of them are read.";
+    }
+    Timer {
+        interval: 2000; repeat: true; running: stillReading()
+        onTriggered: {
+            if (busy > 0 || jobRunning()) return;
+            call("reading", {}, function (ok, r) {
+                if (!ok || !netOpen) return;
+                zoneRead = r.zone; vaultRead = r.vault;
+                readingTicks += 1;
+                if (positionsAsked && (!stillReading() || ((zoneRead.trouble || vaultRead.trouble) && readingTicks % 15 === 0))) refreshPositions();
+            }, true);
+        }
     }
 
     // ---- jobs (the module's claim and burn) ----
@@ -1091,12 +1143,13 @@ Rectangle {
                         Button { objectName: "redeem.checkpoint"; text: "Checkpoint (devnet stand-in prover)"; visible: transport === "devnet"; onClicked: call("checkpoint", {}, function (ok) { if (ok) refreshPositions(); }) }
                         Button { objectName: "redeem.refresh"; text: "Refresh burns"; onClicked: refreshPositions() }
                     }
+                    PlainLabel { objectName: "redeem.reading"; visible: text !== ""; text: readingText(); color: "#8a6d00"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Repeater {
                         model: positions ? positions.burns : []
                         RadioButton {
-                            objectName: "release.pick." + modelData.burn_index
+                            objectName: "release.pick." + burnKey(modelData)
                             enabled: !modelData.released
-                            text: Fmt.eth(modelData.amount) + " to " + Fmt.short(modelData.recipient) + (modelData.released ? ": released" : ": not released") + (!modelData.released && releaseHeld(modelData.burn_index) ? " (held by your delay)" : "")
+                            text: Fmt.eth(modelData.amount) + " to " + Fmt.short(modelData.recipient) + (modelData.released ? ": released" : ": not released") + (!modelData.released && releaseHeld(burnKey(modelData)) ? " (held by your delay)" : "")
                             checked: releaseBurn === burnKey(modelData)
                             onClicked: releaseBurn = burnKey(modelData)
                         }
@@ -1124,9 +1177,10 @@ Rectangle {
                 objectName: "page.positions"
                 spacing: 8
                 Heading { text: "Positions, recovered from the seed" }
-                Note { text: netOpen ? "Everything below is found from your phrase alone: the vault's whole deposit list (checked against its depositRoot), your burns found on LEZ by their tags, and each claim read from its nullifier's account. Private holdings are read by LEZ's wallet (the ferrata tool), not here."
+                Note { text: netOpen ? "Everything below is found from your phrase alone: the vault's whole deposit list (checked against its depositRoot), and your claims and burns in the zone's blocks, which this module reads through the network's RPC, with no query about any single position. Private holdings come from LEZ's wallet, when it holds this phrase."
                                     : "Everything below is found from your seed alone: the whole deposit list (checked against the vault's depositRoot) and the zone's history, with no query about any single position." }
                 Button { objectName: "positions.recover"; text: "Recover from the seed"; onClicked: refreshPositions() }
+                PlainLabel { objectName: "positions.reading"; visible: text !== ""; text: readingText(); color: "#8a6d00"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 PlainLabel {
                     objectName: "positions.summary"
                     text: positions ? "Found " + positions.deposits.length + " deposits of this wallet (" + positions.deposits.filter(function (d) { return d.state !== "claimed"; }).length + " not claimed) among " + positions.vault_deposits + " in the vault, and " + positions.burns.length + " burns (" + positions.burns.filter(function (b) { return !b.released; }).length + " not released)." : "Not scanned yet."
@@ -1136,12 +1190,12 @@ Rectangle {
                     PlainLabel { text: "Deposits"; font.bold: true }
                     Repeater {
                         model: positions ? positions.deposits : []
-                        PlainLabel { text: "#" + modelData.leaf_index + "  " + Fmt.eth(modelData.amount) + "  to " + modelData.kind + " /" + modelData.account + "  " + modelData.state }
+                        PlainLabel { text: "#" + modelData.leaf_index + "  " + Fmt.eth(modelData.amount) + "  to " + modelData.kind + " /" + modelData.account + "  " + (modelData.state === "checking" ? "claimed or not: known once the zone's blocks are read" : modelData.state) }
                     }
                     PlainLabel { text: "Burns"; font.bold: true }
                     Repeater {
                         model: positions ? positions.burns : []
-                        PlainLabel { text: "burn " + modelData.burn_index + "  " + Fmt.eth(modelData.amount) + "  to " + Fmt.short(modelData.recipient) + "  " + (modelData.released ? "released" : "not released") }
+                        PlainLabel { objectName: "positions.burn." + burnKey(modelData); text: "burn " + modelData.burn_index + "  " + Fmt.eth(modelData.amount) + "  to " + Fmt.short(modelData.recipient) + "  " + (modelData.released ? "released" : "not released") }
                     }
                     PlainLabel { text: "Holdings"; font.bold: true }
                     Repeater {
@@ -1476,6 +1530,7 @@ Rectangle {
         if (again) params.again = true;
         if (receiptWaitS > 0) params.receipt_timeout_s = receiptWaitS;
         depositAgainOffered = false;
+        depositText = "";
         ethStep("deposit", "deposit", params, function (ok2, v, job) {
             if (!ok2) {
                 depositText = notDone("Not deposited", v, job);
@@ -1590,17 +1645,11 @@ Rectangle {
         refreshPositions();
     }
 
-    // The burn released: named by its place in the zone's burn list when the module read it, else by its tag counter.
-    function releaseParams() {
-        var bs = positions ? positions.burns : [];
-        for (var k = 0; k < bs.length; k++)
-            if (burnKey(bs[k]) === releaseBurn)
-                return (bs[k].burn_index !== null && bs[k].burn_index !== undefined) ? { burn_index: bs[k].burn_index } : { i: bs[k].i };
-        return { burn_index: releaseBurn };
-    }
+    // The burn released, named as `burnKey` names it.
+    function releaseParams() { return netOpen ? { i: releaseBurn } : { burn_index: releaseBurn }; }
     function reviewRelease() {
         if (netOpen && !(netSends() && relayerEth())) {
-            call("release", { i: releaseBurn }, function (ok, v) { if (ok) releaseText = (v.released ? "Released already. " : "") + v.what + "."; });
+            call("release", releaseParams(), function (ok, v) { if (ok) releaseText = (v.released ? "Released already. " : "") + v.what + "."; });
             return;
         }
         propose({
@@ -1609,6 +1658,7 @@ Rectangle {
             effects: relayerEth() ? ["This machine proves the release (r0vm: minutes on a CPU); the journal names your relayer, which alone is paid the relay fee", "The relayer wraps the proof to Groth16 and sends it", "The vault pays the burn's amount to the recipient", "Spends the burn's release nullifier NOut; does not say which burn"]
                                   : ["The vault pays the burn's amount to the recipient", "Spends the burn's release nullifier NOut; does not say which burn"]
         }, function () {
+            releaseText = "";
             ethStep("release", "release", releaseParams(), function (ok, v, job) {
                 if (!ok) { releaseText = notDone("Not released", v, job); return; }
                 releaseText = "Released: " + Fmt.eth(v.paid_wei) + " paid to " + v.recipient + " in block " + v.block + " (transaction " + Fmt.short(v.tx_hash) + "), sent by " + v.sent_by + ".";
