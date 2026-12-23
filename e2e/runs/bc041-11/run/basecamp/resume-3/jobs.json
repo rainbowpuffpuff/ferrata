@@ -1,0 +1,132 @@
+{
+  "jobs": [
+    {
+      "created_ms": 1798011464663,
+      "elapsed_ms": 6262,
+      "error": null,
+      "finished_ms": 1798011470925,
+      "id": 1,
+      "kind": "admin",
+      "params": {
+        "action": "revoke_from",
+        "params": {
+          "index": 0
+        }
+      },
+      "phases": [
+        {
+          "at_ms": 1798011464663,
+          "detail": {
+            "doing": "reading the chains, building the transaction"
+          },
+          "state": "queued"
+        },
+        {
+          "at_ms": 1798011464775,
+          "detail": {
+            "approve_in": "the Logos signer: evm_signer_ui in Basecamp (intent evm.signing.approve {handle}), or headless evm_signer_cli approve <handle> <bundle_id> @password-file",
+            "from": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+            "gas": [
+              {
+                "estimate": 76309,
+                "limit": 115386,
+                "source": "the stack's estimate (estimated) + 25% + 20000"
+              }
+            ],
+            "handle": "smh_dad7c1f00becc9af75a677f9a0bea1f32",
+            "requestId": "snd_smh_dad7c1f00becc9af75a677f9a0bea1f32",
+            "role": "freeze_authority"
+          },
+          "state": "awaiting_approval"
+        },
+        {
+          "at_ms": 1798011470917,
+          "detail": {
+            "by": "tx_sender_module (keystore_module signed after the approval; broadcast through eth_rpc_module)",
+            "tx_hash": "0xc9badd62b911a0db05da1e5164ef8e3a6f7f5d81292522a643a6cdba1fe72055"
+          },
+          "state": "sent"
+        },
+        {
+          "at_ms": 1798011470925,
+          "state": "settled"
+        }
+      ],
+      "proving_ms": null,
+      "result": {
+        "block": 12394493,
+        "call": {
+          "data": "0x1a59a1560000000000000000000000000000000000000000000000000000000000000000",
+          "function": "revokeFrom(uint256)",
+          "role": "freeze_authority",
+          "to": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+          "value": "0",
+          "what": "revoke checkpoints from an index"
+        },
+        "eth": {
+          "calls": 3,
+          "chain_id": 11155111,
+          "routes": [
+            "direct",
+            "direct",
+            "direct"
+          ],
+          "via": "eth_rpc_module"
+        },
+        "gas_used": "0x12a15",
+        "send": {
+          "calls": [
+            {
+              "data": "0x1a59a1560000000000000000000000000000000000000000000000000000000000000000",
+              "gasLimit": "115386",
+              "label": "Ferrata vault: revoke checkpoints from an index",
+              "to": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+              "value": "0"
+            }
+          ],
+          "final": "broadcast",
+          "from": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+          "gas": [
+            {
+              "estimate": 76309,
+              "limit": 115386,
+              "source": "the stack's estimate (estimated) + 25% + 20000"
+            }
+          ],
+          "handle": "smh_dad7c1f00becc9af75a677f9a0bea1f32",
+          "hashes": [
+            "0xc9badd62b911a0db05da1e5164ef8e3a6f7f5d81292522a643a6cdba1fe72055"
+          ],
+          "receipt_wait_s": 600,
+          "receipts": [
+            {
+              "block": 12394493,
+              "gas_limit": 115386,
+              "gas_used": 76309,
+              "hash": "0xc9badd62b911a0db05da1e5164ef8e3a6f7f5d81292522a643a6cdba1fe72055",
+              "status": "success"
+            }
+          ],
+          "requestId": "snd_smh_dad7c1f00becc9af75a677f9a0bea1f32",
+          "statuses": [
+            "awaitingApproval",
+            "broadcast"
+          ],
+          "via": "tx_sender_module"
+        },
+        "settled": true,
+        "tx_hash": "0xc9badd62b911a0db05da1e5164ef8e3a6f7f5d81292522a643a6cdba1fe72055",
+        "verdict": "settled"
+      },
+      "run_by": "a thread of ferrata_bridge_module (its Qt thread stays free for the view's calls)",
+      "running": false,
+      "state": "settled",
+      "tx_hash": "0xc9badd62b911a0db05da1e5164ef8e3a6f7f5d81292522a643a6cdba1fe72055"
+    }
+  ],
+  "kept": "in the module's memory, while the module runs",
+  "kept_since_ms": 1798011464663,
+  "now_ms": 1798011477471,
+  "qt_debug_logging": false,
+  "running": null
+}

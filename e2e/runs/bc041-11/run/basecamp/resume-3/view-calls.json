@@ -1,0 +1,121 @@
+[
+  {
+    "method": "jobs",
+    "ok": true,
+    "ms": 91,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "info",
+    "ok": true,
+    "ms": 40,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "jobs",
+    "ok": true,
+    "ms": 41,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "gas_drop",
+    "ok": false,
+    "ms": 25,
+    "transport": "module",
+    "error": "the network's gas-drop relayer (http://127.0.0.1:13140/relayer/gas-drop) could not be read: try again, or pay the LEZ fee from your own private account (--no-gas-drop; the dry run's fee payer line says what that reveals): GET http://127.0.0.1:13140/relayer/gas-drop: 405 Method Not Allowed: Used HTTP"
+  },
+  {
+    "method": "scan",
+    "ok": false,
+    "ms": 19622,
+    "transport": "module",
+    "error": "Logos host: Module source unavailable: call to 'ferrata_bridge_module.wallet' timed out after 20000ms (the call's outcome is unknown: refresh the positions before repeating it)"
+  },
+  {
+    "method": "info",
+    "ok": true,
+    "ms": 19378,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "scan",
+    "ok": true,
+    "ms": 19798,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "scan",
+    "ok": true,
+    "ms": 726,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "registry",
+    "ok": true,
+    "ms": 601,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "price",
+    "ok": true,
+    "ms": 43,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "admin.status",
+    "ok": true,
+    "ms": 1014,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "admin.vault",
+    "ok": true,
+    "ms": 17,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "job",
+    "ok": true,
+    "ms": 1,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "job",
+    "ok": true,
+    "ms": 2,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "job",
+    "ok": true,
+    "ms": 2,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "admin.status",
+    "ok": true,
+    "ms": 862,
+    "transport": "module",
+    "error": ""
+  },
+  {
+    "method": "admin.status",
+    "ok": true,
+    "ms": 800,
+    "transport": "module",
+    "error": ""
+  }
+]

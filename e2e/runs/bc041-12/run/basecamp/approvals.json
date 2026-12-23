@@ -1,0 +1,58 @@
+[
+  {
+    "tag": "s01-deposit",
+    "name": "deposit",
+    "handle": "smh_14877daf3c3c0e0afab799509f404c671",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  },
+  {
+    "tag": "s02-vault-freeze",
+    "name": "vault-freeze",
+    "handle": "smh_829eff6bfd8c58ddc126008c469574bd2",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  },
+  {
+    "tag": "s03-vault-lift",
+    "name": "vault-lift",
+    "handle": "smh_dcb697236d513661ff036d65726227aa3",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  },
+  {
+    "tag": "s04-relayer-submitCandidate",
+    "name": "relayer-submitCandidate",
+    "handle": "smh_d3042ad2d7618861e86ef0587e96f4504",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  },
+  {
+    "tag": "s05-relayer-finalizeAttested",
+    "name": "relayer-finalizeAttested",
+    "handle": "smh_ef29d843519b080e82da5e1d0b87b7055",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  },
+  {
+    "tag": "s06-relayer-release",
+    "name": "relayer-release",
+    "handle": "smh_e44a5a2ba27b7d83404d3b63cd8195226",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  },
+  {
+    "tag": "s07-relayer-claimOwed",
+    "name": "relayer-claimOwed",
+    "handle": "smh_65b6247c7630a1e0492ba5654841db927",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  },
+  {
+    "tag": "s08-vault-revoke",
+    "name": "vault-revoke",
+    "handle": "smh_834a7ad40e8ea40aa5ba2c7d74be46898",
+    "requester": "tx_sender_module",
+    "status": "Approved — 1 item signed"
+  }
+]

@@ -1,0 +1,59 @@
+{
+  "handle": "smh_d3042ad2d7618861e86ef0587e96f4504",
+  "bundle_id": "8f422c78e68e6f7c119618d78cd9b3df6b38810ee53ad105cf4cde1ca1a04908",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "relayer-submitCandidate",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T08:09:29.302Z",
+  "sections": {
+    "sectionRequester": [
+      "Requested by: tx_sender_module"
+    ],
+    "claimLine": [
+      "Purpose (claimed by the requester): Ferrata relayer: submitCandidate, call 0xbb131ce9 [asked by ferrata_relayer_module]"
+    ],
+    "noClaimLine": [
+      ""
+    ],
+    "sectionSigned": [
+      "What you are signing"
+    ],
+    "renderLine": [
+      "Account: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "Commitment: 8f422c78e68e6f7c119618d78cd9b3df6b38810ee53ad105cf4cde1ca1a04908",
+      "1 item(s) to sign:",
+      "  [1] Transaction on chain 11155111",
+      "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "      Value: 0x0 (0)",
+      "      Nonce: 0x8f42 (36674)",
+      "      Gas limit: 0x7ed77 (519543)",
+      "      Max fee per gas: 19569484 wei (0.019569484 gwei)",
+      "      Max priority fee per gas: 2000000 wei (0.002 gwei)",
+      "      Fee at most: 10167188425812 wei (0.000010167188425812 of the native coin)",
+      "      Selector: 0x27d6b1be",
+      "      Data: 0x27d6b1be00000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000002b4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f881b7e3219ec88f83fd526da948ee5af8c84fa4c7d03bb40d948430bf522dd130cd614c46c6426feeeb0ab781d453ae386298a5778ee6c01d9f0ca4911902ba30000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000023de5d68bf465b002a37bdf9fe10b0b07faabe902e04e452851555737f24f079b200000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000300000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c800000000000000000000000000000000000000000000000000000000000001e00000000000000000000000000000000000000000000000000000000000000104e71e6620298da4634034823ae8617a5c9ed105c710dc68a1f18da7db7853e5642e069de22952809cb3747216d0ee32ed1d1badd85848ddcb5a1ea5ab4a096310edac8cdf0edfe15aa418c112ca337a5661ef8fc603f7a5cd0c0a6bfe16531b22e2e30c5819521cdbcdd9b18c44ad8327ad65ea533aa34013a4f6e47b7bb537d9599363971479c7ac4d2e8c79555c4d0d3296ae648722ae9168547985dfc9f8df934414ae0ea07f08a5888f30deb9bdf9e4e0eb71a470ee5d7cf1c709702dbd139cc4d7d30c31f0a901ea47821732575f7b0fc20ca7c5bbb48f7bca9af3e956edc61d8b972775905ddad14bfa8db6594b206d6aff1de7d36e7f1852d2a394ef0eecc181a900000000000000000000000000000000000000000000000000000000"
+    ],
+    "sectionInterpretation": [
+      "What this signer makes of section 2"
+    ],
+    "interpretationLine": [
+      "Interpreted: unavailable — selector 0x27d6b1be could not be resolved",
+      "  ! Neither this contract nor this selector is known."
+    ],
+    "noInterpretationLine": [
+      ""
+    ],
+    "signerLine": [
+      "Signs with: This device (Keystore) — asks for the account's password"
+    ]
+  },
+  "after": {
+    "status": "Approved — 1 item signed",
+    "error": "",
+    "queue": 0
+  }
+}

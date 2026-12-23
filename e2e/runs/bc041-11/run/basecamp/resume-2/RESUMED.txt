@@ -1,0 +1,6 @@
+resumed 2026-12-23T07:20:44Z: "the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui" had failed in /resume-1/ (basecamp/resume-1)
+first step run again: the release
+tree: dda85b03ac93612e6a59f8515405182accde95e5; changed since: 
+1918e1cddf147e4d4950909c6dea5131b7ea6b8824b1d6c606d1bfe3ec25632e  roundtrip.mjs
+dded2135c9d161c97e0a2df8367eeffb827b67ae9cef2c1b0b51f92e07a830ae  ops.sh
+79297f2d6931632164a00f9ad34371f18429c22acb92479bcd4ac51fb505ea93  hook.sh

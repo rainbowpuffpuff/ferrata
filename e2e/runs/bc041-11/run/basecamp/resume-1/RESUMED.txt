@@ -1,0 +1,6 @@
+resumed 2026-12-23T07:17:41Z: "" had failed in / (basecamp)
+first step run again: the release
+tree: a063d6083c2e780bc7c2ed94cfb3f79efe98c30a; changed since: 
+4eb5674af99435e24d21ace3586f849111adeecdbf273236638a51c925c0f9ac  roundtrip.mjs
+dded2135c9d161c97e0a2df8367eeffb827b67ae9cef2c1b0b51f92e07a830ae  ops.sh
+79297f2d6931632164a00f9ad34371f18429c22acb92479bcd4ac51fb505ea93  hook.sh

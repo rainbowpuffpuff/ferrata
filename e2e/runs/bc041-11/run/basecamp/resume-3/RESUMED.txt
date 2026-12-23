@@ -1,0 +1,6 @@
+resumed 2026-12-23T07:36:29Z: "" had failed in /resume-2/ (basecamp/resume-2)
+first step run again: positions, registry and privacy after the round trip
+tree: 53e57d22eb4b581fe4fefa771d52b00e38eea642; changed since: 
+7d516f884928858440e360f8d1b54441c5653a7bb0b773cb33b204f3cc4bc171  roundtrip.mjs
+dded2135c9d161c97e0a2df8367eeffb827b67ae9cef2c1b0b51f92e07a830ae  ops.sh
+79297f2d6931632164a00f9ad34371f18429c22acb92479bcd4ac51fb505ea93  hook.sh

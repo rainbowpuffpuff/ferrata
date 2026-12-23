@@ -1,0 +1,407 @@
+{
+  "record_slot": 11853952,
+  "time_record": {
+    "block": 12393623,
+    "timestamp_s": 1797994692,
+    "header_bytes": 620
+  },
+  "freeze_until_ms": 1797998292000,
+  "outcome": {
+    "freeze": {
+      "name": "freeze",
+      "action": "lez_freeze",
+      "role": "freeze_authority",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "approved": {
+        "decision": "approve",
+        "approval_id": "lra_2",
+        "what": "Freeze until 1797998292000 ms (admin view)",
+        "role": null,
+        "message_sha256": "0x4cbd10d2bafa6612ea808f7fb7c2b5f581eb12b533dcea76210720d94c5606f0"
+      },
+      "job": {
+        "state": "settled",
+        "error": null,
+        "phases": [
+          "queued",
+          "awaiting_approval",
+          "sent",
+          "settled"
+        ],
+        "tx_hash": "cbb3fd6839a4daf0a939bcafcc94058fd1f896101cd08928f6a941a6ea951c5c",
+        "block": 776,
+        "settled": true,
+        "what": "Freeze until 1797998292000 ms",
+        "approved": {
+          "approval_id": "lra_2",
+          "by": "a person, at the role wallet's approval step (the role password)",
+          "message_sha256": "0x4cbd10d2bafa6612ea808f7fb7c2b5f581eb12b533dcea76210720d94c5606f0"
+        },
+        "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+      },
+      "zone": {
+        "block": 776,
+        "kind": "public",
+        "reverted": false,
+        "variant": "Freeze"
+      },
+      "token_gate_after": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29997000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 1,
+        "mint_cap": {
+          "capacity": "12000000000",
+          "last_ms": 0,
+          "level": "12000000000",
+          "refill_per_second": "10000000"
+        },
+        "mints_frozen_until_ms": 1797998292000,
+        "now_ms": 1797994692000
+      }
+    },
+    "lift": {
+      "name": "lift",
+      "action": "lez_freeze",
+      "role": "freeze_authority",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "approved": {
+        "decision": "approve",
+        "approval_id": "lra_3",
+        "what": "Freeze lifted (admin view)",
+        "role": null,
+        "message_sha256": "0xd43484cfb31249ea256b6797d3f673a7ea8bd99936e2804f3b54f5abe91003ff"
+      },
+      "job": {
+        "state": "settled",
+        "error": null,
+        "phases": [
+          "queued",
+          "awaiting_approval",
+          "sent",
+          "settled"
+        ],
+        "tx_hash": "53a41b43ab68bbebcf21406405687d90233f2b7ce59b552b0b1d425370ca2065",
+        "block": 782,
+        "settled": true,
+        "what": "Freeze lifted",
+        "approved": {
+          "approval_id": "lra_3",
+          "by": "a person, at the role wallet's approval step (the role password)",
+          "message_sha256": "0xd43484cfb31249ea256b6797d3f673a7ea8bd99936e2804f3b54f5abe91003ff"
+        },
+        "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+      },
+      "zone": {
+        "block": 782,
+        "kind": "public",
+        "reverted": false,
+        "variant": "Freeze"
+      },
+      "token_gate_after": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29997000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 1,
+        "mint_cap": {
+          "capacity": "12000000000",
+          "last_ms": 0,
+          "level": "12000000000",
+          "refill_per_second": "10000000"
+        },
+        "mints_frozen_until_ms": 0,
+        "now_ms": 1797994692000
+      }
+    },
+    "pause": {
+      "name": "pause",
+      "action": "lez_pause",
+      "role": "watcher",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "job": {
+        "state": "failed",
+        "error": "the configuration's \"watcher\" is not one key ([]): sign it with the role's own wallet",
+        "phases": [
+          "queued",
+          "failed"
+        ],
+        "tx_hash": null,
+        "block": null,
+        "settled": null,
+        "what": null,
+        "approved": null,
+        "signed_by": null
+      }
+    },
+    "tick": {
+      "name": "tick",
+      "action": "lez_tick",
+      "role": "anyone",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "job": {
+        "state": "settled",
+        "error": null,
+        "phases": [
+          "queued",
+          "sent",
+          "settled"
+        ],
+        "tx_hash": "7bbe5d8f7e425d736a020222e5e7b68f9be8e0859132ca0ad0458718bd440778",
+        "block": 787,
+        "settled": true,
+        "what": "Tick",
+        "approved": "not held: not signed by a role key the wallet holds (the user's own account)",
+        "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+      },
+      "zone": {
+        "block": 787,
+        "kind": "public",
+        "reverted": false,
+        "variant": "Tick"
+      },
+      "token_gate_after": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29997000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 1,
+        "mint_cap": {
+          "capacity": "12000000000",
+          "last_ms": 0,
+          "level": "12000000000",
+          "refill_per_second": "10000000"
+        },
+        "mints_frozen_until_ms": 0,
+        "now_ms": 1797994692000
+      }
+    }
+  },
+  "tries": [
+    {
+      "name": "freeze",
+      "action": "lez_freeze",
+      "role": "freeze_authority",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "approved": {
+        "decision": "approve",
+        "approval_id": "lra_2",
+        "what": "Freeze until 1797998292000 ms (admin view)",
+        "role": null,
+        "message_sha256": "0x4cbd10d2bafa6612ea808f7fb7c2b5f581eb12b533dcea76210720d94c5606f0"
+      },
+      "job": {
+        "state": "settled",
+        "error": null,
+        "phases": [
+          "queued",
+          "awaiting_approval",
+          "sent",
+          "settled"
+        ],
+        "tx_hash": "cbb3fd6839a4daf0a939bcafcc94058fd1f896101cd08928f6a941a6ea951c5c",
+        "block": 776,
+        "settled": true,
+        "what": "Freeze until 1797998292000 ms",
+        "approved": {
+          "approval_id": "lra_2",
+          "by": "a person, at the role wallet's approval step (the role password)",
+          "message_sha256": "0x4cbd10d2bafa6612ea808f7fb7c2b5f581eb12b533dcea76210720d94c5606f0"
+        },
+        "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+      },
+      "zone": {
+        "block": 776,
+        "kind": "public",
+        "reverted": false,
+        "variant": "Freeze"
+      },
+      "token_gate_after": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29997000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 1,
+        "mint_cap": {
+          "capacity": "12000000000",
+          "last_ms": 0,
+          "level": "12000000000",
+          "refill_per_second": "10000000"
+        },
+        "mints_frozen_until_ms": 1797998292000,
+        "now_ms": 1797994692000
+      }
+    },
+    {
+      "name": "lift",
+      "action": "lez_freeze",
+      "role": "freeze_authority",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "approved": {
+        "decision": "approve",
+        "approval_id": "lra_3",
+        "what": "Freeze lifted (admin view)",
+        "role": null,
+        "message_sha256": "0xd43484cfb31249ea256b6797d3f673a7ea8bd99936e2804f3b54f5abe91003ff"
+      },
+      "job": {
+        "state": "settled",
+        "error": null,
+        "phases": [
+          "queued",
+          "awaiting_approval",
+          "sent",
+          "settled"
+        ],
+        "tx_hash": "53a41b43ab68bbebcf21406405687d90233f2b7ce59b552b0b1d425370ca2065",
+        "block": 782,
+        "settled": true,
+        "what": "Freeze lifted",
+        "approved": {
+          "approval_id": "lra_3",
+          "by": "a person, at the role wallet's approval step (the role password)",
+          "message_sha256": "0xd43484cfb31249ea256b6797d3f673a7ea8bd99936e2804f3b54f5abe91003ff"
+        },
+        "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+      },
+      "zone": {
+        "block": 782,
+        "kind": "public",
+        "reverted": false,
+        "variant": "Freeze"
+      },
+      "token_gate_after": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29997000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 1,
+        "mint_cap": {
+          "capacity": "12000000000",
+          "last_ms": 0,
+          "level": "12000000000",
+          "refill_per_second": "10000000"
+        },
+        "mints_frozen_until_ms": 0,
+        "now_ms": 1797994692000
+      }
+    },
+    {
+      "name": "pause",
+      "action": "lez_pause",
+      "role": "watcher",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "job": {
+        "state": "failed",
+        "error": "the configuration's \"watcher\" is not one key ([]): sign it with the role's own wallet",
+        "phases": [
+          "queued",
+          "failed"
+        ],
+        "tx_hash": null,
+        "block": null,
+        "settled": null,
+        "what": null,
+        "approved": null,
+        "signed_by": null
+      }
+    },
+    {
+      "name": "tick",
+      "action": "lez_tick",
+      "role": "anyone",
+      "record_slot": 11853952,
+      "header_given": true,
+      "started": true,
+      "error": null,
+      "job": {
+        "state": "settled",
+        "error": null,
+        "phases": [
+          "queued",
+          "sent",
+          "settled"
+        ],
+        "tx_hash": "7bbe5d8f7e425d736a020222e5e7b68f9be8e0859132ca0ad0458718bd440778",
+        "block": 787,
+        "settled": true,
+        "what": "Tick",
+        "approved": "not held: not signed by a role key the wallet holds (the user's own account)",
+        "signed_by": "the chain service's LEZ wallet (seqnet-chain, LEZ's wallet library), holding the role's key in this run: the stand-in for the role's own LEZ wallet or multisig"
+      },
+      "zone": {
+        "block": 787,
+        "kind": "public",
+        "reverted": false,
+        "variant": "Tick"
+      },
+      "token_gate_after": {
+        "burn_cap": {
+          "capacity": "30000000000",
+          "last_ms": 0,
+          "level": "29997000000",
+          "refill_per_second": "347223"
+        },
+        "burns_frozen_until_ms": 0,
+        "decoded_by": "ferrata_bridge_module registry (token(cid, token) with the bridge program's types)",
+        "fee_schedules": 1,
+        "known_until_leaf": 1,
+        "mint_cap": {
+          "capacity": "12000000000",
+          "last_ms": 0,
+          "level": "12000000000",
+          "refill_per_second": "10000000"
+        },
+        "mints_frozen_until_ms": 0,
+        "now_ms": 1797994692000
+      }
+    }
+  ]
+}

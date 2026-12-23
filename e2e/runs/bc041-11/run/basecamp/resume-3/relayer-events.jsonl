@@ -1,0 +1,2 @@
+{"event":"job-refused","job":"release-869aefb4fa974fc4.json","reason":"refused: NOut 0x869aefb4fa974fc4c24c1b8225d05b54270cae65ff8a818ae5eb89b9a240044f is already released","t":1798011424}
+{"amount":"1000000000000","event":"fees-collected","gasUsed":35664,"t":1798011456,"token":"0x0000000000000000000000000000000000000000","tx":"0x3e2c0454b261fde9cd881e3728ae1fc38005eb0ebcbf7d5102594e7a72113c31","via":{"millisToBroadcast":31314,"module":"tx_sender_module","path":"logos","requestId":"snd_smh_f8edfd5c6e877ef57d56d0f4cde51eca1","statusPolls":147}}

@@ -1,0 +1,2 @@
+{"holds_eth_key":false,"depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"}
+{"approval":"password","hold_for_s":900,"role_accounts":["0xa86167e0d7a61d4f575f18b8c4175f8dd72d14f033ab3356a5f8724d85278ba3","0x629262e30e1b505192f79ef7caf9a25cdeb509a9eaf70bf993778fb27fb42297"],"rule":"a message a role key must sign is held until a person approves it with the role password; nothing else signs with a role key (a role account named as the fee payer is refused)"}

@@ -1,0 +1,65 @@
+{"t":"2026-12-23T04:42:49.314Z","ops":"env","ms":31,"exit":0,"out":"{\"rpc\":\"http://127.0.0.1:13145\",\"chain_id\":11155111,\"vault\":\"0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516\",\"from_block\":12393614,\"depositor\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"relayer\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"freeze_authority\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"admin\":\"0x000000000000000000000000000000005E9DE901\",\"chain_url\":\"http://127.0.0.1:13170/\",\"config_id\":\"0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90\",\"genesis_state\":\"0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f\",\"groth16_verifier\":\"0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1\",\"sequencer\":\"http://127.0.0.1:13140\",\"gasdrop\":null}\n"}
+{"t":"2026-12-23T04:42:52.609Z","check":"inside Logos: the view's transport is the core module"}
+{"t":"2026-12-23T04:42:52.666Z","shot":"b01-basecamp-opens-the-mini-app","width":1440,"height":1300}
+{"t":"2026-12-23T04:42:52.666Z","step":"Basecamp opens the mini-app","ok":true,"ms":1144}
+{"t":"2026-12-23T04:42:52.744Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:42:53.446Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:42:54.613Z","loaded":"keystore_module","was":"Unload","load_ms":16}
+{"t":"2026-12-23T04:42:54.706Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:42:55.386Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:42:56.590Z","loaded":"signer_manager_module","was":"Unload","load_ms":30}
+{"t":"2026-12-23T04:42:56.689Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:42:57.371Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:42:58.573Z","loaded":"eth_rpc_module","was":"Unload","load_ms":28}
+{"t":"2026-12-23T04:42:58.722Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:42:59.473Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:43:00.629Z","loaded":"fee_module","was":"Unload","load_ms":18}
+{"t":"2026-12-23T04:43:00.727Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:43:01.413Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:43:02.627Z","loaded":"tx_sender_module","was":"Unload","load_ms":35}
+{"t":"2026-12-23T04:43:02.762Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:43:03.522Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:43:04.735Z","loaded":"evm_keystore_cli","was":"Unload","load_ms":33}
+{"t":"2026-12-23T04:43:04.890Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:43:05.591Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:43:06.794Z","loaded":"lez_core","was":"Unload","load_ms":30}
+{"t":"2026-12-23T04:43:06.862Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:43:07.596Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:43:08.838Z","loaded":"ferrata_relayer_module","was":"Unload","load_ms":30}
+{"t":"2026-12-23T04:43:08.919Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:43:09.597Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:43:10.767Z","loaded":"ferrata_bridge_module","was":"Unload","load_ms":19}
+{"t":"2026-12-23T04:43:12.314Z","shot":"b02-module-inspector-every-core-module-loaded","width":1440,"height":1300}
+{"t":"2026-12-23T04:43:12.393Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T04:43:13.068Z","click_text":"Apps Inspector","type":"LogosItemDelegate_QMLTYPE_90"}
+{"t":"2026-12-23T04:43:14.249Z","loaded_app":"evm_signer_ui","was":"Unload","load_ms":25}
+{"t":"2026-12-23T04:43:15.885Z","shot":"b03-apps-inspector-signer-loaded","width":1440,"height":1300}
+{"t":"2026-12-23T04:43:15.999Z","click":"sidebar.app.evm_signer_ui"}
+{"t":"2026-12-23T04:43:17.102Z","signer_state":{"ready":true,"showing":false,"queue":[],"status":"Nothing to approve","error":"","handle":""}}
+{"t":"2026-12-23T04:43:17.102Z","check":"the Signer app is ready, nothing waiting (Nothing to approve)"}
+{"t":"2026-12-23T04:43:17.129Z","click":"sidebar.app.ferrata_bridge_ui"}
+{"t":"2026-12-23T04:43:18.239Z","host_call":"keystore_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T04:43:18.267Z","host_call":"signer_manager_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T04:43:18.318Z","host_call":"eth_rpc_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T04:43:18.369Z","host_call":"fee_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T04:43:18.435Z","host_call":"tx_sender_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T04:43:18.481Z","host_call":"evm_keystore_cli.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T04:43:18.557Z","host_call":"ferrata_relayer_module.version","args":"[]","reply":"{\"lez_wallet\":false,\"methods\":[\"version\",\"run\",\"start\",\"status\",\"stop\",\"custody\"],\"module\":\"ferrata_relayer_module\",\"relayer\":{\"commit\":\"f4ec1aac1fe45af23f945cbfd885283979bba9bc\",\"crate\":\"ferrata-cli\",\"daemon\":\"ferrata_cli::relayerd (the ferrata-relayer binary's code)\",\"features\":[],\"lez\":\"v0.4.0-rc1 1806e87\",\"source_sha256\":\"1c0bc068a683691dae16c39661d72929ec61d810bf3ef28402b31328863e0490\",\"version\":\"0.1.0\"},\"version\":\"0.1.0\",\"zones\":[\"devnet\"]}"}
+{"t":"2026-12-23T04:43:18.558Z","step":"every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)","ok":true,"ms":25892}
+{"t":"2026-12-23T04:43:18.587Z","host_call":"keystore_module.configure","args":"[\"{\\\"approvers\\\":[\\\"evm_signer_ui\\\"],\\\"custodians\\\":[\\\"evm_keystore_ui\\\",\\\"evm_keystore_cli\\\"],\\\"managers\\\":[\\\"signer_manager_module\\\"]}\"]","reply":"{\"approvers\":[\"evm_signer_ui\"],\"custodians\":[\"evm_keystore_ui\",\"evm_keystore_cli\"],\"managers\":[\"signer_manager_module\"],\"ok\":true}"}
+{"t":"2026-12-23T04:43:18.677Z","host_call":"signer_manager_module.configure","args":"[\"{\\\"approvers\\\":[\\\"evm_signer_ui\\\"],\\\"custodians\\\":[\\\"evm_keystore_ui\\\"],\\\"signers\\\":[\\\"keystore_module\\\"]}\"]","reply":"{\"approvers\":[\"evm_signer_ui\"],\"custodians\":[\"evm_keystore_ui\"],\"ok\":true,\"signers\":[\"keystore_module\"]}"}
+{"t":"2026-12-23T04:43:18.729Z","host_call":"eth_rpc_module.init_defaults","args":"[]","reply":"{\"applied\":false,\"ok\":true,\"seeded\":{\"1\":[],\"560048\":[],\"11155111\":[]}}"}
+{"t":"2026-12-23T04:43:18.762Z","host_call":"eth_rpc_module.set_chain_config","args":"[11155111,\"{\\\"endpoint\\\":\\\"http://127.0.0.1:13145\\\"}\"]","reply":"true"}
+{"t":"2026-12-23T04:43:18.821Z","host_call":"eth_rpc_module.set_chain_enabled","args":"[11155111,true]","reply":"{\"chainId\":11155111,\"enabled\":true,\"ok\":true}"}
+{"t":"2026-12-23T04:43:18.903Z","host_call":"eth_rpc_module.verify_chain_id","args":"[11155111]","reply":"{\"chainId\":11155111,\"ok\":true,\"route\":\"direct\"}"}
+{"t":"2026-12-23T04:43:18.903Z","check":"eth_rpc_module reaches chain 11155111 (the run's anvil): {\"chainId\":11155111,\"ok\":true,\"route\":\"direct\"}"}
+{"t":"2026-12-23T04:43:19.267Z","imported":"eth-1.key","addresses":["0x70997970c51812dc3a010c7d01b50e0d17dc79c8"]}
+{"t":"2026-12-23T04:43:19.793Z","imported":"eth-2.key","addresses":["0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"]}
+{"t":"2026-12-23T04:43:20.020Z","imported":"eth-4.key","addresses":["0x15d34aaf54267db7d7c367839aaf71a00a2c6a65"]}
+{"t":"2026-12-23T04:43:20.142Z","accounts":"{\"accounts\":[{\"address\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"available\":true,\"chain\":null,\"family\":\"evm\",\"id\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"key\":\"0x15d34aaf54267db7d7c367839aaf71a00a2c6a65\",\"label\":null,\"origin\":{\"devices\":[{\"id\":\"local\",\"kind\":\"keystore\",\"name\":\"\"}],\"kind\":\"imported-key\",\"path\":\"\",\"phrase\":null},\"signer\":\"keystore_module\"},{\"address\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"available\":true,\"chain\":null,\"family\":\"evm\",\"id\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"key\":\"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc\",\"label\":null,\"origin\":{\"devices\":[{\"id\":\"local\",\"kind\":\"keystore\",\"name\":\"\"}],\"kind\":\"imported-key\",\"path\":\"\",\"phrase\":null},\"signer\":\"keystore_module\"},{\"address\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"available\":true,\"chain\":null,\"family\":\"evm\",\"id\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"key\":\"0x70997970c51812dc3a010c7d01b50e0d17dc79c8\",\"label\":null,\"origin\":{\"devices\":[{\"id\":\"local\",\"kind\":\"keystore\",\"name\":\"\"}],\"kind\":\"imported-key\",\"path\":\"\",\"phrase\":null},\"signer\":\"keystore_module\"}],\"ok\":true}"}
+{"t":"2026-12-23T04:43:20.143Z","check":"signer_manager_module lists the relayer 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, the depositor 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC and the freeze authority 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}
+{"t":"2026-12-23T04:43:20.143Z","step":"the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module","ok":true,"ms":1584}
+{"t":"2026-12-23T04:43:20.600Z","host_call":"wallet open","params":"{\"chain\":\"http://127.0.0.1:13170/\"}","reply":"{\"ok\":true,\"result\":{\"chain\":\"http://127.0.0.1:13170/\",\"chain_id\":11155111,\"config_id\":\"0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90\",\"depositor\":\"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc\",\"module\":\"ferrata_bridge_module wallet session\",\"paths_reset\":[],\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"proofs\":\"real\",\"vault\":\"0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516\"}}"}
+{"t":"2026-12-23T04:43:20.600Z","check":"wallet open: "}
+{"t":"2026-12-23T04:43:20.785Z","host_call":"wallet lez","params":"{\"via\":\"lez_core\",\"wallet\":{\"config\":\"<work>/lezcore-wallet/wallet_config.json\",\"storage\":\"<work>/lezcore-wallet/storage.json\",\"password_file\":\"<work>/user/lez.pass\"},\"program_bin\":\"<tools>/ferrata_bridge.bin\",\"probe_una","reply":"{\"error\":\"lez_core did not close its wallet (lez_core.close: lez_core.close did not answer: PluginCallFailed { plugin: \\\"lez_core\\\", method: \\\"close\\\", message: \\\"unknown method 'close'\\\" }; `close` is modules/patches/lez_core-cc73ebf-close.patch)\",\"ok\":false}"}
+{"t":"2026-12-23T04:43:20.786Z","step":"the session: the module at the chains, the relayer module started","ok":false,"ms":640,"error":"check failed: wallet lez (the user's LEZ wallet in lez_core): lez_core did not close its wallet (lez_core.close: lez_core.close did not answer: PluginCallFailed { plugin: \"lez_core\", method: \"close\", message: \"unknown method 'close'\" }; `close` is modules/patches/lez_core-cc73ebf-close.patch)"}

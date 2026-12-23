@@ -1,0 +1,2 @@
+2026-12-23T07:35:23Z bc041-11 resume 2, evm_signer_ui (signerTabs root), read with probe-obj.mjs before its Basecamp was stopped:
+{"showing":true,"queue":[{"ageMs":746479,"error":null,"handle":"smh_da9cbc03d073e60892d0e624e64867812","legs":1,"purpose":"Ferrata relayer: claimOwed, call 0x0bbf5ea1 [asked by ferrata_relayer_module]","requester":"tx_sender_module","state":"rendered"}],"status":"1 waiting"}

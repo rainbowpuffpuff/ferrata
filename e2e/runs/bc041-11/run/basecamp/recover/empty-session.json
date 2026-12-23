@@ -1,0 +1,17 @@
+{
+  "jobs": {
+    "ok": true,
+    "result": {
+      "jobs": [],
+      "kept": "in the module's memory, while the module runs",
+      "kept_since_ms": 0,
+      "now_ms": 1798011490926,
+      "qt_debug_logging": false,
+      "running": null
+    }
+  },
+  "info": {
+    "error": "no wallet session: open it first (wallet {\"method\":\"open\",\"params\":{\"chain\":URL}})",
+    "ok": false
+  }
+}

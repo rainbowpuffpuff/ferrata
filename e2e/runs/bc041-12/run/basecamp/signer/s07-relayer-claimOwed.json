@@ -1,0 +1,61 @@
+{
+  "handle": "smh_65b6247c7630a1e0492ba5654841db927",
+  "bundle_id": "a3c66d944bb2db17833ae0e0bd2e94d8f7a120cc0b55ed59301988963792a38f",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "relayer-claimOwed",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T08:12:30.144Z",
+  "sections": {
+    "sectionRequester": [
+      "Requested by: tx_sender_module"
+    ],
+    "claimLine": [
+      "Purpose (claimed by the requester): Ferrata relayer: claimOwed, call 0x0bbf5ea1 [asked by ferrata_relayer_module]"
+    ],
+    "noClaimLine": [
+      ""
+    ],
+    "sectionSigned": [
+      "What you are signing"
+    ],
+    "renderLine": [
+      "Account: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "Commitment: a3c66d944bb2db17833ae0e0bd2e94d8f7a120cc0b55ed59301988963792a38f",
+      "1 item(s) to sign:",
+      "  [1] Transaction on chain 11155111",
+      "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "      Value: 0x0 (0)",
+      "      Nonce: 0x8f45 (36677)",
+      "      Gas limit: 0x17b65 (97125)",
+      "      Max fee per gas: 11027986 wei (0.011027986 gwei)",
+      "      Max priority fee per gas: 2000000 wei (0.002 gwei)",
+      "      Fee at most: 1071093140250 wei (0.00000107109314025 of the native coin)",
+      "      Selector: 0x798a6ca5",
+      "      Data: 0x798a6ca50000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "sectionInterpretation": [
+      "What this signer makes of section 2"
+    ],
+    "interpretationLine": [
+      "Interpreted: unavailable — selector 0x798a6ca5 could not be resolved",
+      "  ! Neither this contract nor this selector is known."
+    ],
+    "noInterpretationLine": [
+      ""
+    ],
+    "signerLine": [
+      "Signs with: This device (Keystore) — asks for the account's password"
+    ]
+  },
+  "view_named": "smh_65b6247c7630a1e0492ba5654841db927",
+  "same_as_the_view_named": true,
+  "after": {
+    "status": "Approved — 1 item signed",
+    "error": "",
+    "queue": 0
+  }
+}

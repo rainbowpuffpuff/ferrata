@@ -1,0 +1,497 @@
+Running: roundtrip.mjs
+Launching: /nix/store/vdwrrx2pq7j3wznydr06zz0vw3dnam23-logos-basecamp-dev-launch -platform offscreen
+Waiting for inspector to become available...
+[app:err] Standalone mode — apps: ferrata_bridge_ui
+[app:out] LogosBasecamp version pre-release-b642a9a (dev build)
+Build commits:
+  - logos-basecamp b642a9aba732b80343a3a7b622dad8c65e534bdb
+  - logos-nix 7c1eb8bc390546f32aaf134866a1c7db8e9311cc
+  - logos-cpp-sdk 05e14426d73e798d4e000e1e8e47372b0fb40f37
+  - logos-module ceee1e35649cc938c213515c672fa40df0a32469
+  - logos-liblogos af19e519c9b579a1dab86e8dc3960925fc28b526
+  - logos-package-manager 73c21ab64e3ddc4b5745ec7c91405eb56c691de2
+  - logos-package-manager-module f12ef8597660b71770fd7984f91c28113c0ae8d9
+  - logos-package-downloader-module 1999184e5c1a40fe27657ce8068375c7a70f0840
+  - logos-storage-module 7548f41ae189917d58c37f0fb6d3a2700b99f59b
+  - logos-capability-module 0edae0eed8f7475f8e48e0202388f968865b2736
+  - logos-modules-state-module 726c4b755e78bd8ac131fb57a37294da11e03e7b
+  - logos-package 4bdd9041ebfbd06c2b22134afdcd27fce8a43f3c
+  - logos-package-manager-ui 15c5a4142f271a9cd5963ede1cf6180e4fcf0cb2
+  - logos-design-system 493a243454451a844a7b73ef501616141d1308de
+  - logos-view-module-runtime 3e69973acc259505f2ffb0ab8753cabd820193a9
+  - logos-qt-mcp 89d1d498d37700ccdc864fe93cd98ec840f95ffb
+  - nix-bundle-logos-module-install 4ebf721f3558919aa932ba250a93a7d62e932d47
+  - nix-bundle-dir 66d7f61792c4be0b7e3e6b9890dc1d58f52a4beb
+  - nix-bundle-appimage 677e6fce32369016a405d4129d2d0598d35d03ba
+  - nix-bundle-macos-app 3cf5c5941a791c1935acecfb4761f42941115b90
+Base data directory: <short-tmp>/tmp.2yay24wr0j/user-dir-1
+[app:out] [2026-12-23 08:36:29.509] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[app:out] [2026-12-23 08:36:29.556] [out] [capability_module] [2026-12-23 08:36:29.552] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-12-23 08:36:29.558] [info] [logos] Module loaded: capability_module
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:29.562"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "capability_module" at "08:36:29.563"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735079088
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:29.584] [info] [logos] Module loaded: modules_state
+RemoteTransportConnection: Connecting to registry: "local:logos_modules_state_598b46cc6793" at "08:36:29.585"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_modules_state_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:29.585"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Logos Core started successfully!
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:29.585"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "capability_module" at "08:36:29.585"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735167280
+[app:out] RemoteTransportConnection: Requesting object: "modules_state" at "08:36:29.588"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "modules_state"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735354000
+[app:out] [2026-12-23 08:36:29.589] [info] [logos] Pushed module snapshot to modules_state
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735080032
+[app:out] Restricted package_manager to core, package_manager_ui_backend
+[app:out] Restricted package_downloader to core, package_manager_ui_backend
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:29.593"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735314720
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:29.623] [info] [logos] Module loaded: package_manager
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_package_manager_598b46cc6793" at "08:36:29.624"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:29.624"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+package_manager module loaded by default.
+Currently loaded modules:
+  - "package_manager"
+  - "modules_state"
+  - "capability_module"
+Total modules: 3
+RemoteTransportConnection: Connecting to registry: "local:logos_package_manager_598b46cc6793" at "08:36:29.625"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:29.625"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "package_manager" at "08:36:29.626"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "package_manager"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735447520
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735358736
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 735626480
+[app:out] MainUIBackend: reachability from "networkmanager"
+[app:out] MainUIBackend created
+[app:out] Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 20: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 23: invalid constant used : monospace
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 42: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 43: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 46: invalid constant used : sans-serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 68: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 69: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 72: invalid constant used : serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 88: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 89: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 92: invalid constant used : emoji
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 108: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 109: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 112: invalid constant used : math
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 120: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 121: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 124: invalid constant used : system-ui
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 132: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 133: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 136: invalid constant used : cursive
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 144: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 145: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 148: invalid constant used : fantasy
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 156: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 157: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 160: invalid constant used : ui-sans-serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 168: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 169: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 172: invalid constant used : ui-serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 180: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 181: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 184: invalid constant used : ui-monospace
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 192: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 193: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 196: invalid constant used : ui-rounded
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 204: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 205: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 208: invalid constant used : fangsong
+Fontconfig warning: "/etc/fonts/conf.d/48-spacing.conf", line 14: invalid constant used : monospace
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 10: invalid constant used : serif
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 18: invalid constant used : sans-serif
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 26: invalid constant used : monospace
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 34: invalid constant used : emoji
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 42: invalid constant used : math
+[app:out] qrc:/qt/qml/Basecamp/AppManager/Basecamp/AppManager/AppManagerPanelHeader.qml:47:13: QML LogosTabBar: Binding loop detected for property "implicitWidth":
+qrc:/qt-project.org/imports/QtQuick/Controls/Basic/TabBar.qml:10:5
+[app:out] M[app:out] ainContainer created
+[app:out] S[app:out] ystem tray is not available on this system
+[app:out] T[app:out] his plugin does not support propagateSizeHints()
+[app:out] [[app:out] QmlInspector] Inspector server listening on port 37612
+[app:out] S[app:out] hortcutBridge: bound 1 QML shortcut(s) on pane QQuickWidget
+[app:out] Loading UI module: "ferrata_bridge_ui"
+[app:out] Loading core dependencies for "ferrata_bridge_ui" : QList()
+Loading optional dependency for "ferrata_bridge_ui" : "ferrata_bridge_module"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:30.687"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 761151040
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:30.739] [info] [logos] Module loaded: ferrata_bridge_module
+RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_598b46cc6793" at "08:36:30.740"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:30.740"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:30.742"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 748607024
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] l[app:out] ogos.basecamp.sandbox: Sandbox configured for plugin=ferrata_bridge_ui: install="/nix/store/9axpk3ndf96wg6gh7d7sqrmmvakhws9d-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui" entry="/nix/store/9axpk3ndf96wg6gh7d7sqrmmvakhws9d-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui/qml" appLibDir=/nix/store/49ad2a80zwbvywz9qxibwnmsbivnsds1-logos-basecamp-0.0.0-dev/lib untrustedRoots=2
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 760427744
+Inspector connected.
+[app:out] l[app:out] ogos.qmlbridge: DEPRECATED: ferrata_bridge_ui calls logos core from QML (logos.callModuleAsync). Move the call into a backend module ("backend": "module" in metadata.json); QML access to logos core is removed in the next breaking release.
+RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_598b46cc6793" at "08:36:30.980"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:30.980"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+[app:out] MainContainer: Added plugin dock to WorkspaceArea: "Ferrata Bridge" (module: "ferrata_bridge_ui" )
+Successfully loaded UI module: "ferrata_bridge_ui"
+[app:out] [QmlInspector] Client connected from "::1"
+[app:out] [QmlInspector] Client disconnected
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 768577264
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "08:36:31.062"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 769117568
+[app:out] [2026-12-23 08:36:31.067] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] RemoteTransportConnection: Requesting object: "ferrata_bridge_module" at "08:36:31.068"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "ferrata_bridge_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 769628192
+
+Running 20 test(s)...
+
+[app:out] [QmlInspector] Client connected from "::1"
+  [32m✓[0m Basecamp opens the mini-app
+[app:out] MainContainer: Active section index changed to 3
+[app:out] S[app:out] hortcutBridge: bound 2 QML shortcut(s) on pane QQuickWidget
+[app:out] Loading core module: "keystore_module"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:36.059"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 783226144
+[app:out] [[app:out] LogosObject] Destroying RemoteLogosObject 0
+[app:out] [[app:out] 2026-12-23 08:36:36.120] [info] [logos] Module loaded: keystore_module
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_keystore_module_598b46cc6793" at "08:36:36.121"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_keystore_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:36.122"
+[app:out] R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Successfully loaded core module: "keystore_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 746614704
+[app:out] Loading core module: "signer_manager_module"
+[app:out] [2026-12-23 08:36:38.529] [info] [logos] Optional dependency 'keycard_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-23 08:36:38.529] [info] [logos] Optional dependency 'keycard_shell_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-23 08:36:38.529] [info] [logos] Optional dependency 'qr_signer_module' of 'signer_manager_module' is not installed; loading without it
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:38.542"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 783516928
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:38.597] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 08:36:38.598] [info] [logos] Module loaded: signer_manager_module
+RemoteTransportConnection: Connecting to registry: "local:logos_signer_manager_module_598b46cc6793" at "08:36:38.598"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_signer_manager_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:38.598"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Successfully loaded core module: "signer_manager_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 746794848
+[app:out] [2026-12-23 08:36:38.676] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] Loading core module: "eth_rpc_module"
+[2026-12-23 08:36:40.996] [info] [logos] Optional dependency 'verified_proxy_module' of 'eth_rpc_module' is not installed; loading without it
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:41.007"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 783531056
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:41.070] [info] [logos] Module loaded: eth_rpc_module
+RemoteTransportConnection: Connecting to registry: "local:logos_eth_rpc_module_598b46cc6793" at "08:36:41.071"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_eth_rpc_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:41.071"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Successfully loaded core module: "eth_rpc_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 778456320
+[app:out] [2026-12-23 08:36:42.175] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"signer_accounts_changed"' still not reachable after 3588 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 08:36:42.175] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"sign_progress"' still not reachable after 3588 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[app:out] [2026-12-23 08:36:42.179] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"signer_accounts_changed"' still not reachable after 3592 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 08:36:42.179] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"sign_progress"' still not reachable after 3587 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 08:36:42.179] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"signer_accounts_changed"' still not reachable after 3586 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 08:36:42.179] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"sign_progress"' still not reachable after 3586 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[app:out] Loading core module: "fee_module"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:43.538"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 746647984
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:43.584] [info] [logos] Module loaded: fee_module
+RemoteTransportConnection: Connecting to registry: "local:logos_fee_module_598b46cc6793" at "08:36:43.585"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_fee_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:43.585"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Successfully loaded core module: "fee_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 778821120
+[app:out] Loading core module: "tx_sender_module"
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "08:36:46.034"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 783942640
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [[app:out] 2026-12-23 08:36:46.084] [info] [logos] Module loaded: tx_sender_module
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_tx_sender_module_598b46cc6793" at "08:36:46.085"
+[app:out] R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_tx_sender_module_598b46cc6793"
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:46.086"
+[app:out] R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+[app:out] Successfully loaded core module: "tx_sender_module"
+[app:out] [2026-12-23 08:36:46.094] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 741637536
+[2026-12-23 08:36:46.098] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_shell_module_598b46cc6793" -- request for "keycard_shell_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[app:out] [2026-12-23 08:36:47.171] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_shell_module"
+[app:out] [2026-12-23 08:36:47.171] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_module_598b46cc6793" -- request for "keycard_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[app:out] [2026-12-23 08:36:48.271] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_module"
+[app:out] [2026-12-23 08:36:48.272] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_qr_signer_module_598b46cc6793" -- request for "qr_signer_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[app:out] Loading core module: "evm_keystore_cli"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:48.500"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 784058768
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [[app:out] 2026-12-23 08:36:48.544] [info] [logos] Module loaded: evm_keystore_cli
+RemoteTransportConnection: Connecting to registry: "local:logos_evm_keystore_cli_598b46cc6793" at "08:36:48.545"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_evm_keystore_cli_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:48.545"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Successfully loaded core module: "evm_keystore_cli"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 777578336
+[app:out] [2026-12-23 08:36:49.370] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "qr_signer_module"
+[app:out] Loading core module: "lez_core"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:50.503"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 747000752
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:50.583] [info] [logos] Module loaded: lez_core
+RemoteTransportConnection: Connecting to registry: "local:logos_lez_core_598b46cc6793" at "08:36:50.584"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_lez_core_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:50.584"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Successfully loaded core module: "lez_core"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 748668160
+[app:out] L[app:out] oading core module: "ferrata_relayer_module"
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "08:36:52.959"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 784170464
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:36:53.025] [info] [logos] Module loaded: ferrata_relayer_module
+RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_relayer_module_598b46cc6793" at "08:36:53.026"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_relayer_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:36:53.026"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+Successfully loaded core module: "ferrata_relayer_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 784176656
+[app:out] Refreshing UI modules
+[app:out] L[app:out] oading UI module: "evm_signer_ui"
+[app:out] Loading core dependencies for "evm_signer_ui" : QList("signer_manager_module")
+Loading optional dependency for "evm_signer_ui" : "token_list_module"
+[2026-12-23 08:36:59.080] [warning] [logos] Module not found in known modules: token_list_module
+[2026-12-23 08:36:59.080] [warning] [logos] Missing dependencies detected: token_list_module
+[2026-12-23 08:36:59.080] [warning] [logos] Cannot resolve dependencies for: token_list_module
+Optional dependency "token_list_module" for "evm_signer_ui" is unavailable; continuing without it
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "08:36:59.085"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 762078016
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+DEPRECATED: evm_signer_ui runs its backend in ui-host. Add "backend": "module" to its metadata.json to run the same .rep backend as a core module; ui-host will be removed in the next breaking release.
+[app:out] [2026-12-23 08:36:59.173] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] logos.basecamp.sandbox: Sandbox configured for plugin=evm_signer_ui: install="<modules-root>/plugins/evm_signer_ui" entry="<modules-root>/plugins/evm_signer_ui/qml" appLibDir=/nix/store/49ad2a80zwbvywz9qxibwnmsbivnsds1-logos-basecamp-0.0.0-dev/lib untrustedRoots=2
+[app:out] logos.basecamp.sandbox: Redirected Logos.Controls probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/qml/Logos/Controls/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Controls probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/Logos/Controls/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+[app:out] logos.basecamp.sandbox: Redirected Logos.Theme probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/qml/Logos/Theme/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Theme probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/Logos/Theme/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Icons probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/qml/Logos/Icons/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Icons probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/Logos/Icons/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+[app:out] MainContainer: Added plugin dock to WorkspaceArea: "Signer" (module: "evm_signer_ui" )
+[app:out] MainContainer: Active section index changed to 0
+[app:out] S[app:out] uccessfully loaded UI module: "evm_signer_ui"
+[app:out] App launcher clicked: "evm_signer_ui"
+[app:out] App launcher clicked: "ferrata_bridge_ui"
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_keystore_module_598b46cc6793" at "08:37:03.443"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_keystore_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:37:03.446"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "keystore_module" at "08:37:03.447"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "keystore_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 740710496
+RemoteTransportConnection: Requesting object: "capability_module" at "08:37:03.448"
+[[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 740710816
+[app:out] [2026-12-23 08:37:03.451] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_signer_manager_module_598b46cc6793" at "08:37:03.474"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_signer_manager_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:37:03.474"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "signer_manager_module" at "08:37:03.474"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "signer_manager_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 784907232
+RemoteTransportConnection: Requesting object: "capability_module" at "08:37:03.475"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 784900672
+[2026-12-23 08:37:03.475] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_eth_rpc_module_598b46cc6793" at "08:37:03.501"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_eth_rpc_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:37:03.504"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "eth_rpc_module" at "08:37:03.505"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "eth_rpc_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797401632
+RemoteTransportConnection: Requesting object: "capability_module" at "08:37:03.505"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797425056
+[app:out] [2026-12-23 08:37:03.506] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [[app:out] LogosObject] Destroying RemoteLogosObject 0
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_fee_module_598b46cc6793" at "08:37:03.530"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_fee_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:37:03.530"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "fee_module" at "08:37:03.530"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "fee_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797426208
+RemoteTransportConnection: Requesting object: "capability_module" at "08:37:03.531"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 740838560
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[2026-12-23 08:37:03.532] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_tx_sender_module_598b46cc6793" at "08:37:03.554"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_tx_sender_module_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:37:03.554"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "tx_sender_module" at "08:37:03.554"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "tx_sender_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797699184
+RemoteTransportConnection: Requesting object: "capability_module" at "08:37:03.554"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797703520
+[app:out] [2026-12-23 08:37:03.555] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_evm_keystore_cli_598b46cc6793" at "08:37:03.582"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_evm_keystore_cli_598b46cc6793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:37:03.582"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+RemoteTransportConnection: Requesting object: "evm_keystore_cli" at "08:37:03.582"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "evm_keystore_cli"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797787072
+RemoteTransportConnection: Requesting object: "capability_module" at "08:37:03.583"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797789040
+[app:out] [2026-12-23 08:37:03.583] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_ferrata_relayer_module_598b46cc6793" at "08:37:03.612"
+[app:out] R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_relayer_module_598b46cc6[app:out] 793"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_598b46cc6793" at "08:37:03.613"
+[app:out] RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_598b46cc6793"
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "ferrata_relayer_module" at "08:37:03.613"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "ferrata_relayer_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797635056
+RemoteTransportConnection: Requesting object: "capability_module" at "08:37:03.617"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 797998624
+[2026-12-23 08:37:03.619] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+  [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)
+[app:out] [2026-12-23 08:37:03.815] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+  [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module
+[app:out] [2026-12-23 08:37:04.608] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 08:37:04.609] [info] [logos] [lez_core] [ffi] Null wallet handle
+[2026-12-23 08:37:04.609] [info] [logos] [lez_core] get_sequencer_addr: wallet_ffi returned null
+[app:out] [2026-12-23 08:37:04.920] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 08:37:04.977] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+  [32m✓[0m the session: the module at the chains, the relayer module started
+[app:out] [2026-12-23 08:37:05.018] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 08:37:05.024] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 08:37:05.028] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 08:37:06.301] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:06.306] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:06.312] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:06.316] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:06.319] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:06.321] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:06.326] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:06.329] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:15.622] [out] [lez_core] Syncing to block 1623. Blocks to sync: 317
+[app:out] [2026-12-23 08:37:25.673] [out] [lez_core] Synced to block 1623 in 10.050970647s
+[app:out] RemoteLogosObject: async callMethod timed out
+[app:out] [2026-12-23 08:37:25.880] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:25.883] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:25.886] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:25.890] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:25.893] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:25.895] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:25.901] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:25.906] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:26.103] [out] [lez_core] Syncing to block 1626. Blocks to sync: 3
+[app:out] [2026-12-23 08:37:26.191] [out] [lez_core] Synced to block 1626 in 87.706094ms
+  [32m✓[0m connect: the account and both sides' balances
+  [32m✓[0m registry before the operator's first import
+  [32m✓[0m deposit: private, approved in evm_signer_ui
+  [32m✓[0m positions before the import (recovery from the seed)
+  [32m✓[0m the operator's import and the fee for the private account (not the user's steps)
+  [32m✓[0m the private claim, once its random delay has passed (proven by lez_core)
+  [32m✓[0m the private burn to a fresh address (proven by lez_core)
+  [32m✓[0m the checkpoint's input and its real proof started (the operator's prover)
+  [32m✓[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui
+  [32m✓[0m admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet
+  [32m✓[0m admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)
+  [32m✓[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+  [32m✓[0m the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui
+[app:out] [2026-12-23 08:37:30.290] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:30.296] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:30.298] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:30.299] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-23 08:37:30.299] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:30.300] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:30.303] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:30.306] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:30.394] [out] [lez_core] Syncing to block 1628. Blocks to sync: 2
+[app:out] [2026-12-23 08:37:30.444] [out] [lez_core] Synced to block 1628 in 50.599224ms
+[app:out] [2026-12-23 08:37:32.246] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m positions, registry and privacy after the round trip
+[app:out] A[app:out] pp launcher clicked: "evm_signer_ui"
+[app:out] App launcher clicked: "ferrata_bridge_ui"
+[app:out] App launcher clicked: "ferrata_bridge_ui"
+[app:out] [2026-12-23 08:37:41.672] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"signer_accounts_changed"' still pending after 63086 ms. Still retrying; this is the last message about it.
+[2026-12-23 08:37:41.672] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"sign_progress"' still pending after 63086 ms. Still retrying; this is the last message about it.
+[2026-12-23 08:37:41.672] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"signer_accounts_changed"' still pending after 63085 ms. Still retrying; this is the last message about it.
+[2026-12-23 08:37:41.672] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"sign_progress"' still pending after 63080 ms. Still retrying; this is the last message about it.
+[2026-12-23 08:37:41.672] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"signer_accounts_changed"' still pending after 63080 ms. Still retrying; this is the last message about it.
+[2026-12-23 08:37:41.672] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"sign_progress"' still pending after 63080 ms. Still retrying; this is the last message about it.
+[app:out] [2026-12-23 08:37:42.832] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 08:37:44.695] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] App launcher clicked: "evm_signer_ui"
+[app:out] A[app:out] pp launcher clicked: "ferrata_bridge_ui"
+[app:out] [2026-12-23 08:37:54.470] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 08:37:56.496] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui
+  [32m✓[0m records: the view's calls, the module's reports, the relayer's lines, the sender's live sends
+
+20 passed, 0 failed
+
+[app:out] [QmlInspector] Client disconnected
+Unloading UI module: "evm_signer_ui"
+[app:out] Successfully unloaded UI module: "evm_signer_ui"
+Unloading UI module: "ferrata_bridge_ui"
+Successfully unloaded UI module: "ferrata_bridge_ui"
+MainContainer destroyed
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 08:37:58.336] [warning] [logos] [tx_sender_module] Warning: LogosAPIConsumer: '"eth_rpc_module"::"chain_config_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-12-23 08:37:58.336] [warning] [logos] [tx_sender_module] Warning: LogosAPIConsumer: '"eth_rpc_module"::"verified_proxy_mode_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+All 1 test file(s) passed

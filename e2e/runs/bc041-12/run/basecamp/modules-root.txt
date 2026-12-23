@@ -1,0 +1,23 @@
+modules/eth_rpc_module/manifest.json {"name":"eth_rpc_module","version":"0.2.0"}
+modules/evm_keystore_cli/manifest.json {"name":"evm_keystore_cli","version":"0.2.0"}
+modules/fee_module/manifest.json {"name":"fee_module","version":"0.2.0"}
+modules/ferrata_bridge_module/manifest.json {"name":"ferrata_bridge_module","version":"0.1.1"}
+modules/ferrata_relayer_module/manifest.json {"name":"ferrata_relayer_module","version":"0.1.0"}
+modules/keystore_module/manifest.json {"name":"keystore_module","version":"0.2.0"}
+modules/lez_core/manifest.json {"name":"lez_core","version":"0.8.1"}
+modules/signer_manager_module/manifest.json {"name":"signer_manager_module","version":"0.2.0"}
+modules/tx_sender_module/manifest.json {"name":"tx_sender_module","version":"0.2.0"}
+plugins/evm_signer_ui/manifest.json {"name":"evm_signer_ui","version":"0.2.1"}
+lgpm: /nix/store/4z0d79dpvrh3bva8diyizid7qia0givq-logos-package-manager-cli-1.0.0-dev/bin/lgpm
+e55ea29cb671e7ad665b278123dbbee4de1f9c2f9c53605147885955dce1c66e  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-keystore_module/logos-keystore_module-module-lib.lgx
+7955cb2565c8eccc9d9961fc6b539f303d9b0c73e59932a6baf463a55d23c84a  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-signer_manager_module/logos-signer_manager_module-module-lib.lgx
+5431b618bb8f031a854f2dd8b73eac52cb387aa530084e0c1c996bbcbbbdf21a  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-eth_rpc_module/logos-eth_rpc_module-module-lib.lgx
+e23654c45f08c7593fc438f3673008447b3cb20a686ae266462875eb6644343f  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-fee_module/logos-fee_module-module-lib.lgx
+c3c6a36cea4e3033d714273eb035297c9b702700e6453d4c41711f6368420b04  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-tx_sender_module/logos-tx_sender_module-module-lib.lgx
+8980e4f6d84312ba734aff340aae1b081faea49e52262b42b9d125d7b605fea4  <home>/ferrata-testnet041/out/trips/r6/stack/lgx-evm_keystore_cli/logos-evm_keystore_cli-module-lib.lgx
+532b89a81af73db4fcb4ac2875fbd2fcb1a1ae275bfbe32ddb6dfec1fd0c5b2d  <home>/ferrata-lezcore041/logos/lgx-lez_core-pr/logos-lez_core-module-lib.lgx
+2b4ffb94301f22448e726c49766e0b863deafb3dce56adc9671cf2f3f94bc7c2  <home>/ferrata-testnet041/out/u12/build/u12-relayer-2/lgx-ferrata_relayer_module/logos-ferrata_relayer_module-module-lib.lgx
+68b552fc8d290cce9925234894b1a67b43c97337068ed2e0ec1b67a91d837e45  <home>/ferrata-testnet041/out/u12/build/u12-module-5/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+a5efb1da0f8526c0acf3e24367b72a70fb1149662884ddf02214f10842a99c6f  <home>/ferrata-testnet041/out/u12/build/lgx-evm_signer_ui/logos-evm_signer_ui-module.lgx
+modules: eth_rpc_module evm_keystore_cli fee_module ferrata_bridge_module ferrata_relayer_module keystore_module lez_core signer_manager_module tx_sender_module 
+plugins: evm_signer_ui 

@@ -1,0 +1,45 @@
+[07:38:59] == run: LEZ v0.4.1's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[07:38:59] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/bc041-12/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343), pid 3606906, RPC 127.0.0.1:13140
+   head block 1, 3 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:13140 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (07:39:03)
+[hook 07:39:03] == fork
+[hook 07:39:05] ok: fork: Sepolia block 12394867 (2026-12-23T07:23:00Z, 964 s old), hash 0x385786df0307fcb6d36ee1be0b634f0874bf527dab836924b79f86e9e52e6e0e, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 07:39:05] == zone: programs and the stand-in instance
+[hook 07:40:07] ok: zone: programs and the stand-in instance: attestation program 0x2a01b42b09… and bridge program 0xb6cafbf73b… deployed through LEZ's loader; stand-in instance 0x8931fd2086… (bootstrap slot 11853888); zone tip 22
+[hook 07:40:07] == vault deployed on the fork
+[hook 07:40:29] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B, FerrataVaultV040), configId 0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f; RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (VERSION 3.1.0, code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) kept: real proofs only; freeze authority 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65; checkpoint guest 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 07:40:29] == keys and the chain service
+[hook 07:40:30] ok: keys and the chain service: keystore keys for the relayer 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, the depositor 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC and the freeze authority 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65 (files in the key directory); seqnet-chain: {"holds_eth_key":false,"depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"}
+[hook 07:40:30] == Basecamp: the mini-app's round trip, then the recovery in a second, empty Basecamp
+[hook 07:40:31] Basecamp: /nix/store/hv3jz3fhvpyrrmjzzipvirg73i6xjkvf-logos-basecamp-dev; the round trip in it (inspector port 37612)
+[hook 08:12:59] Basecamp 1 (round trip): exit 0 in 1948 s: 20 passed, 0 failed 
+[hook 08:13:20] Basecamp 2 (recovery, empty): exit 0 in 21 s: 5 passed, 0 failed 
+[hook 08:13:21] ethtxs.py failed:   File "<repo>/e2e/seqnet/ethtxs.py", line 20, in rpc
+    raise RuntimeError(f"{method}: {out['error']}")
+RuntimeError: eth_getBlockTransactionCountByNumber: {'code': -32603, 'message': 'Fork Error: Transport(HttpError(HttpError { status: 403, body: "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32602,\\"message\\":\\"Archive requests require a personal token. Get one at: https://www.allnodes.com/publicnode\\"},\\"id\\":77}\\n" }))'}
+[hook 08:13:21] ok: Basecamp: the mini-app's round trip, then the recovery in a second, empty Basecamp: 20 steps passed in the round trip's Basecamp (basecamp), 5 in the recovery's (basecamp/recover)
+[hook 08:13:21] hook done
+<repo>/lez/live/run-live.sh: line 444: <run-tmp>/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-12-23T07:39:00Z, finished 2026-12-23T08:13:24Z (UTC); exit status of the phases: 0
+- phases: hook
+- LEZ: v0.4.1, commit 347821138182b9daf09b5a8472ef003d959f51b2, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at 330da29e465648cde0d5374330ed5399d893ea04 (uncommitted paths: 2)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4, scripted sha256 23e910c6d450daed22b23559fcc2cd404837a8b39da85ed1556e181995ae5679
+- machine: 20 CPUs visible, Intel(R) Core(TM) Ultra 7 265KF, 126 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:13140, metrics 127.0.0.1:13190, Bedrock API 127.0.0.1:13180
+- last block: 687; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/bc041-12/zone
+[08:13:25] run done at 34 min

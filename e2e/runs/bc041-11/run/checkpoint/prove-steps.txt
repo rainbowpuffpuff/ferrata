@@ -1,0 +1,10 @@
+prove START 2026-12-23T06:44:16Z cp-ci-b 5 threads of 20, load 59.77 62.77 68.68
+id exit 0 0.1 s 06:44:16 load 59.77 62.77 68.68
+exec exit 0 0.6 s 06:44:17 load 59.77 62.77 68.68
+prove exit 0 335.8 s 06:49:53 load 70.79 63.49 66.77
+made on the GPU (risc0-r0vm 3.1.0, 2^19-cycle segments)
+p254 exit 0 1.2 s 06:49:54 load 70.79 63.49 66.77
+wrap exit 0 29.9 s 06:50:24 load 71.51 64.34 66.95
+groth16 exit 0 0.0 s 06:50:24 load 71.51 64.34 66.95
+verify exit 0 0.0 s 06:50:24 load 71.51 64.34 66.95
+prove DONE 2026-12-23T06:50:24Z

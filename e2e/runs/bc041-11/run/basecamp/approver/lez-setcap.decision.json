@@ -1,0 +1,1 @@
+{"ok":true,"result":{"block":575,"fee_payer":null,"gas_drop":null,"private":false,"proof":null,"reverted":false,"settled":true,"tx_bytes":903,"tx_hash":"9164103d5497ad6d45a24e001cee0669454827168cb8e84d0de43b47aa24f853","what":"SetCap: mint cap 12000000000 LEZ units, refill 10000000/s (admin view)"}}

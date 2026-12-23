@@ -1,0 +1,10 @@
+{
+  "label": "U.1/U.2 run: anvil forking Sepolia; RISC Zero Groth16 verifier 3.1.0 deployed by DeployVault and kept (real proofs)",
+  "chainId": 11155111,
+  "vault": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+  "configId": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+  "genesisState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+  "delta": 3600,
+  "groth16Verifier": "0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1",
+  "groth16VerifierCodeHash": "0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970"
+}

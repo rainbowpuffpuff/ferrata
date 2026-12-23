@@ -1,0 +1,62 @@
+{
+  "args": [
+    "--eth-rpc",
+    "http://127.0.0.1:13145",
+    "--vault",
+    "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+    "--chain-id",
+    "11155111",
+    "--from-block",
+    "12394172",
+    "--state",
+    "<work>/relayer-state",
+    "--send-via",
+    "logos",
+    "--from",
+    "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "--approval-timeout",
+    "3600",
+    "--confirmations",
+    "1",
+    "--wrap-command",
+    "<repo>/e2e/basecamp041/wrap.sh",
+    "run",
+    "--inbox",
+    "<work>/relayer-inbox",
+    "--poll-secs",
+    "5"
+  ],
+  "error": null,
+  "events": [
+    {
+      "chainId": 11155111,
+      "configId": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+      "confirmations": 1,
+      "event": "start",
+      "finalState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+      "gasDrops": false,
+      "importEvery": 3600,
+      "importRoots": false,
+      "maxGas": 1000000,
+      "profitMarginBps": null,
+      "relayer": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+      "sendVia": {
+        "fallback": false,
+        "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+        "module": "tx_sender_module",
+        "path": "logos"
+      },
+      "t": 1798003355,
+      "tokenWeiPerUnit": {},
+      "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+      "zone": null
+    }
+  ],
+  "events_from": 0,
+  "events_total": 1,
+  "exit": null,
+  "running": true,
+  "started_at": 1798003355,
+  "stopped_at": null,
+  "verdict": "ok"
+}

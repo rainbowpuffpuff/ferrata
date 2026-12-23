@@ -1,0 +1,900 @@
+{
+  "log": [
+    {
+      "calls": [
+        {
+          "method": "get_sequencer_addr",
+          "ms": 5,
+          "reply": ""
+        },
+        {
+          "method": "open",
+          "ms": 234,
+          "reply": "0"
+        },
+        {
+          "method": "get_sequencer_addr",
+          "ms": 0,
+          "reply": "http://127.0.0.1:13140/"
+        },
+        {
+          "method": "get_current_block_height",
+          "ms": 21,
+          "reply": "1619"
+        },
+        {
+          "method": "list_accounts",
+          "ms": 0
+        }
+      ],
+      "kind": "open"
+    },
+    {
+      "call": {
+        "method": "get_sequencer_addr",
+        "ms": 5,
+        "reply": ""
+      },
+      "kind": "call"
+    },
+    {
+      "call": {
+        "method": "open",
+        "ms": 234,
+        "reply": "0"
+      },
+      "kind": "call"
+    },
+    {
+      "call": {
+        "method": "get_sequencer_addr",
+        "ms": 0,
+        "reply": "http://127.0.0.1:13140/"
+      },
+      "kind": "call"
+    },
+    {
+      "call": {
+        "method": "get_current_block_height",
+        "ms": 21,
+        "reply": "1619"
+      },
+      "kind": "call"
+    },
+    {
+      "call": {
+        "method": "list_accounts",
+        "ms": 0
+      },
+      "kind": "call"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 2,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x34ad5beee151f3b5ef92ef4cfa06954c138e503bacc89009c3a9cd43a89943b0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 3,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xc2871cfc)"
+    },
+    {
+      "account": "0xfa6bc556d762b22e7ed2c3a280083155aab6fdf1be9fa9db342b681a714c24b0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 6,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xaf0b60ec)"
+    },
+    {
+      "account": "0x1fa8fa91b3e906f94b418a7fe8fde58682728a084f400a15ac3980ec3ff3e159",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 4,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x3c8cf2a3)"
+    },
+    {
+      "account": "0x115c84c9fb6f736f8660518973e2601b3276998f6337c2355f57e692bc561521",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 4,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x7ae571b9)"
+    },
+    {
+      "account": "0x128c81f8ec8c1529fbb5013aeb848f82b5f80390f23c3f153f123b7eeebeadcc",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 2,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xd3e8bb12)"
+    },
+    {
+      "account": "0xe20ff682715683c1bca3664448293710022ae9087f20f836ea8166f8abe84ef4",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 1,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x09b53b13)"
+    },
+    {
+      "account": "0x8239bd3636523242e36bdc2b584bf4d86f5656c0a5830f3f4a7adced87e4db57",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 5,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x61dc477b)"
+    },
+    {
+      "account": "0xe1c927c601b0ee6d9080c58948ba0498955e076553cd77d5897f6e30f29f2cd0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 2,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xdaecb425)"
+    },
+    {
+      "account": "0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85",
+      "bytes": 6,
+      "equal": true,
+      "head": 1623,
+      "kind": "private",
+      "known": true,
+      "ms": {
+        "height": 3,
+        "read": 1,
+        "sync": 10059
+      },
+      "plain_bytes": 6,
+      "sync": "0"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 2,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 2,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x34ad5beee151f3b5ef92ef4cfa06954c138e503bacc89009c3a9cd43a89943b0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 1,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xc2871cfc)"
+    },
+    {
+      "account": "0xfa6bc556d762b22e7ed2c3a280083155aab6fdf1be9fa9db342b681a714c24b0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 3,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xaf0b60ec)"
+    },
+    {
+      "account": "0x1fa8fa91b3e906f94b418a7fe8fde58682728a084f400a15ac3980ec3ff3e159",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 2,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x3c8cf2a3)"
+    },
+    {
+      "account": "0x115c84c9fb6f736f8660518973e2601b3276998f6337c2355f57e692bc561521",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 4,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x7ae571b9)"
+    },
+    {
+      "account": "0x128c81f8ec8c1529fbb5013aeb848f82b5f80390f23c3f153f123b7eeebeadcc",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 3,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xd3e8bb12)"
+    },
+    {
+      "account": "0xe20ff682715683c1bca3664448293710022ae9087f20f836ea8166f8abe84ef4",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 1,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x09b53b13)"
+    },
+    {
+      "account": "0x8239bd3636523242e36bdc2b584bf4d86f5656c0a5830f3f4a7adced87e4db57",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 6,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x61dc477b)"
+    },
+    {
+      "account": "0xe1c927c601b0ee6d9080c58948ba0498955e076553cd77d5897f6e30f29f2cd0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 4,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xdaecb425)"
+    },
+    {
+      "account": "0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85",
+      "bytes": 6,
+      "equal": true,
+      "head": 1626,
+      "kind": "private",
+      "known": true,
+      "ms": {
+        "height": 6,
+        "read": 0,
+        "sync": 91
+      },
+      "plain_bytes": 6,
+      "sync": "0"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 4,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 1,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 0,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x34ad5beee151f3b5ef92ef4cfa06954c138e503bacc89009c3a9cd43a89943b0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 0,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xc2871cfc)"
+    },
+    {
+      "account": "0xfa6bc556d762b22e7ed2c3a280083155aab6fdf1be9fa9db342b681a714c24b0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 7,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xaf0b60ec)"
+    },
+    {
+      "account": "0x1fa8fa91b3e906f94b418a7fe8fde58682728a084f400a15ac3980ec3ff3e159",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 1,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x3c8cf2a3)"
+    },
+    {
+      "account": "0x115c84c9fb6f736f8660518973e2601b3276998f6337c2355f57e692bc561521",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 0,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x7ae571b9)"
+    },
+    {
+      "account": "0x128c81f8ec8c1529fbb5013aeb848f82b5f80390f23c3f153f123b7eeebeadcc",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 0,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xd3e8bb12)"
+    },
+    {
+      "account": "0xe20ff682715683c1bca3664448293710022ae9087f20f836ea8166f8abe84ef4",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 0,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x09b53b13)"
+    },
+    {
+      "account": "0x8239bd3636523242e36bdc2b584bf4d86f5656c0a5830f3f4a7adced87e4db57",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 3,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0x61dc477b)"
+    },
+    {
+      "account": "0xe1c927c601b0ee6d9080c58948ba0498955e076553cd77d5897f6e30f29f2cd0",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 0,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "holder(0xdaecb425)"
+    },
+    {
+      "account": "0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85",
+      "bytes": 6,
+      "equal": true,
+      "head": 1628,
+      "kind": "private",
+      "known": true,
+      "ms": {
+        "height": 8,
+        "read": 3,
+        "sync": 52
+      },
+      "plain_bytes": 6,
+      "sync": "0"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 8,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 3,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 8,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 3,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x5d03d2f74918fa6fc2e909fae7ae724e99b71726960dc95115f2d1a5c27cc2cc",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 1,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, 0x7aa40900a493bcb2140f441ed52b94b26e5e0688)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 1,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 10,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 7,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 6,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x5d03d2f74918fa6fc2e909fae7ae724e99b71726960dc95115f2d1a5c27cc2cc",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 2,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, 0x7aa40900a493bcb2140f441ed52b94b26e5e0688)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 9,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 4,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 6,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 8,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 0,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 11,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 6,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x5d03d2f74918fa6fc2e909fae7ae724e99b71726960dc95115f2d1a5c27cc2cc",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 0,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, 0x7aa40900a493bcb2140f441ed52b94b26e5e0688)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 3,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 1,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 1,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 1,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 2,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 6,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x5d03d2f74918fa6fc2e909fae7ae724e99b71726960dc95115f2d1a5c27cc2cc",
+      "answered": false,
+      "equal": null,
+      "kind": "read",
+      "ms": 4,
+      "note": "lez_core answered nothing (its wallet reports an absent account and a failed read alike): not compared; the chain service's value kept",
+      "plain_bytes": 0,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, 0x7aa40900a493bcb2140f441ed52b94b26e5e0688)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 8,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    },
+    {
+      "account": "0x12c866d0946c48177da3f8ad3fcc0f7016732fe6113f45e9ccf1bc42532943db",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 580,
+      "equal": true,
+      "kind": "read",
+      "ms": 11,
+      "plain_bytes": 580,
+      "via": "lez_core.get_account_public",
+      "what": "config(cid)"
+    },
+    {
+      "account": "0x45da2db5def5db6e5295d9650816a64d69b389df5c3cb681238a75643cfde4a0",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 852,
+      "equal": true,
+      "kind": "read",
+      "ms": 7,
+      "plain_bytes": 852,
+      "via": "lez_core.get_account_public",
+      "what": "token(cid, ETH)"
+    },
+    {
+      "account": "0x6496a226e4c84c1a64b59bf286eb1617d076817b6f7881bbb25045eb40efc477",
+      "actor_states": 1,
+      "answered": true,
+      "bytes": 117,
+      "equal": true,
+      "kind": "read",
+      "ms": 5,
+      "plain_bytes": 117,
+      "via": "lez_core.get_account_public",
+      "what": "root(cid, 1)"
+    }
+  ],
+  "private_reads": 3,
+  "private_reads_equal": 3,
+  "program_bin_sha256": "0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+  "reads": 66,
+  "reads_equal": 38,
+  "reads_failed": 0,
+  "reads_unanswered": 28,
+  "sends": 0,
+  "sends_sent": 0,
+  "via": "lez_core",
+  "wallet": {
+    "config": "<work>/lezcore-wallet/wallet_config.json",
+    "head": "1619",
+    "holds_private_0": true,
+    "password_file": "<work>/user/lez.pass",
+    "private_accounts": 9,
+    "sequencer": "http://127.0.0.1:13140/",
+    "storage": "<work>/lezcore-wallet/storage.json"
+  }
+}

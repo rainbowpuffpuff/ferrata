@@ -1,0 +1,790 @@
+Running: roundtrip.mjs
+Launching: /nix/store/vdwrrx2pq7j3wznydr06zz0vw3dnam23-logos-basecamp-dev-launch -platform offscreen
+Waiting for inspector to become available...
+[app:err] Standalone mode — apps: ferrata_bridge_ui
+[app:out] LogosBasecamp version pre-release-b642a9a (dev build)
+Build commits:
+  - logos-basecamp b642a9aba732b80343a3a7b622dad8c65e534bdb
+  - logos-nix 7c1eb8bc390546f32aaf134866a1c7db8e9311cc
+  - logos-cpp-sdk 05e14426d73e798d4e000e1e8e47372b0fb40f37
+  - logos-module ceee1e35649cc938c213515c672fa40df0a32469
+  - logos-liblogos af19e519c9b579a1dab86e8dc3960925fc28b526
+  - logos-package-manager 73c21ab64e3ddc4b5745ec7c91405eb56c691de2
+  - logos-package-manager-module f12ef8597660b71770fd7984f91c28113c0ae8d9
+  - logos-package-downloader-module 1999184e5c1a40fe27657ce8068375c7a70f0840
+  - logos-storage-module 7548f41ae189917d58c37f0fb6d3a2700b99f59b
+  - logos-capability-module 0edae0eed8f7475f8e48e0202388f968865b2736
+  - logos-modules-state-module 726c4b755e78bd8ac131fb57a37294da11e03e7b
+  - logos-package 4bdd9041ebfbd06c2b22134afdcd27fce8a43f3c
+  - logos-package-manager-ui 15c5a4142f271a9cd5963ede1cf6180e4fcf0cb2
+  - logos-design-system 493a243454451a844a7b73ef501616141d1308de
+  - logos-view-module-runtime 3e69973acc259505f2ffb0ab8753cabd820193a9
+  - logos-qt-mcp 89d1d498d37700ccdc864fe93cd98ec840f95ffb
+  - nix-bundle-logos-module-install 4ebf721f3558919aa932ba250a93a7d62e932d47
+  - nix-bundle-dir 66d7f61792c4be0b7e3e6b9890dc1d58f52a4beb
+  - nix-bundle-appimage 677e6fce32369016a405d4129d2d0598d35d03ba
+  - nix-bundle-macos-app 3cf5c5941a791c1935acecfb4761f42941115b90
+Base data directory: <short-tmp>/tmp.TzCxHkbRMB/user-dir-1
+[app:out] [2026-12-23 07:17:34.191] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[app:out] [2026-12-23 07:17:34.220] [out] [capability_module] [2026-12-23 07:17:34.219] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[app:out] [2026-12-23 07:17:34.222] [info] [logos] Module loaded: capability_module
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:34.226"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "capability_module" at "07:17:34.227"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 865933536
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:34.246] [info] [logos] Module loaded: modules_state
+RemoteTransportConnection: Connecting to registry: "local:logos_modules_state_da9831274ca1" at "07:17:34.247"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_modules_state_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:34.247"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Logos Core started successfully!
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:34.247"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "capability_module" at "07:17:34.247"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866203888
+[app:out] RemoteTransportConnection: Requesting object: "modules_state" at "07:17:34.248"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "modules_state"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866334112
+[2026-12-23 07:17:34.248] [info] [logos] Pushed module snapshot to modules_state
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866222720
+Restricted package_manager to core, package_manager_ui_backend
+Restricted package_downloader to core, package_manager_ui_backend
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:34.257"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866332128
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:34.281] [info] [logos] Module loaded: package_manager
+R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_package_manager_da9831274ca1" at "07:17:34.282"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:34.286"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+package_manager module loaded by default.
+Currently loaded modules:
+  - "package_manager"
+  - "modules_state"
+  - "capability_module"
+Total modules: 3
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_package_manager_da9831274ca1" at "07:17:34.294"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_package_manager_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:34.295"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "package_manager" at "07:17:34.295"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "package_manager"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866491072
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866334624
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866627296
+[app:out] MainUIBackend: reachability from "networkmanager"
+MainUIBackend created
+[app:out] Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 20: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 23: invalid constant used : monospace
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 42: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 43: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 46: invalid constant used : sans-serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 68: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 69: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 72: invalid constant used : serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 88: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 89: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 92: invalid constant used : emoji
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 108: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 109: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 112: invalid constant used : math
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 120: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 121: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 124: invalid constant used : system-ui
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 132: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 133: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 136: invalid constant used : cursive
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 144: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 145: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 148: invalid constant used : fantasy
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 156: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 157: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 160: invalid constant used : ui-sans-serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 168: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 169: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 172: invalid constant used : ui-serif
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 180: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 181: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 184: invalid constant used : ui-monospace
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 192: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 193: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 196: invalid constant used : ui-rounded
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 204: invalid attribute 'xsi:nil'
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 205: invalid constant used : 
+Fontconfig warning: "/etc/fonts/conf.d/48-guessfamily.conf", line 208: invalid constant used : fangsong
+Fontconfig warning: "/etc/fonts/conf.d/48-spacing.conf", line 14: invalid constant used : monospace
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 10: invalid constant used : serif
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 18: invalid constant used : sans-serif
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 26: invalid constant used : monospace
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 34: invalid constant used : emoji
+Fontconfig warning: "/etc/fonts/conf.d/49-sansserif.conf", line 42: invalid constant used : math
+[app:out] qrc:/qt/qml/Basecamp/AppManager/Basecamp/AppManager/AppManagerPanelHeader.qml:47:13: QML LogosTabBar: Binding loop detected for property "implicitWidth":
+qrc:/qt-project.org/imports/QtQuick/Controls/Basic/TabBar.qml:10:5
+[app:out] M[app:out] ainContainer created
+System tray is not available on this system
+This plugin does not support propagateSizeHints()
+[app:out] [[app:out] QmlInspector] Inspector server listening on port 37612
+[app:out] ShortcutBridge: bound 1 QML shortcut(s) on pane QQuickWidget
+[app:out] L[app:out] oading UI module: "ferrata_bridge_ui"
+[app:out] Loading core dependencies for "ferrata_bridge_ui" : QList()
+[app:out] Loading optional dependency for "ferrata_bridge_ui" : "ferrata_bridge_module"
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "07:17:35.634"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 866663440
+[app:out] [[app:out] LogosObject] Destroying RemoteLogosObject 0
+Inspector connected.
+[app:out] [QmlInspector] Client connected from "::1"
+[QmlInspector] Client disconnected
+[app:out] [2026-12-23 07:17:35.858] [info] [logos] Module loaded: ferrata_bridge_module
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_da9831274ca1" at "07:17:35.860"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:35.861"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:35.861"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 894373872
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] logos.basecamp.sandbox: Sandbox configured for plugin=ferrata_bridge_ui: install="/nix/store/9axpk3ndf96wg6gh7d7sqrmmvakhws9d-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui" entry="/nix/store/9axpk3ndf96wg6gh7d7sqrmmvakhws9d-logos-ferrata_bridge_ui-module-install/plugins/ferrata_bridge_ui/qml" appLibDir=/nix/store/49ad2a80zwbvywz9qxibwnmsbivnsds1-logos-basecamp-0.0.0-dev/lib untrustedRoots=2
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 879920448
+[app:out] logos.qmlbridge: DEPRECATED: ferrata_bridge_ui calls logos core from QML (logos.callModuleAsync). Move the call into a backend module ("backend": "module" in metadata.json); QML access to logos core is removed in the next breaking release.
+RemoteTransportConnection: Connecting to registry: "local:logos_ferrata_bridge_module_da9831274ca1" at "07:17:36.049"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_bridge_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:36.050"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+[app:out] MainContainer: Added plugin dock to WorkspaceArea: "Ferrata Bridge" (module: "ferrata_bridge_ui" )
+Successfully loaded UI module: "ferrata_bridge_ui"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 900967968
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:36.130"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 901035360
+[app:out] [2026-12-23 07:17:36.133] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] RemoteTransportConnection: Requesting object: "ferrata_bridge_module" at "07:17:36.134"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "ferrata_bridge_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 900968800
+
+Running 20 test(s)...
+
+[app:out] [QmlInspector] Client connected from "::1"
+  [32m✓[0m Basecamp opens the mini-app
+[app:out] M[app:out] ainContainer: Active section index changed to 3
+[app:out] ShortcutBridge: bound 2 QML shortcut(s) on pane QQuickWidget
+[app:out] Loading core module: "keystore_module"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:40.895"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 915641232
+[app:out] [[app:out] LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:40.943] [info] [logos] Module loaded: keystore_module
+RemoteTransportConnection: Connecting to registry: "local:logos_keystore_module_da9831274ca1" at "07:17:40.943"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_keystore_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:40.944"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Successfully loaded core module: "keystore_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 913311264
+[app:out] L[app:out] oading core module: "signer_manager_module"
+[app:out] [[app:out] 2026-12-23 07:17:43.352] [info] [logos] Optional dependency 'keycard_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-23 07:17:43.352] [info] [logos] Optional dependency 'keycard_shell_module' of 'signer_manager_module' is not installed; loading without it
+[2026-12-23 07:17:43.352] [info] [logos] Optional dependency 'qr_signer_module' of 'signer_manager_module' is not installed; loading without it
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:43.355"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 915962528
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:43.422] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 07:17:43.428] [info] [logos] Module loaded: signer_manager_module
+RemoteTransportConnection: Connecting to registry: "local:logos_signer_manager_module_da9831274ca1" at "07:17:43.429"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_signer_manager_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:43.429"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Successfully loaded core module: "signer_manager_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 910343888
+[2026-12-23 07:17:43.432] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] Loading core module: "eth_rpc_module"
+[2026-12-23 07:17:45.830] [info] [logos] Optional dependency 'verified_proxy_module' of 'eth_rpc_module' is not installed; loading without it
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:45.838"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 915957392
+[[app:out] LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:45.882] [info] [logos] Module loaded: eth_rpc_module
+RemoteTransportConnection: Connecting to registry: "local:logos_eth_rpc_module_da9831274ca1" at "07:17:45.883"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_eth_rpc_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:45.883"
+R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Successfully loaded core module: "eth_rpc_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 898237872
+[app:out] [2026-12-23 07:17:47.172] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"signer_accounts_changed"' still not reachable after 3759 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 07:17:47.172] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"sign_progress"' still not reachable after 3759 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 07:17:47.172] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"signer_accounts_changed"' still not reachable after 3759 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 07:17:47.172] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"sign_progress"' still not reachable after 3759 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 07:17:47.172] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"signer_accounts_changed"' still not reachable after 3759 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[2026-12-23 07:17:47.172] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"sign_progress"' still not reachable after 3759 ms -- subscription is DEFERRED, not lost; it will arm when the module appears. Is the module loaded?
+[app:out] L[app:out] oading core module: "fee_module"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:48.346"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 916242576
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:48.415] [info] [logos] Module loaded: fee_module
+RemoteTransportConnection: Connecting to registry: "local:logos_fee_module_da9831274ca1" at "07:17:48.416"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_fee_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:48.416"
+[app:out] RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Successfully loaded core module: "fee_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 910664560
+[app:out] Loading core module: "tx_sender_module"
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "07:17:50.828"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 916061792
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:50.862] [info] [logos] Module loaded: tx_sender_module
+RemoteTransportConnection: Connecting to registry: "local:logos_tx_sender_module_da9831274ca1" at "07:17:50.863"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_tx_sender_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:50.863"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Successfully loaded core module: "tx_sender_module"
+[2026-12-23 07:17:50.864] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 874221424
+[app:out] [2026-12-23 07:17:50.876] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_shell_module_da9831274ca1" -- request for "keycard_shell_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[app:out] [2026-12-23 07:17:51.971] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_shell_module"
+[app:out] [2026-12-23 07:17:51.975] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_keycard_module_da9831274ca1" -- request for "keycard_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[app:out] [2026-12-23 07:17:53.070] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "keycard_module"
+[app:out] [2026-12-23 07:17:53.074] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: no listener at "local:logos_qr_signer_module_da9831274ca1" -- request for "qr_signer_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[app:out] Loading core module: "evm_keystore_cli"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:53.367"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 916219376
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [[app:out] 2026-12-23 07:17:53.438] [info] [logos] Module loaded: evm_keystore_cli
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_evm_keystore_cli_da9831274ca1" at "07:17:53.439"
+[app:out] RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_evm_keystore_cli_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:53.439"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+S[app:out] uccessfully loaded core module: "evm_keystore_cli"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 916205344
+[app:out] [2026-12-23 07:17:54.170] [warning] [logos] [signer_manager_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "qr_signer_module"
+[app:out] Loading core module: "lez_core"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:55.900"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 916550256
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:17:55.995] [info] [logos] Module loaded: lez_core
+RemoteTransportConnection: Connecting to registry: "local:logos_lez_core_da9831274ca1" at "07:17:55.996"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_lez_core_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:55.996"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Successfully loaded core module: "lez_core"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 881280272
+[app:out] Loading core module: "ferrata_relayer_module"
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:17:58.381"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 912177280
+[app:out] [[app:out] LogosObject] Destroying RemoteLogosObject 0
+[app:out] [[app:out] 2026-12-23 07:17:58.452] [info] [logos] Module loaded: ferrata_relayer_module
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_ferrata_relayer_module_da9831274ca1" at "07:17:58.453"
+[app:out] R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_relayer_module_da9831274[app:out] c[app:out] a1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:17:58.457"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+Successfully loaded core module: "ferrata_relayer_module"
+[app:out] [LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 916776592
+[app:out] R[app:out] efreshing UI modules
+[app:out] L[app:out] oading UI module: "evm_signer_ui"
+[app:out] L[app:out] oading core dependencies for "evm_signer_ui" : QList("signer_manager_module")
+[app:out] Loading optional dependency for "evm_signer_ui" : "token_list_module"
+[2026-12-23 07:18:04.495] [warning] [logos] Module not found in known modules: token_list_module
+[2026-12-23 07:18:04.495] [warning] [logos] Missing dependencies detected: token_list_module
+[2026-12-23 07:18:04.495] [warning] [logos] Cannot resolve dependencies for: token_list_module
+Optional dependency "token_list_module" for "evm_signer_ui" is unavailable; continuing without it
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "07:18:04.497"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 916879680
+[app:out] [[app:out] LogosObject] Destroying RemoteLogosObject 0
+[app:out] D[app:out] EPRECATED: evm_signer_ui runs its backend in ui-host. Add "backend": "module" to its metadata.json to run the same .rep backend[app:out]  [app:out] as a core module; ui-host will be removed in the next breaking release.
+[app:out] [2026-12-23 07:18:04.559] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] logos.basecamp.sandbox: Sandbox configured for plugin=evm_signer_ui: install="<modules-root>/plugins/evm_signer_ui" entry="<modules-root>/plugins/evm_signer_ui/qml" appLibDir=/nix/store/49ad2a80zwbvywz9qxibwnmsbivnsds1-logos-basecamp-0.0.0-dev/lib untrustedRoots=2
+[app:out] logos.basecamp.sandbox: Redirected Logos.Controls probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/qml/Logos/Controls/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Controls probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/Logos/Controls/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Theme probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/qml/Logos/Theme/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Theme probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/Logos/Theme/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Icons probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/qml/Logos/Icons/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+logos.basecamp.sandbox: Redirected Logos.Icons probe away from plugin tree "<modules-root>/plugins/evm_signer_ui/Logos/Icons/qmldir" [plugin=evm_signer_ui]: shared Logos.* modules resolve from the vetted design-system dir.
+[app:out] MainContainer: Added plugin dock to WorkspaceArea: "Signer" (module: "evm_signer_ui" )
+[app:out] MainContainer: Active section index changed to 0
+[app:out] Successfully loaded UI module: "evm_signer_ui"
+[app:out] App launcher clicked: "evm_signer_ui"
+[app:out] A[app:out] pp launcher clicked: "ferrata_bridge_ui"
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_keystore_module_da9831274ca1" at "07:18:08.841"
+[app:out] R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_keystore_module_da9831274ca1"
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:18:08.844"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "keystore_module" at "07:18:08.847"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "keystore_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 921511664
+RemoteTransportConnection: Requesting object: "capability_module" at "07:18:08.848"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 872850688
+[app:out] [2026-12-23 07:18:08.849] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_signer_manager_module_da9831274ca1" at "07:18:08.894"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_signer_manager_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:18:08.899"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "signer_manager_module" at "07:18:08.899"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "signer_manager_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 872905936
+[app:out] RemoteTransportConnection: Requesting object: "capability_module" at "07:18:08.901"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 929338176
+[app:out] [2026-12-23 07:18:08.907] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_eth_rpc_module_da9831274ca1" at "07:18:08.943"
+[app:out] RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_eth_rpc_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:18:08.947"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "eth_rpc_module" at "07:18:08.947"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "eth_rpc_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 917327664
+R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "07:18:08.949"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 917310000
+[app:out] [[app:out] [[2026-12-23 07:18:08.951] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+LogosObject] Destroying RemoteLogosObject 0
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_fee_module_da9831274ca1" at "07:18:08.995"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_fee_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:18:08.996"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "fee_module" at "07:18:08.996"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "fee_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 871189488
+RemoteTransportConnection: Requesting object: "capability_module" at "07:18:08.996"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 917338896
+[app:out] [2026-12-23 07:18:08.998] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] RemoteTransportConnection: Connecting to registry: "local:logos_tx_sender_module_da9831274ca1" at "07:18:09.036"
+[app:out] RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_tx_sender_module_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:18:09.037"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "tx_sender_module" at "07:18:09.037"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "tx_sender_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 930042848
+RemoteTransportConnection: Requesting object: "capability_module" at "07:18:09.039"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 929815312
+[app:out] [2026-12-23 07:18:09.043] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_evm_keystore_cli_da9831274ca1" at "07:18:09.078"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_evm_keystore_cli_da9831274ca1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:18:09.082"
+RemoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+RemoteTransportConnection: Requesting object: "evm_keystore_cli" at "07:18:09.082"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "evm_keystore_cli"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 930239600
+RemoteTransportConnection: Requesting object: "capability_module" at "07:18:09.084"
+[LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 930111056
+[app:out] [2026-12-23 07:18:09.084] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] R[app:out] emoteTransportConnection: Connecting to registry: "local:logos_ferrata_relayer_module_da9831274ca1" at "07:18:09.124"
+R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_ferrata_relayer_module_da9831274[app:out] c[app:out] a1"
+RemoteTransportConnection: Connecting to registry: "local:logos_capability_module_da9831274ca1" at "07:18:09.129"
+R[app:out] emoteTransportConnection: Registry connect attempt started (no peer contact yet): "local:logos_capability_module_da9831274ca1"
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "ferrata_relayer_module" at "07:18:09.129"
+[app:out] [[app:out] LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "ferrata_relayer_module"
+[app:out] [[app:out] LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 930323696
+[app:out] R[app:out] emoteTransportConnection: Requesting object: "capability_module" at "07:18:09.134"
+[app:out] [LogosObject] RemoteTransportConnection: returning RemoteLogosObject for: "capability_module"
+[LogosObject] Created RemoteLogosObject wrapping QRemoteObjectReplica 930317376
+[app:out] [2026-12-23 07:18:09.141] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+  [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[app:out] [2026-12-23 07:18:09.430] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+  [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module
+[app:out] [2026-12-23 07:18:10.049] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 07:18:10.061] [info] [logos] [lez_core] [ffi] Null wallet handle
+[2026-12-23 07:18:10.061] [info] [logos] [lez_core] get_sequencer_addr: wallet_ffi returned null
+[app:out] [2026-12-23 07:18:10.833] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+  [32m✓[0m the session: the module at the chains, the relayer module started
+[app:out] [2026-12-23 07:18:12.104] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.106] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.108] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.110] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.111] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-23 07:18:12.112] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.113] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.117] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.119] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:12.120] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:13.178] [out] [lez_core] Syncing to block 42. Blocks to sync: 42
+[app:out] [2026-12-23 07:18:14.324] [out] [lez_core] Synced to block 42 in 1.146209728s
+[app:out] [2026-12-23 07:18:14.823] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.831] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.840] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.845] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.851] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.857] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.859] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.864] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.870] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.876] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:14.956] [out] [lez_core] Syncing to block 43. Blocks to sync: 1
+[app:out] [2026-12-23 07:18:14.988] [out] [lez_core] Synced to block 43 in 31.83475ms
+  [32m✓[0m connect: the account and both sides' balances
+[app:out] [2026-12-23 07:18:18.004] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:18.007] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:18.198] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:18.200] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m registry before the operator's first import
+[app:out] [2026-12-23 07:18:22.707] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 07:18:22.718] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 07:18:22.731] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 07:18:22.742] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] App launcher clicked: "evm_signer_ui"
+[app:out] A[app:out] pp launcher clicked: "ferrata_bridge_ui"
+[app:out] [2026-12-23 07:18:31.803] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:18:31.805] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:18:31.806] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:31.809] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:31.810] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:18:31.811] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:31.816] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:31.817] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:31.818] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:31.818] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:31.985] [out] [lez_core] Syncing to block 48. Blocks to sync: 5
+[app:out] [2026-12-23 07:18:32.097] [out] [lez_core] Synced to block 48 in 112.701481ms
+[app:out] [2026-12-23 07:18:32.987] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:32.991] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:32.994] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:32.998] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:33.007] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:33.011] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:33.015] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:33.019] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:33.022] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:18:33.025] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:33.083] [out] [lez_core] Syncing to block 49. Blocks to sync: 1
+[app:out] [2026-12-23 07:18:33.110] [out] [lez_core] Synced to block 49 in 26.963779ms
+  [32m✓[0m deposit: private, approved in evm_signer_ui
+[app:out] [2026-12-23 07:18:36.175] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:18:36.179] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:18:36.182] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.186] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.189] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.193] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.195] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.196] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.197] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.200] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:18:36.251] [out] [lez_core] Syncing to block 50. Blocks to sync: 1
+[app:out] [2026-12-23 07:18:36.276] [out] [lez_core] Synced to block 50 in 25.157801ms
+  [32m✓[0m positions before the import (recovery from the seed)
+[app:out] [2026-12-23 07:18:46.678] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"signer_accounts_changed"' still pending after 63265 ms. Still retrying; this is the last message about it.
+[2026-12-23 07:18:46.678] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_shell_module"::"sign_progress"' still pending after 63265 ms. Still retrying; this is the last message about it.
+[2026-12-23 07:18:46.678] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"signer_accounts_changed"' still pending after 63264 ms. Still retrying; this is the last message about it.
+[2026-12-23 07:18:46.678] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keycard_module"::"sign_progress"' still pending after 63264 ms. Still retrying; this is the last message about it.
+[2026-12-23 07:18:46.678] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"signer_accounts_changed"' still pending after 63264 ms. Still retrying; this is the last message about it.
+[2026-12-23 07:18:46.678] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"qr_signer_module"::"sign_progress"' still pending after 63264 ms. Still retrying; this is the last message about it.
+[app:out] [2026-12-23 07:24:01.455] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m the operator's import and the fee for the private account (not the user's steps)
+[app:out] [2026-12-23 07:24:03.127] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:03.135] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:03.136] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:03.138] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:03.142] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:03.144] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:03.145] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:03.149] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:07.165] [out] [lez_core] Syncing to block 160. Blocks to sync: 110
+[app:out] [2026-12-23 07:24:10.148] [out] [lez_core] Synced to block 160 in 2.9834307s
+[app:out] [2026-12-23 07:24:13.866] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:24:13.875] [out] [lez_core] Syncing to block 162. Blocks to sync: 2
+[app:out] [2026-12-23 07:24:14.087] [out] [lez_core] Synced to block 162 in 209.597969ms
+[app:out] [2026-12-23 07:33:51.242] [out] [lez_core] Syncing to block 355. Blocks to sync: 193
+[app:out] [2026-12-23 07:33:56.438] [out] [lez_core] Synced to block 355 in 5.197272584s
+[app:out] [2026-12-23 07:33:58.934] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:58.937] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:58.940] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:58.944] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:58.946] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:58.949] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:58.953] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:58.957] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:59.186] [out] [lez_core] Syncing to block 357. Blocks to sync: 2
+[app:out] [2026-12-23 07:33:59.256] [out] [lez_core] Synced to block 357 in 69.161967ms
+[app:out] [2026-12-23 07:33:59.641] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:59.641] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:33:59.642] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [[app:out] 2026-12-23 07:33:59.643] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:59.646] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:59.648] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:59.649] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:59.650] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:33:59.696] [out] [lez_core] Syncing to block 358. Blocks to sync: 1
+[app:out] [2026-12-23 07:33:59.720] [out] [lez_core] Synced to block 358 in 24.150071ms
+[app:out] [2026-12-23 07:34:01.701] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:34:01.703] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:34:01.705] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:34:01.710] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:34:01.713] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:34:01.718] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:34:01.723] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:34:01.728] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m the private claim, once its random delay has passed (proven by lez_core)
+[app:out] [2026-12-23 07:34:04.975] [out] [lez_core] Syncing to block 359. Blocks to sync: 1
+[app:out] [2026-12-23 07:34:05.002] [out] [lez_core] Synced to block 359 in 26.133327ms
+[app:out] [2026-12-23 07:42:38.846] [out] [lez_core] Syncing to block 531. Blocks to sync: 172
+[app:out] [2026-12-23 07:42:44.178] [out] [lez_core] Synced to block 531 in 5.332532506s
+[app:out] [2026-12-23 07:42:47.042] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.053] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.061] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.067] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.072] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.092] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.100] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.105] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:42:47.793] [out] [lez_core] Syncing to block 534. Blocks to sync: 3
+[2026-12-23 07:42:47.919] [out] [lez_core] Synced to block 534 in 124.299194ms
+  [32m✓[0m the private burn to a fresh address (proven by lez_core)
+  [32m✓[0m the checkpoint's input and its real proof started (the operator's prover)
+[app:out] [2026-12-23 07:44:18.016] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] App launcher clicked: "evm_signer_ui"
+[app:out] [2026-12-23 07:44:26.090] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] App launcher clicked: "ferrata_bridge_ui"
+[app:out] [2026-12-23 07:44:27.939] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] A[app:out] pp launcher clicked: "evm_signer_ui"
+[app:out] App launcher clicked: "ferrata_bridge_ui"
+[app:out] [2026-12-23 07:44:39.933] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:44:40.765] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui
+[app:out] [2026-12-23 07:44:44.669] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:44:52.106] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:44:55.129] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:44:57.286] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet
+[app:out] [2026-12-23 07:44:59.103] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:45:14.124] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:45:31.731] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:45:45.191] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:45:49.216] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+  [32m✓[0m admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)
+[app:out] [2026-12-23 07:50:28.210] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] App launcher clicked: "evm_signer_ui"
+[app:out] A[app:out] pp launcher clicked: "ferrata_bridge_ui"
+[app:out] A[app:out] pp launcher clicked: "evm_signer_ui"
+[app:out] App launcher clicked: "ferrata_bridge_ui"
+  [32m✓[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+[app:out] [2026-12-23 07:50:44.103] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-23 07:50:44.103] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:50:44.106] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-23 07:50:44.106] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:50:44.108] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:50:44.111] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:50:44.113] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:50:44.114] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[app:out] [2026-12-23 07:50:48.482] [out] [lez_core] Syncing to block 694. Blocks to sync: 160
+[app:out] [2026-12-23 07:50:52.750] [out] [lez_core] Synced to block 694 in 4.261140706s
+[app:out] [2026-12-23 07:50:55.519] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[app:out] [2026-12-23 07:52:55.203] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 07:52:55.203] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 07:52:55.203] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[app:out] [2026-12-23 07:52:55.214] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 07:52:55.215] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 07:52:56.949] [info] [logos] [ferrata_relayer_module] [90m06:52:56[0m DBG constraint system loaded [36mtook=[0m1679.445831
+[app:out] [2026-12-23 07:53:05.716] [info] [logos] [ferrata_relayer_module] [90m06:53:05[0m DBG proving key loaded [36mtook=[0m8769.35836
+[app:out] [2026-12-23 07:53:06.341] [info] [logos] [ferrata_relayer_module] [90m06:53:06[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 07:53:06.768] [info] [logos] [ferrata_relayer_module] [90m06:53:06[0m DBG witness data loaded [36mtook=[0m1053.591505
+[app:out] [2026-12-23 07:53:07.240] [info] [logos] [ferrata_relayer_module] [90m06:53:07[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m471.210719
+[app:out] [2026-12-23 07:53:25.904] [info] [logos] [ferrata_relayer_module] [90m06:53:25[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m18659.051329
+[app:out] [2026-12-23 07:53:26.988] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 07:53:26.988] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [[app:out] 2026-12-23 07:53:27.404] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 33 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [QmlInspector] Client connected from "::ffff:127.0.0.1"
+[app:out] [QmlInspector] Client disconnected
+[app:out] [2026-12-23 07:54:54.175] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 07:54:54.175] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 07:54:54.175] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 07:54:54.175] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 07:54:54.175] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 07:54:55.711] [info] [logos] [ferrata_relayer_module] [90m06:54:55[0m DBG constraint system loaded [36mtook=[0m1464.255456
+[app:out] [2026-12-23 07:55:00.473] [info] [logos] [ferrata_relayer_module] [90m06:55:00[0m DBG proving key loaded [36mtook=[0m4762.218632
+[app:out] [2026-12-23 07:55:01.203] [info] [logos] [ferrata_relayer_module] [90m06:55:01[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 07:55:01.682] [info] [logos] [ferrata_relayer_module] [90m06:55:01[0m DBG witness data loaded [36mtook=[0m1209.66795
+[app:out] [2026-12-23 07:55:02.189] [info] [logos] [ferrata_relayer_module] [90m06:55:02[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m507.422395
+[app:out] [2026-12-23 07:55:21.819] [info] [logos] [ferrata_relayer_module] [90m06:55:21[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m19623.092413
+[app:out] [2026-12-23 07:55:23.235] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 07:55:23.235] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 07:55:23.662] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 30 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 07:56:48.692] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 07:56:48.692] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 07:56:48.692] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 07:56:48.692] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 07:56:48.692] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 07:56:49.923] [info] [logos] [ferrata_relayer_module] [90m06:56:49[0m DBG constraint system loaded [36mtook=[0m1212.088749
+[app:out] [2026-12-23 07:56:54.390] [info] [logos] [ferrata_relayer_module] [90m06:56:54[0m DBG proving key loaded [36mtook=[0m4465.66922
+[app:out] [2026-12-23 07:56:55.053] [info] [logos] [ferrata_relayer_module] [90m06:56:55[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 07:56:55.641] [info] [logos] [ferrata_relayer_module] [90m06:56:55[0m DBG witness data loaded [36mtook=[0m1250.623783
+[app:out] [2026-12-23 07:56:56.220] [info] [logos] [ferrata_relayer_module] [90m06:56:56[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m576.164007
+[app:out] [2026-12-23 07:57:15.770] [info] [logos] [ferrata_relayer_module] [90m06:57:15[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m19551.681092
+[app:out] [2026-12-23 07:57:16.669] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 07:57:16.669] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 07:57:17.079] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 29 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 07:58:40.811] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 07:58:40.811] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 07:58:40.811] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 07:58:40.811] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 07:58:40.811] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 07:58:42.181] [info] [logos] [ferrata_relayer_module] [90m06:58:42[0m DBG constraint system loaded [36mtook=[0m1332.941328
+[app:out] [2026-12-23 07:58:47.625] [info] [logos] [ferrata_relayer_module] [90m06:58:47[0m DBG proving key loaded [36mtook=[0m5440.502236
+[app:out] [2026-12-23 07:58:48.237] [info] [logos] [ferrata_relayer_module] [90m06:58:48[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 07:58:48.712] [info] [logos] [ferrata_relayer_module] [90m06:58:48[0m DBG witness data loaded [36mtook=[0m1089.518527
+[app:out] [2026-12-23 07:58:49.275] [info] [logos] [ferrata_relayer_module] [90m06:58:49[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m561.681399
+[app:out] [2026-12-23 07:59:08.524] [info] [logos] [ferrata_relayer_module] [90m06:59:08[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m19246.07814
+[app:out] [2026-12-23 07:59:09.404] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 07:59:09.404] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 07:59:09.815] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 29 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 08:00:32.723] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 08:00:32.723] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 08:00:32.723] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 08:00:32.723] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 08:00:32.723] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:00:34.139] [info] [logos] [ferrata_relayer_module] [90m07:00:34[0m DBG constraint system loaded [36mtook=[0m1421.67311
+[app:out] [2026-12-23 08:00:39.106] [info] [logos] [ferrata_relayer_module] [90m07:00:39[0m DBG proving key loaded [36mtook=[0m4966.871237
+[app:out] [2026-12-23 08:00:39.853] [info] [logos] [ferrata_relayer_module] [90m07:00:39[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 08:00:40.227] [info] [logos] [ferrata_relayer_module] [90m07:00:40[0m DBG witness data loaded [36mtook=[0m1122.058353
+[app:out] [2026-12-23 08:00:40.678] [info] [logos] [ferrata_relayer_module] [90m07:00:40[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m449.367985
+[app:out] [2026-12-23 08:00:59.221] [info] [logos] [ferrata_relayer_module] [90m07:00:59[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m18541.714419
+[app:out] [2026-12-23 08:01:00.064] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 08:01:00.064] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 08:01:02.896] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 30 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 08:02:19.996] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 08:02:19.996] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 08:02:19.996] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 08:02:19.996] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 08:02:19.996] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:02:21.394] [info] [logos] [ferrata_relayer_module] [90m07:02:21[0m DBG constraint system loaded [36mtook=[0m1386.171901
+[app:out] [2026-12-23 08:02:24.968] [info] [logos] [ferrata_relayer_module] [90m07:02:24[0m DBG proving key loaded [36mtook=[0m3576.619299
+[app:out] [2026-12-23 08:02:25.674] [info] [logos] [ferrata_relayer_module] [90m07:02:25[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 08:02:26.146] [info] [logos] [ferrata_relayer_module] [90m07:02:26[0m DBG witness data loaded [36mtook=[0m1172.201449
+[app:out] [2026-12-23 08:02:26.621] [info] [logos] [ferrata_relayer_module] [90m07:02:26[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m442.159739
+[app:out] [2026-12-23 08:02:45.046] [info] [logos] [ferrata_relayer_module] [90m07:02:45[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m18459.317416
+[app:out] [2026-12-23 08:02:45.739] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 08:02:45.739] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 08:02:46.126] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 27 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [[app:out] QmlInspector] Client connected from "::ffff:127.0.0.1"
+[app:out] [QmlInspector] Client disconnected
+[app:out] [2026-12-23 08:04:03.959] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 08:04:03.959] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 08:04:03.959] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 08:04:03.959] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 08:04:03.959] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:04:05.495] [info] [logos] [ferrata_relayer_module] [90m07:04:05[0m DBG constraint system loaded [36mtook=[0m1537.44004
+[app:out] [2026-12-23 08:04:09.249] [info] [logos] [ferrata_relayer_module] [90m07:04:09[0m DBG proving key loaded [36mtook=[0m3763.088324
+[app:out] [2026-12-23 08:04:09.887] [info] [logos] [ferrata_relayer_module] [90m07:04:09[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 08:04:10.260] [info] [logos] [ferrata_relayer_module] [90m07:04:10[0m DBG witness data loaded [36mtook=[0m1011.499189
+[app:out] [2026-12-23 08:04:10.811] [info] [logos] [ferrata_relayer_module] [90m07:04:10[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m550.316706
+[app:out] [2026-12-23 08:04:29.066] [info] [logos] [ferrata_relayer_module] [90m07:04:29[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m18253.119137
+[app:out] [2026-12-23 08:04:29.828] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 08:04:29.828] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 08:04:30.194] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 27 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 08:05:48.635] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[app:out] [2026-12-23 08:05:48.635] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 08:05:48.635] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 08:05:48.635] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 08:05:48.635] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:05:49.910] [info] [logos] [ferrata_relayer_module] [90m07:05:49[0m DBG constraint system loaded [36mtook=[0m1271.782212
+[app:out] [2026-12-23 08:05:54.050] [info] [logos] [ferrata_relayer_module] [90m07:05:54[0m DBG proving key loaded [36mtook=[0m4138.593357
+[app:out] [2026-12-23 08:05:54.689] [info] [logos] [ferrata_relayer_module] [90m07:05:54[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 08:05:55.047] [info] [logos] [ferrata_relayer_module] [90m07:05:55[0m DBG witness data loaded [36mtook=[0m996.616807
+[app:out] [2026-12-23 08:05:55.522] [info] [logos] [ferrata_relayer_module] [90m07:05:55[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m473.320743
+[app:out] [2026-12-23 08:06:16.185] [info] [logos] [ferrata_relayer_module] [90m07:06:16[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m20655.7917
+[app:out] [2026-12-23 08:06:17.374] [info] [logos] [ferrata_relayer_module] + wait
+[app:out] [2026-12-23 08:06:17.376] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [[app:out] 2026-12-23 08:06:17.754] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 29 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 08:07:37.030] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 08:07:37.030] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 08:07:37.030] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 08:07:37.030] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 08:07:37.030] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:07:38.124] [info] [logos] [ferrata_relayer_module] [90m07:07:38[0m DBG constraint system loaded [36mtook=[0m1082.405128
+[app:out] [2026-12-23 08:07:42.864] [info] [logos] [ferrata_relayer_module] [90m07:07:42[0m DBG proving key loaded [36mtook=[0m4736.893206
+[app:out] [2026-12-23 08:07:43.544] [info] [logos] [ferrata_relayer_module] [90m07:07:43[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [[app:out] 2026-12-23 08:07:44.016] [info] [logos] [ferrata_relayer_module] [90m07:07:44[0m DBG witness data loaded [36mtook=[0m1154.548393
+[app:out] [2026-12-23 08:07:44.531] [info] [logos] [ferrata_relayer_module] [90m07:07:44[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m509.530543
+[app:out] [2026-12-23 08:08:05.779] [info] [logos] [ferrata_relayer_module] [90m07:08:05[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m21248.657182
+[app:out] [2026-12-23 08:08:06.903] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 08:08:06.903] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 08:08:07.274] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 31 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 08:09:28.273] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 08:09:28.273] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 08:09:28.273] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[app:out] [[app:out] 2026-12-23 08:09:28.280] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[app:out] [[app:out] 2026-12-23 08:09:28.281] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:09:29.864] [info] [logos] [ferrata_relayer_module] [90m07:09:29[0m DBG constraint system loaded [36mtook=[0m1553.463174
+[app:out] [2026-12-23 08:09:34.041] [info] [logos] [ferrata_relayer_module] [90m07:09:34[0m DBG proving key loaded [36mtook=[0m4175.619203
+[app:out] [2026-12-23 08:09:34.564] [info] [logos] [ferrata_relayer_module] [90m07:09:34[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 08:09:35.096] [info] [logos] [ferrata_relayer_module] [90m07:09:35[0m DBG witness data loaded [36mtook=[0m1054.285862
+[app:out] [2026-12-23 08:09:35.654] [info] [logos] [ferrata_relayer_module] [90m07:09:35[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m558.770287
+[app:out] [2026-12-23 08:09:54.861] [info] [logos] [ferrata_relayer_module] [90m07:09:54[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m19196.54378
+[app:out] [2026-12-23 08:09:56.437] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 08:09:56.437] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 08:09:56.833] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 29 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 08:11:30.548] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 08:11:30.548] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[2026-12-23 08:11:30.548] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 08:11:30.548] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 08:11:30.548] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:11:31.828] [info] [logos] [ferrata_relayer_module] [90m07:11:31[0m DBG constraint system loaded [36mtook=[0m1275.432177
+[app:out] [2026-12-23 08:11:34.514] [info] [logos] [ferrata_relayer_module] [90m07:11:34[0m DBG proving key loaded [36mtook=[0m2688.492522
+[app:out] [[app:out] 2026-12-23 08:11:35.843] [info] [logos] [ferrata_relayer_module] [90m07:11:35[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 08:11:36.410] [info] [logos] [ferrata_relayer_module] [90m07:11:36[0m DBG witness data loaded [36mtook=[0m1899.541329
+[app:out] [2026-12-23 08:11:36.935] [info] [logos] [ferrata_relayer_module] [90m07:11:36[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m523.297196
+[app:out] [2026-12-23 08:11:56.615] [info] [logos] [ferrata_relayer_module] [90m07:11:56[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m19678.893966
+[app:out] [2026-12-23 08:11:57.549] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 08:11:57.549] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 08:11:58.115] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 29 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] [2026-12-23 08:13:24.757] [info] [logos] [ferrata_relayer_module] + WITNESS_FILE=/tmp/output.wtns
+[2026-12-23 08:13:24.757] [info] [logos] [ferrata_relayer_module] + ulimit -s 16384
+[app:out] [2026-12-23 08:13:24.757] [info] [logos] [ferrata_relayer_module] + mkfifo /tmp/output.wtns
+[2026-12-23 08:13:24.757] [info] [logos] [ferrata_relayer_module] + prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
+[2026-12-23 08:13:24.757] [info] [logos] [ferrata_relayer_module] + stark_verify /mnt/input.json /tmp/output.wtns
+[app:out] [2026-12-23 08:13:26.024] [info] [logos] [ferrata_relayer_module] [90m07:13:26[0m DBG constraint system loaded [36mtook=[0m1278.171314
+[app:out] [2026-12-23 08:13:30.053] [info] [logos] [ferrata_relayer_module] [90m07:13:30[0m DBG proving key loaded [36mtook=[0m4028.438235
+[app:out] [2026-12-23 08:13:30.666] [info] [logos] [ferrata_relayer_module] [90m07:13:30[0m DBG WTNS header [36mnInputs=[0m6257165 [36mnWitnesses=[0m6257165
+[app:out] [2026-12-23 08:13:31.135] [info] [logos] [ferrata_relayer_module] [90m07:13:31[0m DBG witness data loaded [36mtook=[0m1083.138075
+[app:out] [2026-12-23 08:13:31.607] [info] [logos] [ferrata_relayer_module] [90m07:13:31[0m DBG constraint system solver done [36mnbConstraints=[0m6299801 [36mtook=[0m471.643374
+[app:out] [2026-12-23 08:13:50.073] [info] [logos] [ferrata_relayer_module] [90m07:13:50[0m DBG prover done [36macceleration=[0mnone [36mbackend=[0mgroth16 [36mcurve=[0mbn254 [36mnbConstraints=[0m6299801 [36mtook=[0m18464.454277
+[app:out] [2026-12-23 08:13:51.053] [info] [logos] [ferrata_relayer_module] + wait
+[2026-12-23 08:13:51.053] [info] [logos] [ferrata_relayer_module] + rm /tmp/output.wtns
+[app:out] [2026-12-23 08:13:52.681] [info] [logos] [ferrata_relayer_module] wrap.sh: proof.json in 28 s (docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47)
+[app:out] Unloading UI module: "evm_signer_ui"
+[app:out] Successfully unloaded UI module: "evm_signer_ui"
+Unloading UI module: "ferrata_bridge_ui"
+[app:out] Successfully unloaded UI module: "ferrata_bridge_ui"
+MainContainer destroyed
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[app:out] [LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+[QmlInspector] Client disconnected
+[app:out] [2026-12-23 08:15:02.726] [warning] [logos] [ferrata_bridge_module] Warning: RemoteTransportConnection: Timeout waiting for replica: "ferrata_relayer_module"
+[app:out] [2026-12-23 08:15:02.737] [warning] [logos] [ferrata_bridge_module] Warning: LogosAPIConsumer: Failed to acquire plugin/replica for object: "ferrata_relayer_module"
+[app:out] [2026-12-23 08:15:03.065] [warning] [logos] Process did not terminate gracefully, killing: ferrata_relayer_module
+[app:out] [2026-12-23 08:15:03.599] [warning] [logos] [tx_sender_module] Warning: LogosAPIConsumer: '"eth_rpc_module"::"chain_config_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-12-23 08:15:03.599] [warning] [logos] [tx_sender_module] Warning: LogosAPIConsumer: '"eth_rpc_module"::"verified_proxy_mode_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[app:out] [2026-12-23 08:15:03.684] [warning] [logos] [tx_sender_module] Warning: LogosAPIConsumer: '"signer_manager_module"::"wallets_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-12-23 08:15:03.684] [warning] [logos] [tx_sender_module] Warning: LogosAPIConsumer: '"signer_manager_module"::"wallets_locked"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-12-23 08:15:03.684] [warning] [logos] [tx_sender_module] Warning: LogosAPIConsumer: '"signer_manager_module"::"accounts_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[app:out] [2026-12-23 08:15:03.701] [warning] [logos] [keystore_module] Warning: LogosAPIConsumer: '"signer_manager_module"::"wallets_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-12-23 08:15:03.701] [warning] [logos] [keystore_module] Warning: LogosAPIConsumer: '"signer_manager_module"::"wallets_locked"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[app:err] [LogosObject] Destroying RemoteLogosObject 0
+[app:err] [LogosObject] Destroying RemoteLogosObject 0
+[LogosObject] Destroying RemoteLogosObject 0
+Terminated                 timeout "${LOGOS_TEST_TIMEOUT:-120}" /nix/store/r4557ald6zn4dzmvgh8na9vwnwzgrjgc-nodejs-22.19.0/bin/node "$t" --ci /nix/store/vdwrrx2pq7j3wznydr06zz0vw3dnam23-logos-basecamp-dev-launch --verbose
