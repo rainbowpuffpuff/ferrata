@@ -1,0 +1,47 @@
+{
+  "chainTime": 1797998260,
+  "dryRun": false,
+  "ethVia": {
+    "chainId": 11155111,
+    "method": "raw_rpc",
+    "module": "eth_rpc_module",
+    "path": "logos"
+  },
+  "foundingCommittee": null,
+  "isFreezeAuthority": false,
+  "isWatcher": true,
+  "kind": "started",
+  "level": "info",
+  "lezVia": [
+    {
+      "keySets": "http://127.0.0.1:19640/channel/0x0101010101010101010101010101010101010101010101010101010101010101 (the Logos Blockchain node's HTTP API)",
+      "module": "lez_core",
+      "node": "own-node",
+      "path": "logos",
+      "reads": "getLastFinalizedBlockId (the node's tip), getBlocks and getBlockById (bedrock_status)"
+    }
+  ],
+  "me": "0x06eade0944beb512f81b36d613a9f4a72be27ade",
+  "nextBlock": 12395106,
+  "nodes": [
+    "lez_core:own-node"
+  ],
+  "pendingKnown": 0,
+  "policy": {
+    "bLagGrace": 300,
+    "deltaG": 7200,
+    "margin": 120,
+    "rule": "B",
+    "turnSeconds": 0
+  },
+  "resumed": false,
+  "rule": "B",
+  "sendVia": {
+    "fallback": false,
+    "from": "0x06eade0944beb512f81b36d613a9f4a72be27ade",
+    "module": "tx_sender_module",
+    "path": "logos"
+  },
+  "ts": 1797995514,
+  "vault": "0x196e0e0e39f271e1cad250217bcd5d144140df2a"
+}

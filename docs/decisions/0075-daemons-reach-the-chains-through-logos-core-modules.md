@@ -1,7 +1,7 @@
 # ADR 0075: In Logos Core, the daemons reach LEZ through `lez_core` and Ethereum through `eth_rpc_module`
 
 - **Date:** 22–23 December 2026
-- **Status:** accepted; built and tested with stand-in module calls; run on 23 December 2026 in a headless Logos Core beside a local LEZ v0.4.1 zone: the relayer and the monitor with an anvil fork of Sepolia (run 13, steps A–E), the attestor with the rule (B) guest in the executor (attestor run 2, steps F–K) (`e2e/runs/logoscore-daemons-v041/`, EVIDENCE row 355)
+- **Status:** accepted; built and tested with stand-in module calls; run on 23 December 2026 in a headless Logos Core beside a local LEZ v0.4.1 zone: the relayer and the monitor with an anvil fork of Sepolia (steps A–E: run 13, and run 14 with the modules built after the merge), the attestor with the rule (B) guest in the executor (attestor run 2, steps F–K) (`e2e/runs/logoscore-daemons-v041/`, EVIDENCE row 355)
 - **Requirements:** RFP-022 U.3
 
 ## Context

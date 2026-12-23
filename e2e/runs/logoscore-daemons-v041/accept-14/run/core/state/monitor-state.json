@@ -1,0 +1,128 @@
+{
+  "vault": "0x196e0e0e39f271e1cad250217bcd5d144140df2a",
+  "nextBlock": 12395112,
+  "candidates": {
+    "0x0a58f4f5559c7a7a955bde2f7bc6295c3cc6e5db0e00cf02a7a0b5461cc1c9f1": {
+      "candidate": {
+        "newState": "0x0a58f4f5559c7a7a955bde2f7bc6295c3cc6e5db0e00cf02a7a0b5461cc1c9f1",
+        "parentState": "0x8a897c0d8b8703fcad7a41884b41155ebe2c5dd9a5b78c339d172a10a85294b1",
+        "burnRoot": "0x20530aa09f4842ee362fbea415ccd3d228ad7a94d887a40c6035ca92e8e14867",
+        "burnCount": 0,
+        "importedLeafCount": 0,
+        "sunset": false,
+        "deltaAtSubmit": 3600,
+        "tipId": 94,
+        "tipHash": "0x5d260e32977b31f988d16f8df3f27171f7fc388725c0086278be9c8a40c85468",
+        "n": 1,
+        "t": 1,
+        "submittedAt": 1797998279
+      },
+      "status": "cancelledByUs",
+      "verdict": {
+        "verdict": "cancel",
+        "reason": {
+          "kind": "tipConflict",
+          "node": "own-node",
+          "tipId": 94,
+          "finalHash": "0xea6b2545111ee43787b0b82e472d11d7671c4606a520e156fee0dc0f27a07073"
+        }
+      },
+      "read": {
+        "block": 12395109,
+        "onchain": null,
+        "finalState": "0x8a897c0d8b8703fcad7a41884b41155ebe2c5dd9a5b78c339d172a10a85294b1",
+        "terminal": "gone",
+        "passes": 3
+      },
+      "submittedLog": [
+        12395107,
+        0
+      ],
+      "firstSeenAt": 1797998279,
+      "cancelTx": "0x41306b00da6cd7c9a716fb30a8749747562d6d972bfba38bee6ed74c3ba9f875",
+      "cancelledAt": 1797998283,
+      "cancelledBlock": 12395108
+    },
+    "0x928c69205387b925eecba95daf998c797b0baf4fadfcc7927d3c7d4f141a4a19": {
+      "candidate": {
+        "newState": "0x928c69205387b925eecba95daf998c797b0baf4fadfcc7927d3c7d4f141a4a19",
+        "parentState": "0x8a897c0d8b8703fcad7a41884b41155ebe2c5dd9a5b78c339d172a10a85294b1",
+        "burnRoot": "0xb70465f1725035eeba7e273c29742dabf03f05a89a2c31710ca51501aa759298",
+        "burnCount": 0,
+        "importedLeafCount": 0,
+        "sunset": false,
+        "deltaAtSubmit": 3600,
+        "tipId": 95,
+        "tipHash": "0xc076ca8f8c0e335ff3e5927562705cadedd994e3b39a5b7195a34a8c30891bfc",
+        "n": 1,
+        "t": 1,
+        "submittedAt": 1797998284
+      },
+      "status": "gone",
+      "verdict": {
+        "verdict": "pass"
+      },
+      "read": {
+        "block": 12395109,
+        "onchain": {
+          "submittedAt": 1797998284,
+          "deltaAtSubmit": 3600,
+          "tipId": 95,
+          "tipHash": "0xc076ca8f8c0e335ff3e5927562705cadedd994e3b39a5b7195a34a8c30891bfc",
+          "t": 1,
+          "journalDigest": "0xb754e12e5548e7c4e6c1d10ccf73d6e5a5274851b392816d85a49e7b635957e6",
+          "prover": "0x000000000000000000000000000000005e9de907"
+        },
+        "finalState": "0x8a897c0d8b8703fcad7a41884b41155ebe2c5dd9a5b78c339d172a10a85294b1",
+        "terminal": null,
+        "passes": 3
+      },
+      "submittedLog": [
+        12395109,
+        0
+      ],
+      "firstSeenAt": 1797998284,
+      "cancelTx": null,
+      "cancelledAt": null,
+      "cancelledBlock": null
+    }
+  },
+  "cancelEvents": {
+    "0x0a58f4f5559c7a7a955bde2f7bc6295c3cc6e5db0e00cf02a7a0b5461cc1c9f1": {
+      "0x41306b00da6cd7c9a716fb30a8749747562d6d972bfba38bee6ed74c3ba9f875": 12395108
+    }
+  },
+  "finalized": {
+    "0": "ok"
+  },
+  "toAudit": {},
+  "finalizedBy": {
+    "0": {
+      "newState": "0x928c69205387b925eecba95daf998c797b0baf4fadfcc7927d3c7d4f141a4a19",
+      "parentState": "0x8a897c0d8b8703fcad7a41884b41155ebe2c5dd9a5b78c339d172a10a85294b1",
+      "burnRoot": "0xb70465f1725035eeba7e273c29742dabf03f05a89a2c31710ca51501aa759298",
+      "burnCount": 0,
+      "importedLeafCount": 0,
+      "sunset": false,
+      "deltaAtSubmit": 0,
+      "tipId": 95,
+      "tipHash": "0xc076ca8f8c0e335ff3e5927562705cadedd994e3b39a5b7195a34a8c30891bfc",
+      "n": 1,
+      "t": 1,
+      "submittedAt": 0
+    }
+  },
+  "revokedAt": {},
+  "alerted": [
+    "pass:0x928c69205387b925eecba95daf998c797b0baf4fadfcc7927d3c7d4f141a4a19:1797998284"
+  ],
+  "undelivered": {},
+  "alertSeq": 2,
+  "inflight": {},
+  "pauseWanted": null,
+  "pauseLanded": null,
+  "finalHeight": 108,
+  "finalHeightSince": 1798001905,
+  "pausedAt": null,
+  "polls": 16
+}

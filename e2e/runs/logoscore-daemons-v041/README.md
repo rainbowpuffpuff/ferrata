@@ -1,9 +1,11 @@
 # Ferrata's daemons in one headless Logos Core, LEZ through `lez_core`, Ethereum through `eth_rpc_module` (RFP-022 U.3)
 
-Two acceptance runs on this machine, 23 December 2026, with nothing sent to any public network:
+Three acceptance runs on this machine, 23 December 2026, with nothing sent to any public network:
 
 - [`accept-13/`](accept-13/): `ferrata_relayer_module` and `ferrata_monitor_module` (steps A to E), by
   [`run.sh`](run.sh);
+- [`accept-14/`](accept-14/): the same steps after the merge of the public branch, with modules built from this tree
+  and `run.sh` as committed;
 - [`attestor-2/`](attestor-2/): `ferrata_attestor_module` (steps F to K), by [`attestor.sh`](attestor.sh).
 
 Each run starts one headless Logos Core (`logosctl daemon`, the CLI at `modules/scripts/check.sh`'s pin) beside a LEZ
@@ -88,7 +90,39 @@ Finality settings in this run: the relayer's `--confirmations 1` (Ethereum) and 
 blocks it keeps; `safe` and `finalized` are the others); the monitor's view counts a LEZ block final when `lez_core`
 reports it `Finalized`.
 
-### Runs 1 to 12
+## Run 14: A to E again, after the merge
+
+Run 13's modules were built from `dea0a4bc` and its `run.sh` called each daemon's `custody` twice. The merge of the
+public branch (`b454f689`) brought `be29181a`, whose `custody` waits for the keystore's enrolment itself, and
+`db955dcd`'s founding-committee rule for `monitor`; `run.sh` now calls `custody` once (`e0c67394`). Run 14 is the
+same run with both modules built from `aeec2713` (`ferrata_relayer_module` `19af9eb9…`, `ferrata_monitor_module`
+`8e8c27b9…`) and the committed `run.sh` (its sha256 `3bf563a0…` in [`accept-14/versions.txt`](accept-14/versions.txt),
+the tree `a9166ba1` with no modified tracked file), from 03:03:17Z to 03:13:38Z. All 26 steps of
+[`accept-14/run/steps.tsv`](accept-14/run/steps.tsv) passed:
+
+- one `custody` call per daemon: `signer_manager_module.unlock` 1 each;
+- **A:** the root import (leaf count 1, root `0x748ef2a8…b6ca` under the record of the fork's block 12,393,594, LEZ tx
+  `9ff31f93…c7e5`), a 19 s step;
+- **B:** `checkpoint-needed` with 1 burn; the checkpoint (36 zone transactions in 30 blocks, journal equal to the
+  native one) submitted and finalised (`finalizeAttested` tx `0xede2e09f…`); the release (tx `0xbc189a9c…`,
+  1,000,000,000,000,000 wei; the fresh address holds 997,000,000,000,000 wei);
+- **C:** tip 94 with hash `0x5d260e32…` against the zone's `0xea6b2545…` cancelled at once (`tipConflict`, tx
+  `0x41306b00…`); tip 95 with the zone's hash passed and was finalised;
+- **D:** the relayer stopped after 37 rounds and the monitor after 8 polls, nothing in flight; started again, neither
+  repeated any work; the relayer's scan record at the stop was at block 103, and its last round kept blocks to 111
+  reading 2 blocks, `rescanned` null;
+- **E:** the relayer asked `lez_core` 155 times (`getBlocks` 89, `getLastFinalizedBlockId` 52, `get_account_public` 8,
+  `getStatus` 2, `get_sequencer_addr` 2, `send_generic_public_transaction` 1, `poll_transaction_status` 1),
+  `eth_rpc_module.raw_rpc` 1,264 times and `tx_sender_module.send` 4 times; the monitor asked `lez_core` 75 times
+  (`getBlockById` 31, `getBlocks` 28, `getLastFinalizedBlockId` 16), `raw_rpc` 75 times and `send` once. In 1,286
+  samples of each module host ([`accept-14/run/core-sockets-summary.json`](accept-14/run/core-sockets-summary.json)) the
+  relayer's and the monitor's held no TCP or UDP socket, `lez_core`'s held 127.0.0.1:19640 and :19641,
+  `eth_rpc_module`'s :19644.
+
+After the run, a `grep -F -f` of the keystore's password file over `accept-14/` and `attestor-2/` found nothing (the
+run's own check covers the key files, the seed and the LEZ wallet's password).
+
+## Runs 1 to 12 of `run.sh`
 
 Kept outside the repository (`$W/out/u3/failed-accept-N/`); each failure was fixed in these scripts or the modules:
 2 (the zone's head rewound when `seq0` posted the channel's configuration: `zone.sh` waits for it), 3 and 5

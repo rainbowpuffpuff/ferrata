@@ -61,8 +61,8 @@ monitor module's process holds one, to the operator's Logos Blockchain node's HT
 ([ADR 0075](../decisions/0075-daemons-reach-the-chains-through-logos-core-modules.md)).
 
 Every command below is one that [`e2e/runs/logoscore-daemons-v041/run.sh`](../../e2e/runs/logoscore-daemons-v041/README.md)
-ran on 23 December 2026 (run 13), on a local LEZ v0.4.1 zone with its own Logos Blockchain node and an anvil fork of
-Sepolia (EVIDENCE row 355). The run's `calls.jsonl` records each call with its answer. `logosctl` stands for `logosctl
+ran on 23 December 2026 (runs 13 and 14; run 14 with this tree's modules), on a local LEZ v0.4.1 zone with its own
+Logos Blockchain node and an anvil fork of Sepolia (EVIDENCE row 355). The run's `calls.jsonl` records each call with its answer. `logosctl` stands for `logosctl
 --config-dir CORE`, where CORE is the Logos Core directory; KEYS is a directory only the operator reads.
 
 **Install.**
@@ -129,7 +129,7 @@ imported key with the signer manager in a thread of its own and seals its wallet
 before the keystore can name the account. `custody` then asks again, for up to 20 s, while the answer is that the
 account is not there yet (`unknown_account`, or no signer offering it); any other refusal is its answer at once.
 Modules built before that change (commit be29181a; run 13's were) answered `"verdict":"refused"` at step `unlock` with
-`unknown_account` instead, and a second call unlocked the key.
+`unknown_account` instead, and a second call unlocked the key; run 14's modules unlocked each key at the first call.
 
 **Run.** Each module's `start` takes the binary's arguments.
 
