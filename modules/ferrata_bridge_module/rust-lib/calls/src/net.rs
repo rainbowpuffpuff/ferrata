@@ -395,6 +395,7 @@ impl Lez {
     fn exchange(&self, method: &str, params: Value) -> Result<(u16, String), String> {
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
         for attempt in 0..5u32 {
+            pace(&self.url);
             crate::outcalls::count(crate::outcalls::LEZ_RPC, method);
             let (status, text, retry) = post(&self.url, &body, TIMEOUT)?;
             if matches!(status, 429 | 502 | 503) && attempt < 4 {
@@ -1413,6 +1414,25 @@ fn notes_in(bytes: &[u8], tags: &[Vec<u8>]) -> Vec<bw::Note> {
     out
 }
 
+/// At most two requests a second to a LEZ RPC that is not on this machine (a shared public testnet asks for no more),
+/// across every thread of the module: each waits for its turn.
+const PUBLIC_RPC_GAP: Duration = Duration::from_millis(500);
+static LAST_PUBLIC_RPC: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn pace(url: &str) {
+    if is_loopback(url) {
+        return;
+    }
+    let mut last = LAST_PUBLIC_RPC.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(t) = *last {
+        let since = t.elapsed();
+        if since < PUBLIC_RPC_GAP {
+            std::thread::sleep(PUBLIC_RPC_GAP - since);
+        }
+    }
+    *last = Some(Instant::now());
+}
+
 fn is_loopback(url: &str) -> bool {
     let rest = url.split("://").nth(1).unwrap_or("");
     let host = host_of(rest.split('/').next().unwrap_or(""));
@@ -2255,6 +2275,22 @@ pub(crate) mod tests {
     /// A Freeze, Pause or Tick timed by a Gloas-layout record carries its execution block's RLP header, rebuilt here
     /// from an `eth_getBlockByHash` answer and checked against the recorded hash: a mainnet block of 9 Nov 2026 (the
     /// header fields of crates/ferrata-spectests/fixtures/mainnet-e2e-2026-11-09/block_26371634.json).
+    /// A LEZ RPC that is not on this machine gets at most two requests a second from the module; a local one is not
+    /// held back.
+    #[test]
+    fn a_public_lez_rpc_gets_at_most_two_requests_a_second() {
+        let t0 = Instant::now();
+        for _ in 0..3 {
+            pace("https://lez.example");
+        }
+        assert!(t0.elapsed() >= Duration::from_millis(1000), "{:?}", t0.elapsed());
+        let t1 = Instant::now();
+        for _ in 0..3 {
+            pace("http://127.0.0.1:9");
+        }
+        assert!(t1.elapsed() < Duration::from_millis(100), "{:?}", t1.elapsed());
+    }
+
     #[test]
     fn a_block_header_is_rebuilt_to_the_hash_a_record_binds() {
         let block: Value = serde_json::from_str(BLOCK_26371634).unwrap();
