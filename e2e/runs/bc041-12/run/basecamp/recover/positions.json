@@ -1,0 +1,32 @@
+{
+  "burns": [
+    {
+      "amount": "1000000000000000",
+      "burn_index": 0,
+      "i": 0,
+      "nullifier": "0x869aefb4fa974fc4c24c1b8225d05b54270cae65ff8a818ae5eb89b9a240044f",
+      "recipient": "0x1653bbfe0ee0c2c1d859a237726f5cf405cf0691",
+      "released": true
+    }
+  ],
+  "deposits": [
+    {
+      "account": 0,
+      "amount": "1000000000000000",
+      "depositor": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+      "dest": "0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85",
+      "j": 0,
+      "kind": "private",
+      "leaf_index": 0,
+      "nullifier": "0xcd6efdc213344cb4703558dba09755f76699b31837e3c6f271bad16311b1adad",
+      "state": "claimed"
+    }
+  ],
+  "holdings": [],
+  "how": "ferrata_bridge_module recover over the whole deposit list (checked against depositRoot by the chain service) and the zone's applied calls: no per-item query",
+  "imported_roots": [
+    1
+  ],
+  "next_burn_counter": 1,
+  "vault_deposits": 1
+}

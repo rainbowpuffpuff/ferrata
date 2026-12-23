@@ -1,0 +1,152 @@
+{
+  "args": [
+    "--eth-rpc",
+    "http://127.0.0.1:13145",
+    "--vault",
+    "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+    "--chain-id",
+    "11155111",
+    "--from-block",
+    "12394867",
+    "--state",
+    "<work>/relayer-state",
+    "--send-via",
+    "logos",
+    "--from",
+    "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "--approval-timeout",
+    "3600",
+    "--confirmations",
+    "1",
+    "--wrap-command",
+    "<repo>/e2e/basecamp041/wrap.sh",
+    "run",
+    "--inbox",
+    "<work>/relayer-inbox",
+    "--poll-secs",
+    "5"
+  ],
+  "error": null,
+  "events": [
+    {
+      "chainId": 11155111,
+      "configId": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+      "confirmations": 1,
+      "event": "start",
+      "finalState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+      "gasDrops": false,
+      "importEvery": 3600,
+      "importRoots": false,
+      "maxGas": 1000000,
+      "profitMarginBps": null,
+      "relayer": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+      "sendVia": {
+        "fallback": false,
+        "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+        "module": "tx_sender_module",
+        "path": "logos"
+      },
+      "t": 1798011666,
+      "tokenWeiPerUnit": {},
+      "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+      "zone": null
+    },
+    {
+      "event": "job-done",
+      "job": "checkpoint.json",
+      "result": {
+        "burnCount": 1,
+        "burnRoot": "0x0cd614c46c6426feeeb0ab781d453ae386298a5778ee6c01d9f0ca4911902ba3",
+        "gasUsed": 384242,
+        "kind": "candidate",
+        "newState": "0x881b7e3219ec88f83fd526da948ee5af8c84fa4c7d03bb40d948430bf522dd13",
+        "tx": "0xc2ad39469975ae501f2c893ba92a7d0ed68196c944579c2dba9b9e74b0551924",
+        "via": {
+          "millisToBroadcast": 2771,
+          "module": "tx_sender_module",
+          "path": "logos",
+          "requestId": "snd_smh_d3042ad2d7618861e86ef0587e96f4504",
+          "statusPolls": 14
+        }
+      },
+      "t": 1798013369
+    },
+    {
+      "event": "candidate-waiting",
+      "newState": "0x881b7e3219ec88f83fd526da948ee5af8c84fa4c7d03bb40d948430bf522dd13",
+      "now": 1798012405,
+      "readyAt": 1798016005,
+      "t": 1798013370
+    },
+    {
+      "event": "candidate-waiting",
+      "newState": "0x881b7e3219ec88f83fd526da948ee5af8c84fa4c7d03bb40d948430bf522dd13",
+      "now": 1798012405,
+      "readyAt": 1798016005,
+      "t": 1798013375
+    },
+    {
+      "burnCount": 1,
+      "burnRoot": "0x0cd614c46c6426feeeb0ab781d453ae386298a5778ee6c01d9f0ca4911902ba3",
+      "event": "finalized",
+      "gasUsed": 225509,
+      "newState": "0x881b7e3219ec88f83fd526da948ee5af8c84fa4c7d03bb40d948430bf522dd13",
+      "t": 1798013382,
+      "tx": "0x73ee0a4e930192ddfe7c28da7cac606c26b74f4c7807cdfc35e0de67c9f9dad9",
+      "via": {
+        "millisToBroadcast": 2616,
+        "module": "tx_sender_module",
+        "path": "logos",
+        "requestId": "snd_smh_ef29d843519b080e82da5e1d0b87b7055",
+        "statusPolls": 13
+      }
+    },
+    {
+      "event": "job-done",
+      "job": "release-869aefb4fa974fc4.json",
+      "result": {
+        "gasUsed": 477398,
+        "kind": "release",
+        "nullifier": "0x869aefb4fa974fc4c24c1b8225d05b54270cae65ff8a818ae5eb89b9a240044f",
+        "paid": "2000000000000",
+        "paidTo": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+        "recipient": "0x1653bbfe0ee0c2c1d859a237726f5cf405cf0691",
+        "relayFee": "2000000000000",
+        "token": "0x0000000000000000000000000000000000000000",
+        "tx": "0xeb350e04d4ce81deff1c5bfdd7ccf3b160b046bbc5de9dee7de26d669438ec9d",
+        "via": {
+          "millisToBroadcast": 2970,
+          "module": "tx_sender_module",
+          "path": "logos",
+          "requestId": "snd_smh_e44a5a2ba27b7d83404d3b63cd8195226",
+          "statusPolls": 15
+        },
+        "wrapSecs": 102.361798974,
+        "wrapped": true
+      },
+      "t": 1798013543
+    },
+    {
+      "amount": "1000000000000",
+      "event": "fees-collected",
+      "gasUsed": 48235,
+      "t": 1798013550,
+      "token": "0x0000000000000000000000000000000000000000",
+      "tx": "0x1db5f48ddfa984ac02ad5de909a891c04f5fad9aed049bcf78e6852fded49c88",
+      "via": {
+        "millisToBroadcast": 6979,
+        "module": "tx_sender_module",
+        "path": "logos",
+        "requestId": "snd_smh_65b6247c7630a1e0492ba5654841db927",
+        "statusPolls": 34
+      }
+    }
+  ],
+  "events_from": 0,
+  "events_total": 7,
+  "exit": null,
+  "running": true,
+  "started_at": 1798011666,
+  "stopped_at": null,
+  "verdict": "ok"
+}

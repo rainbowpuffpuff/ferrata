@@ -1,0 +1,25 @@
+  [32m✓[0m Basecamp opens the mini-app
+  [32m✓[0m every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)
+  [32m✓[0m the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module
+  [32m✓[0m the session: the module at the chains, the relayer module started
+  [32m✓[0m connect: the account and both sides' balances
+  [32m✓[0m registry before the operator's first import
+  [32m✓[0m deposit: private, approved in evm_signer_ui
+  [32m✓[0m positions before the import (recovery from the seed)
+  [32m✓[0m the operator's import and the fee for the private account (not the user's steps)
+  [32m✓[0m the private claim, once its random delay has passed (proven by lez_core)
+  [32m✓[0m the private burn to a fresh address (proven by lez_core)
+  [32m✓[0m the checkpoint's input and its real proof started (the operator's prover)
+  [32m✓[0m admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui
+  [32m✓[0m admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet
+  [32m✓[0m admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)
+  [32m✓[0m the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui
+  [32m✓[0m the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui
+  [32m✓[0m positions, registry and privacy after the round trip
+  [32m✓[0m admin: the freeze authority revokes the finalized checkpoint from the admin view, approved in evm_signer_ui
+  [32m✓[0m records: the view's calls, the module's reports, the relayer's lines, the sender's live sends
+  [32m✓[0m a second Basecamp, empty: the mini-app opens
+  [32m✓[0m the modules loaded by the Module Inspector; the session is empty
+  [32m✓[0m the host's setup and the session from the seed
+  [32m✓[0m connect and recover from the seed: the deposit claimed, the burn released
+  [32m✓[0m the registry: caps and utilisation, read again in the second Basecamp

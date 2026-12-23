@@ -1,0 +1,204 @@
+{
+  "open": {
+    "ok": true,
+    "result": {
+      "chain": "http://127.0.0.1:13170/",
+      "chain_id": 11155111,
+      "config_id": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+      "depositor": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+      "module": "ferrata_bridge_module wallet session",
+      "paths_reset": [],
+      "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+      "proofs": "real",
+      "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516"
+    }
+  },
+  "lez": {
+    "ok": true,
+    "result": {
+      "calls": [
+        {
+          "method": "get_sequencer_addr",
+          "ms": 20,
+          "reply": ""
+        },
+        {
+          "method": "open",
+          "ms": 307,
+          "reply": "0"
+        },
+        {
+          "method": "get_sequencer_addr",
+          "ms": 1,
+          "reply": "http://127.0.0.1:13140/"
+        },
+        {
+          "method": "get_current_block_height",
+          "ms": 370,
+          "reply": "42"
+        },
+        {
+          "method": "list_accounts",
+          "ms": 8
+        }
+      ],
+      "plain_path": "the zone's history and Ethereum: the chain service; a send lez_core refuses goes through the chain service",
+      "private_holding": "lez_core.sync_to_block + get_account_private, beside the chain service's wallet",
+      "private_sends": "lez_core.send_generic_private_transaction_with_accounts (executed and proven by LEZ's wallet inside Logos Core)",
+      "program_bin_bytes": 646252,
+      "program_bin_sha256": "0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+      "reads": "every bridge actor state through lez_core.get_account_public, beside the chain service's",
+      "via": "lez_core",
+      "wallet": {
+        "config": "<work>/lezcore-wallet/wallet_config.json",
+        "head": "42",
+        "holds_private_0": true,
+        "password_file": "<work>/user/lez.pass",
+        "private_accounts": 9,
+        "sequencer": "http://127.0.0.1:13140/",
+        "storage": "<work>/lezcore-wallet/storage.json"
+      }
+    }
+  },
+  "relayer_start": {
+    "args": [
+      "--eth-rpc",
+      "http://127.0.0.1:13145",
+      "--vault",
+      "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "--chain-id",
+      "11155111",
+      "--from-block",
+      "12394867",
+      "--state",
+      "<work>/relayer-state",
+      "--send-via",
+      "logos",
+      "--from",
+      "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "--approval-timeout",
+      "3600",
+      "--confirmations",
+      "1",
+      "--wrap-command",
+      "<repo>/e2e/basecamp041/wrap.sh",
+      "run",
+      "--inbox",
+      "<work>/relayer-inbox",
+      "--poll-secs",
+      "5"
+    ],
+    "error": null,
+    "events": [
+      {
+        "chainId": 11155111,
+        "configId": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+        "confirmations": 1,
+        "event": "start",
+        "finalState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+        "gasDrops": false,
+        "importEvery": 3600,
+        "importRoots": false,
+        "maxGas": 1000000,
+        "profitMarginBps": null,
+        "relayer": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+        "sendVia": {
+          "fallback": false,
+          "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+          "module": "tx_sender_module",
+          "path": "logos"
+        },
+        "t": 1798011666,
+        "tokenWeiPerUnit": {},
+        "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+        "zone": null
+      }
+    ],
+    "events_from": 0,
+    "events_total": 1,
+    "exit": null,
+    "running": true,
+    "started_at": 1798011666,
+    "stopped_at": null,
+    "verdict": "started"
+  },
+  "relayer_status": {
+    "args": [
+      "--eth-rpc",
+      "http://127.0.0.1:13145",
+      "--vault",
+      "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "--chain-id",
+      "11155111",
+      "--from-block",
+      "12394867",
+      "--state",
+      "<work>/relayer-state",
+      "--send-via",
+      "logos",
+      "--from",
+      "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "--approval-timeout",
+      "3600",
+      "--confirmations",
+      "1",
+      "--wrap-command",
+      "<repo>/e2e/basecamp041/wrap.sh",
+      "run",
+      "--inbox",
+      "<work>/relayer-inbox",
+      "--poll-secs",
+      "5"
+    ],
+    "error": null,
+    "events": [],
+    "events_from": 1,
+    "events_total": 1,
+    "exit": null,
+    "running": true,
+    "started_at": 1798011666,
+    "stopped_at": null,
+    "verdict": "ok"
+  },
+  "eth": {
+    "ok": true,
+    "result": {
+      "configured": {
+        "admin": "0x000000000000000000000000000000005E9DE901",
+        "chain_id": 11155111,
+        "eth": {
+          "chain_id": 11155111,
+          "via": "eth_rpc_module"
+        },
+        "freeze_authority": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "from_block": 12394867,
+        "relayer": {
+          "address": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+          "inbox": "<work>/relayer-inbox",
+          "module": "ferrata_relayer_module",
+          "release_program": "<tools>/release.bin",
+          "wait_s": 5400
+        },
+        "release_sender": null,
+        "user": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"
+      },
+      "reads": {
+        "calls": 3,
+        "chain_id": 11155111,
+        "routes": [
+          "direct",
+          "direct",
+          "direct"
+        ],
+        "via": "eth_rpc_module"
+      },
+      "release": "proven here and handed to ferrata_relayer_module (its inbox), which wraps it and sends it through tx_sender_module",
+      "seen": {
+        "block": 12394875,
+        "chain_id": 11155111,
+        "deposits": 0
+      },
+      "sends": "tx_sender_module (one approval per send in the Logos signer)"
+    }
+  }
+}

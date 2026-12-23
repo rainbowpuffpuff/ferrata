@@ -1,0 +1,104 @@
+{
+  "open": {
+    "ok": true,
+    "result": {
+      "chain": "http://127.0.0.1:13170/",
+      "chain_id": 11155111,
+      "config_id": "0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90",
+      "depositor": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+      "module": "ferrata_bridge_module wallet session",
+      "paths_reset": [],
+      "program": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+      "proofs": "real",
+      "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516"
+    }
+  },
+  "lez": {
+    "ok": true,
+    "result": {
+      "calls": [
+        {
+          "method": "get_sequencer_addr",
+          "ms": 7,
+          "reply": ""
+        },
+        {
+          "method": "open",
+          "ms": 233,
+          "reply": "0"
+        },
+        {
+          "method": "get_sequencer_addr",
+          "ms": 1,
+          "reply": "http://127.0.0.1:13140/"
+        },
+        {
+          "method": "get_current_block_height",
+          "ms": 11,
+          "reply": "684"
+        },
+        {
+          "method": "list_accounts",
+          "ms": 1
+        }
+      ],
+      "plain_path": "the zone's history and Ethereum: the chain service; a send lez_core refuses goes through the chain service",
+      "private_holding": "lez_core.sync_to_block + get_account_private, beside the chain service's wallet",
+      "private_sends": "lez_core.send_generic_private_transaction_with_accounts (executed and proven by LEZ's wallet inside Logos Core)",
+      "program_bin_bytes": 646252,
+      "program_bin_sha256": "0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+      "reads": "every bridge actor state through lez_core.get_account_public, beside the chain service's",
+      "via": "lez_core",
+      "wallet": {
+        "config": "<work>/lezcore-wallet-2/wallet_config.json",
+        "head": "684",
+        "holds_private_0": true,
+        "password_file": "<work>/user/lez.pass",
+        "private_accounts": 9,
+        "sequencer": "http://127.0.0.1:13140/",
+        "storage": "<work>/lezcore-wallet-2/storage.json"
+      }
+    }
+  },
+  "eth": {
+    "ok": true,
+    "result": {
+      "configured": {
+        "admin": "0x000000000000000000000000000000005E9DE901",
+        "chain_id": 11155111,
+        "eth": {
+          "chain_id": 11155111,
+          "via": "eth_rpc_module"
+        },
+        "freeze_authority": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "from_block": 12394867,
+        "relayer": {
+          "address": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+          "inbox": "<work>/relayer-inbox",
+          "module": "ferrata_relayer_module",
+          "release_program": "<tools>/release.bin",
+          "wait_s": 5400
+        },
+        "release_sender": null,
+        "user": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"
+      },
+      "reads": {
+        "calls": 3,
+        "chain_id": 11155111,
+        "routes": [
+          "direct",
+          "direct",
+          "direct"
+        ],
+        "via": "eth_rpc_module"
+      },
+      "release": "proven here and handed to ferrata_relayer_module (its inbox), which wraps it and sends it through tx_sender_module",
+      "seen": {
+        "block": 12394885,
+        "chain_id": 11155111,
+        "deposits": 1
+      },
+      "sends": "tx_sender_module (one approval per send in the Logos signer)"
+    }
+  }
+}
