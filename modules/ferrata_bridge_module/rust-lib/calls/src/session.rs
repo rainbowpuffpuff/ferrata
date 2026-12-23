@@ -65,10 +65,9 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 /// `freeze_authority` (each held by `keystore_module`; the module holds no key).
 static ETH_PATH: Mutex<Option<Value>> = Mutex::new(None);
 
-/// The network session's registry as last read (the session's chain, when, the reply): a public network's registry
-/// takes many reads (the vault's tokens, caps and fees; the token gates on LEZ, at two requests a second), longer than
-/// Basecamp gives a view's call (20 s). A read the view gave up on still finishes here, and the view's next call within
-/// [`REGISTRY_FRESH`] gets it at once, with its age.
+/// The network session's registry as last read (the session's chain, when, the reply). It takes a public network about ten
+/// requests (the vault's tokens, caps and fees; the tokens' states on LEZ), at two a second; asked for again within
+/// [`REGISTRY_FRESH`], it is given at once, with its age.
 static REGISTRY_LAST: Mutex<Option<(String, Instant, Value)>> = Mutex::new(None);
 const REGISTRY_FRESH: Duration = Duration::from_secs(60);
 
@@ -1282,6 +1281,26 @@ impl Chain {
         Ok(inputs)
     }
 
+    /// [`Chain::lez_inputs`] of each of `tokens`. The network session reads all their states together (net.rs `inputs`).
+    fn lez_inputs_of(&self, tokens: &[[u8; 20]]) -> Result<Vec<Value>, String> {
+        if !self.network() || tokens.is_empty() {
+            return tokens.iter().map(|t| self.lez_inputs(t)).collect();
+        }
+        let all = self.post("module.inputs", json!({ "tokens": tokens.iter().map(|t| hex(t)).collect::<Vec<_>>() }))?;
+        let mut out = Vec::new();
+        for (t, state) in tokens.iter().zip(all["token_states"].as_array().ok_or("module.inputs: token_states")?) {
+            let mut inputs = json!({ "token_state": state });
+            for k in ["program", "config_id", "config_state", "root_state", "leaf_count", "read_by", "lez_only"] {
+                inputs[k] = all[k].clone();
+            }
+            if crate::lez::active() {
+                crate::lez::verify_inputs(&mut inputs, &self.s, None, t)?;
+            }
+            out.push(inputs);
+        }
+        Ok(out)
+    }
+
     /// Sends the module's message. A private one (its first account the wallet's private account) on the
     /// `lez_core` path: executed, proven and sent by LEZ's wallet inside Logos Core, then the block that applied
     /// it read by the chain service (`module.tx`, the plain path's view) beside `lez_core`'s own status. Else, or
@@ -1497,18 +1516,12 @@ impl Chain {
     /// decimals read from the token, and its LEZ side (token(cid, token)'s gate) when the bridge program has one.
     fn registry_logos(&self, e: &Value) -> Result<Value, String> {
         let mut v = self.vault_listing(e)?;
+        let registered = v.registered_tokens()?;
+        let (sides, vault_side) = v.registries(&registered)?;
         let mut tokens = Vec::new();
-        let mut vault_side = Value::Null;
         let (mut lez_config, mut imported_root) = (Value::Null, Value::Null);
-        for t in v.registered_tokens()? {
-            let r = v.registry(&t)?;
-            vault_side = r["vault"].clone();
-            let mut token = r["token"].clone();
-            let (symbol, decimals) = if t == [0u8; 20] { ("ETH".to_string(), 18) } else { v.erc20_meta(&t) };
-            token["symbol"] = json!(symbol);
-            token["decimals"] = json!(decimals);
-            // Read again through lez_core on that path (review: the registry's LEZ side came from the chain service alone).
-            let inputs = self.lez_inputs(&t)?;
+        // The LEZ side is read again through lez_core on that path (review: it came from the chain service alone).
+        for (mut token, inputs) in sides.into_iter().zip(self.lez_inputs_of(&registered)?) {
             let present = |k: &str| inputs[k].as_str().is_some_and(|h| h.len() > 2);
             let mut req = json!({ "bridge_header": self.s["program"] });
             for k in ["token_state", "config_state", "root_state"] {
@@ -3092,6 +3105,65 @@ mod tests {
         assert_eq!(net.sent.lock().unwrap().len(), 1);
         let r = ask(&mut view);
         assert_eq!(r["result"]["to_approve"]["i"], 6, "{r}");
+        view.call("close", &json!({}));
+    }
+
+    /// The registry in a network session: each token's sides on the vault and on LEZ under its own name, in a handful of
+    /// requests (a public RPC is asked twice a second, and a call has fifteen seconds), then from memory.
+    #[test]
+    fn a_network_sessions_registry_takes_a_handful_of_requests() {
+        use crate::evm::tests::{Chain as Ethereum, COIN};
+        use crate::net::tests::{account_holding, ethereum_at, http_stand_in, rpc_answer, token_state};
+        let _s = serial();
+        close();
+        let dep = &crate::net::KNOWN[0];
+        let program = AccountId::new(crate::lezkey::id_from_string(dep.bridge_program).unwrap());
+        let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
+        let vault: [u8; 20] = fixed(&json!(dep.vault), "vault").unwrap();
+        let name = |a: ferrata_wallet::Actor| crate::lezkey::id_string(a.account_id.value());
+        let root = BridgeState::Root(bw::RootState { config_id: cid, evm_chain_id: dep.evm_chain_id, vault, leaf_count: 5, root: [5; 32], record_slot: 1, block_number: 42 });
+        let held: std::collections::HashMap<String, Vec<u8>> = [
+            (name(bw::token_actor(program, &cid, &[0; 20])), token_state(dep, [0; 20], 1_000, 11)),
+            (name(bw::token_actor(program, &cid, &COIN)), token_state(dep, COIN, 2_000, 22)),
+            (name(bw::root_actor(program, &cid, 5)), borsh::to_vec(&root).unwrap()),
+        ]
+        .into();
+        let chain = Ethereum { vault, checkpoints: 3, multicall: true, fails: Vec::new(), asked: Default::default() };
+        let requests = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let log = requests.clone();
+        let url = http_stand_in(move |req| {
+            log.lock().unwrap().push(req.get(0).unwrap_or(req)["method"].as_str().unwrap_or("").to_string());
+            (200, rpc_answer(req, &|method, p| match method {
+                "getAccount" => account_holding(held.get(p[0].as_str().unwrap())),
+                "getLastBlockId" => json!(0),
+                m if m.starts_with("eth_") => chain.answer(m, p),
+                _ => Value::Null,
+            }))
+        });
+        SKIP_CHECKS.store(true, Ordering::SeqCst);
+        let mut view = ViewClient::new(VIEW);
+        let (reply, _) = view.open(&json!({ "network": url, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE));
+        SKIP_CHECKS.store(false, Ordering::SeqCst);
+        assert_eq!(v(&reply)["ok"], true, "{reply}");
+        ethereum_at(&url, 1, 1_000);
+        requests.lock().unwrap().clear();
+        let reply = v(&view.call("registry", &json!({})));
+        let r = &reply["result"];
+        let tokens = r["tokens"].as_array().unwrap_or_else(|| panic!("{reply}"));
+        let shown = |k: &str| tokens.iter().map(|t| t[k].clone()).collect::<Vec<_>>();
+        assert_eq!(shown("token"), [json!(ETH), json!(hex(&COIN))]);
+        assert_eq!(shown("symbol"), ["ETH", "COIN"]);
+        assert_eq!(tokens.iter().map(|t| t["denominations"].as_array().unwrap().len()).collect::<Vec<_>>(), [1, 3]);
+        assert_eq!(tokens.iter().map(|t| t["lez"]["known_until_leaf"].clone()).collect::<Vec<_>>(), [11, 22]);
+        assert_eq!((&r["imported_root"]["leaf_count"], &r["vault"]["deposits"]), (&json!(5), &json!(7)));
+        assert!(shown("lez_read_via").iter().all(|w| w["via"] == NETWORK_LEZ_READS), "{r}");
+        let asked = std::mem::take(&mut *requests.lock().unwrap());
+        assert!(asked.len() <= 12, "{} requests, half a second each on a public network: {asked:?}", asked.len());
+        assert_eq!(asked.iter().filter(|m| *m == "getAccount").count(), 2, "{asked:?}");
+        // Asked again: from memory.
+        let again = v(&view.call("registry", &json!({})));
+        assert!(again["result"]["read_s_ago"].is_u64() && again["result"]["tokens"] == r["tokens"], "{again}");
+        assert!(!requests.lock().unwrap().iter().any(|m| m == "eth_call" || m == "getAccount"));
         view.call("close", &json!({}));
     }
 

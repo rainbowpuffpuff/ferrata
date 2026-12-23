@@ -391,7 +391,7 @@ pub(crate) struct Lez {
 
 impl Lez {
     pub(crate) fn call(&self, method: &str, params: Value) -> Result<Value, String> {
-        let (status, text) = self.exchange(method, params)?;
+        let (status, text) = self.exchange(method, 1, &request(1, method, &params).to_string())?;
         if status != 200 {
             return Err(format!("{method}: HTTP {status} from the network's RPC"));
         }
@@ -402,14 +402,37 @@ impl Lez {
         Ok(v["result"].clone())
     }
 
-    /// One JSON-RPC request: on 429/502/503 it waits and tries again, at most four times; the last answer's HTTP
-    /// status and body.
-    fn exchange(&self, method: &str, params: Value) -> Result<(u16, String), String> {
-        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
+    /// `method` for each of `params`, in their order, in one request (a JSON-RPC batch, which LEZ's RPC answers): at two
+    /// requests a second a dozen accounts read one by one would take half of what a call may take. An RPC that does not
+    /// answer all of them so is asked one by one.
+    fn each(&self, method: &str, params: Vec<Value>) -> Result<Vec<Value>, String> {
+        if params.len() > 1 {
+            let batch = Value::Array(params.iter().enumerate().map(|(id, p)| request(id, method, p)).collect());
+            let (status, text) = self.exchange(method, params.len(), &batch.to_string())?;
+            let mut answers = vec![None; params.len()];
+            if let (200, Ok(Value::Array(list))) = (status, serde_json::from_str(&text)) {
+                for a in list.iter().filter(|a| a["error"].is_null()) {
+                    if let Some(place) = a["id"].as_u64().and_then(|id| answers.get_mut(id as usize)) {
+                        *place = a.get("result").cloned();
+                    }
+                }
+            }
+            if let Some(all) = answers.into_iter().collect() {
+                return Ok(all);
+            }
+        }
+        params.into_iter().map(|p| self.call(method, p)).collect()
+    }
+
+    /// One HTTP request, `body` holding `calls` JSON-RPC calls of `method`: on 429/502/503 it waits and tries again, at most
+    /// four times; the last answer's HTTP status and body.
+    fn exchange(&self, method: &str, calls: usize, body: &str) -> Result<(u16, String), String> {
         for attempt in 0..5u32 {
             pace(&self.url);
-            crate::outcalls::count(crate::outcalls::LEZ_RPC, method);
-            let (status, text, retry) = post(&self.url, &body, TIMEOUT)?;
+            for _ in 0..calls {
+                crate::outcalls::count(crate::outcalls::LEZ_RPC, method);
+            }
+            let (status, text, retry) = post(&self.url, body, TIMEOUT)?;
             if matches!(status, 429 | 502 | 503) && attempt < 4 {
                 let wait = Duration::from_millis(retry.map_or(600 * 2u64.pow(attempt), |s| s.saturating_mul(1000)).min(10_000));
                 if budget(Duration::MAX)? < wait + Duration::from_millis(250) {
@@ -439,6 +462,13 @@ impl Lez {
 
     pub(crate) fn state(&self, actor: &WActor) -> Result<Option<Vec<u8>>, String> {
         self.state_of(actor.account_id.value(), actor.program_account_id.value())
+    }
+
+    /// The state of each of `actors`, in their order.
+    fn states(&self, actors: &[WActor]) -> Result<Vec<Option<Vec<u8>>>, String> {
+        let accounts = self.each("getAccount", actors.iter().map(|a| json!([lezkey::id_string(a.account_id.value())])).collect())?;
+        let program = |a: &WActor| lezkey::id_string(a.program_account_id.value());
+        accounts.iter().zip(actors).map(|(account, a)| state_bytes(&account["data"]["actor_states"][program(a)])).collect()
     }
 
     pub(crate) fn balance(&self, id: &[u8; 32]) -> Result<u128, String> {
@@ -473,6 +503,11 @@ impl Lez {
             _ => t["block_id"].as_u64(),
         })
     }
+}
+
+/// One JSON-RPC call.
+fn request(id: usize, method: &str, params: &Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
 }
 
 /// An actor state as the RPC gives it: bytes (each 0..=255) or base64; anything else is refused.
@@ -954,7 +989,7 @@ fn pda_evidence(program: [u8; 32], seed: [u8; 32]) -> Evidence040 {
 /// network is refused before anything is signed.
 fn network_runs_v040(lez: &Lez) -> Result<bool, String> {
     let rpc = &lez.url;
-    let (status, text) = lez.exchange("getSequencerStatus", json!([]))?;
+    let (status, text) = lez.exchange("getSequencerStatus", 1, &request(1, "getSequencerStatus", &json!([])).to_string())?;
     let unknown = |what: String| format!("the LEZ sequencer {rpc} answered getSequencerStatus with {what}: its LEZ version is unknown; refused before anything was signed or sent");
     let reply: Value = serde_json::from_str(&text).map_err(|_| unknown(format!("HTTP {status} and no JSON-RPC reply")))?;
     match reply.pointer("/error/code").and_then(Value::as_i64) {
@@ -974,7 +1009,7 @@ fn network_runs_v040(lez: &Lez) -> Result<bool, String> {
 /// version, and the network is refused before anything is signed.
 fn network_runs_v041(lez: &Lez) -> Result<bool, String> {
     let rpc = &lez.url;
-    let (status, text) = lez.exchange("getZoneId", json!([]))?;
+    let (status, text) = lez.exchange("getZoneId", 1, &request(1, "getZoneId", &json!([])).to_string())?;
     let unknown = |what: String| format!("the LEZ sequencer {rpc} answered getZoneId with {what}: its LEZ version is unknown; refused before anything was signed or sent");
     let reply: Value = serde_json::from_str(&text).map_err(|_| unknown(format!("HTTP {status} and no JSON-RPC reply")))?;
     match reply.pointer("/error/code").and_then(Value::as_i64) {
@@ -1432,9 +1467,10 @@ pub(crate) fn holding(index: u32, token: &[u8; 20]) -> Result<u128, String> {
 
 /// At most two requests a second to each RPC host that is not on this machine: the LEZ RPC (a shared public testnet asks
 /// for no more) and a public Ethereum RPC the module reads over https:// (rpc.rs; one answered a faster registry read
-/// with HTTP 429), across every thread of the module: each waits for its turn.
+/// with HTTP 429), across every thread of the module: each request takes its host's next turn and waits for it, and holds
+/// back no other host's.
 const PUBLIC_RPC_GAP: Duration = Duration::from_millis(500);
-static LAST_PUBLIC_RPC: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
+static NEXT_TURN: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
 
 pub(crate) fn pace(url: &str) {
     if is_loopback(url) {
@@ -1442,17 +1478,21 @@ pub(crate) fn pace(url: &str) {
     }
     let rest = url.split("://").nth(1).unwrap_or("");
     let host = host_of(rest.split('/').next().unwrap_or("")).to_ascii_lowercase();
-    let mut last = LAST_PUBLIC_RPC.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some(since) = last.iter().find(|(h, _)| *h == host).map(|(_, t)| t.elapsed()) {
-        if since < PUBLIC_RPC_GAP {
-            std::thread::sleep(PUBLIC_RPC_GAP - since);
-        }
-    }
     let now = Instant::now();
-    match last.iter_mut().find(|(h, _)| *h == host) {
-        Some(e) => e.1 = now,
-        None => last.push((host, now)),
-    }
+    let turn = {
+        let mut hosts = NEXT_TURN.lock().unwrap_or_else(|p| p.into_inner());
+        let at = match hosts.iter().position(|(h, _)| *h == host) {
+            Some(at) => at,
+            None => {
+                hosts.push((host, now));
+                hosts.len() - 1
+            }
+        };
+        let turn = hosts[at].1.max(now);
+        hosts[at].1 = turn + PUBLIC_RPC_GAP;
+        turn
+    };
+    std::thread::sleep(turn - now);
 }
 
 fn is_loopback(url: &str) -> bool {
@@ -1871,49 +1911,59 @@ fn inputs(params: &Value) -> Result<Value, String> {
     let lez = lez()?;
     let (program, cid, vault, chain_id, eth, from_block) = with(|n| Ok((n.program, n.cid, n.vault, n.chain_id, n.eth.clone(), n.from_block)))?;
     let token: [u8; 20] = if params["token"].is_null() { [0u8; 20] } else { fixed(&params["token"], "token")? };
-    let state_hex = |a: &WActor| -> Result<String, String> { Ok(lez.state(a)?.map_or_else(|| "0x".to_string(), |b| hex(&b))) };
+    // Every state in one request ([`Lez::each`]): the configuration, the token, the newest root the zone can hold (at the
+    // vault's leaf count), and what this call asks for besides.
+    let count = crate::evm::Vault::new(&eth, vault, from_block)?.next_leaf_index(None)?;
+    let list = |key: &str| params[key].as_array().into_iter().flatten();
+    let tokens = list("tokens").map(|t| fixed(t, "a token")).collect::<Result<Vec<[u8; 20]>, _>>()?;
+    let holders = list("public_holders").map(|h| fixed(h, "a public holder")).collect::<Result<Vec<[u8; 32]>, _>>()?;
+    let nullifier = params["nullifier"].as_str().map(|n| fixed::<32>(&json!(n), "nullifier")).transpose()?;
+    let mut actors = vec![bw::config_actor(program, &cid), bw::token_actor(program, &cid, &token), bw::root_actor(program, &cid, count)];
+    actors.extend(tokens.iter().map(|t| bw::token_actor(program, &cid, t)));
+    actors.extend(holders.iter().map(|h| bw::holder_actor(program, &cid, AccountId::new(*h))));
+    actors.extend(nullifier.iter().map(|n| bw::nullifier_actor(program, &cid, chain_id, &vault, n)));
+    let state_hex = |s: Option<Vec<u8>>| s.map_or_else(|| "0x".to_string(), |b| hex(&b));
+    let mut states = lez.states(&actors)?.into_iter();
+    let mut next = || states.next().flatten();
+    let (config_state, token_state, at_count) = (next(), next(), next());
     let mut out = json!({
         "program": hex(program.value()),
         "config_id": hex(&cid),
         "chain_id": chain_id,
         "vault": hex(&vault),
-        "config_state": state_hex(&bw::config_actor(program, &cid))?,
-        "token_state": state_hex(&bw::token_actor(program, &cid, &token))?,
+        "config_state": state_hex(config_state),
+        "token_state": state_hex(token_state),
         "lez_only": true,
-        "read_by": "ferrata_bridge_module (network session), through the network's RPC: the bridge's states one by one; claims and burns from the zone's blocks (getBlockRange), by the checkpoint program's own parser and rule",
+        "read_by": "ferrata_bridge_module (network session), through the network's RPC: the bridge's states by their accounts (getAccount); claims and burns from the zone's blocks (getBlockRange), by the checkpoint program's own parser and rule",
     });
-    // The newest imported root: probed from the vault's leaf count down (at most 64 counts, as the web wallet looks).
-    let count = crate::evm::Vault::new(&eth, vault, from_block)?.next_leaf_index(None)?;
-    let mut imported = Vec::new();
-    let mut newest_root = None;
-    let low = count.saturating_sub(63).max(1);
-    for k in (low..=count).rev() {
-        newest_root = lez.state(&bw::root_actor(program, &cid, k))?;
-        if newest_root.is_some() {
-            imported.push(k);
-            break;
+    if !tokens.is_empty() {
+        out["token_states"] = tokens.iter().map(|_| json!(state_hex(next()))).collect();
+    }
+    if params["public_holders"].is_array() {
+        out["public_holder_states"] = holders.iter().map(|h| json!({ "account": hex(h), "state": state_hex(next()) })).collect();
+    }
+    if nullifier.is_some() {
+        out["nullifier_state"] = json!(state_hex(next()));
+    }
+    // The newest imported root: the one at the vault's leaf count, or the first below it (at most 64 counts, as the web
+    // wallet looks).
+    let mut newest = at_count.filter(|_| count > 0).map(|root| (count, root));
+    let below: Vec<u64> = (count.saturating_sub(63).max(1)..count).rev().collect();
+    for counts in [&below[..below.len().min(7)], &below[below.len().min(7)..]] {
+        if newest.is_none() && !counts.is_empty() {
+            let roots = lez.states(&counts.iter().map(|k| bw::root_actor(program, &cid, *k)).collect::<Vec<_>>())?;
+            newest = counts.iter().zip(roots).find_map(|(k, root)| Some((*k, root?)));
         }
     }
-    out["imported"] = json!(imported);
+    let imported = newest.as_ref().map(|(k, _)| *k);
+    out["imported"] = json!(imported.into_iter().collect::<Vec<_>>());
     out["vault_leaf_count"] = json!(count);
-    if let Some(n) = params["leaf_count"].as_u64().or_else(|| imported.last().copied()) {
+    if let Some(n) = params["leaf_count"].as_u64().or(imported) {
         out["leaf_count"] = json!(n);
-        out["root_state"] = json!(match newest_root {
-            Some(root) if imported.last() == Some(&n) => hex(&root),
-            _ => state_hex(&bw::root_actor(program, &cid, n))?,
-        });
-    }
-    if let Some(nf) = params["nullifier"].as_str() {
-        let nf: Hash = fixed(&json!(nf), "nullifier")?;
-        out["nullifier_state"] = json!(state_hex(&bw::nullifier_actor(program, &cid, chain_id, &vault, &nf))?);
-    }
-    if let Some(holders) = params["public_holders"].as_array() {
-        let mut states = Vec::new();
-        for h in holders {
-            let id: [u8; 32] = fixed(h, "a public holder")?;
-            states.push(json!({ "account": hex(&id), "state": state_hex(&bw::holder_actor(program, &cid, AccountId::new(id)))? }));
-        }
-        out["public_holder_states"] = json!(states);
+        out["root_state"] = json!(state_hex(match newest {
+            Some((k, root)) if k == n => Some(root),
+            _ => lez.state(&bw::root_actor(program, &cid, n))?,
+        }));
     }
     let note_json = |note: &bw::Note| json!({ "r": hex(&note.r), "memo": hex(&note.memo), "mac": hex(&note.mac), "token": hex(&note.token),
                                                "amount": hex(&note.amount), "c_out": hex(&note.c_out) });
@@ -2459,12 +2509,10 @@ pub(crate) fn faucet(index: u32) -> Result<Value, String> {
 /// The LGO balances (LEZ's native token, for fees) of the session's public accounts.
 pub(crate) fn lgo_balances() -> Result<Vec<Value>, String> {
     let lez = lez()?;
-    let ids = with(|n| Ok(n.accounts.iter().map(|a| (a.index, a.id)).collect::<Vec<_>>()))?;
-    let mut out = Vec::new();
-    for (index, id) in ids {
-        out.push(json!({ "index": index, "id": lezkey::id_string(&id), "balance": lez.balance(&id)?.to_string() }));
-    }
-    Ok(out)
+    let ids = with(|n| Ok(n.accounts.iter().map(|a| (a.index, lezkey::id_string(&a.id))).collect::<Vec<_>>()))?;
+    let balances = lez.each("getAccountBalance", ids.iter().map(|(_, id)| json!([id])).collect())?;
+    let shown = |((index, id), balance): (&(u32, String), &Value)| Ok(json!({ "index": index, "id": id, "balance": amount(balance, "getAccountBalance")?.to_string() }));
+    ids.iter().zip(&balances).map(shown).collect()
 }
 
 /// The header fields of an `eth_getBlockByHash` answer in the header's order (`true`: an integer); a block carries a
@@ -2608,8 +2656,8 @@ pub(crate) mod tests {
         assert!(t1.elapsed() < Duration::from_millis(100), "{:?}", t1.elapsed());
     }
 
-    /// Each public host is paced on its own: a second https:// Ethereum RPC host is not held back by the first, and the
-    /// same host again waits its half second.
+    /// Each public host is paced on its own: the same host again waits its half second, and a second https:// Ethereum RPC
+    /// host is not held back while others wait for the first.
     #[test]
     fn a_public_ethereum_rpc_is_paced_per_host() {
         pace("https://eth-a.example/rpc");
@@ -2617,8 +2665,153 @@ pub(crate) mod tests {
         pace("https://eth-a.example/rpc");
         assert!(t0.elapsed() >= Duration::from_millis(400), "{:?}", t0.elapsed());
         let t1 = Instant::now();
+        let waiting: Vec<_> = (0..4).map(|_| std::thread::spawn(|| pace("https://eth-a.example/rpc"))).collect();
+        while NEXT_TURN.lock().unwrap().iter().find(|(h, _)| h == "eth-a.example").unwrap().1 < t1 + Duration::from_millis(1900) {
+            std::thread::sleep(Duration::from_millis(1)); // until all four have a turn, the last of them 1.5 s or more from now
+        }
         pace("https://eth-b.example/rpc");
-        assert!(t1.elapsed() < Duration::from_millis(400), "{:?}", t1.elapsed());
+        assert!(waiting.iter().any(|w| !w.is_finished()), "the other host's turn came only after {:?}", t1.elapsed());
+        for w in waiting {
+            w.join().unwrap();
+        }
+        assert!(t1.elapsed() >= Duration::from_millis(1900), "{:?}", t1.elapsed());
+    }
+
+    /// LEZ's RPC answers several calls in one request; an RPC that does not answer all of them so is asked one by one.
+    #[test]
+    fn several_lez_reads_are_one_request_and_an_rpc_without_batches_is_asked_one_by_one() {
+        // An account's balance is the number it is named by; "9" has none.
+        fn balance(method: &str, p: &Value) -> Value {
+            assert_eq!(method, "getAccountBalance");
+            match p[0].as_str().unwrap() {
+                "9" => json!({ "error": { "code": -32000, "message": "no such account" } }),
+                n => json!(n.parse::<u64>().unwrap()),
+            }
+        }
+        let ask = |how: &'static str, names: &[&str]| {
+            let requests = Arc::new(Mutex::new(Vec::new()));
+            let seen = requests.clone();
+            let url = http_stand_in(move |req| {
+                seen.lock().unwrap().push(req.as_array().map_or(1, Vec::len));
+                let mut answer = rpc_answer(req, &balance);
+                if let Value::Array(list) = &mut answer {
+                    match how {
+                        "in another order" => list.reverse(),
+                        "one left out" => drop(list.pop()),
+                        "one of them twice" => *list.last_mut().unwrap() = list[0].clone(),
+                        "refused" => return (400, json!("no batches here")),
+                        "one error for all" => return (200, json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32005, "message": "Batch requests are not supported" } })),
+                        _ => {}
+                    }
+                }
+                (200, answer)
+            });
+            let answers = Lez { url }.each("getAccountBalance", names.iter().map(|n| json!([n])).collect());
+            let asked = requests.lock().unwrap().clone();
+            (answers.map(|a| a.iter().map(|v| v.as_u64().unwrap()).collect::<Vec<_>>()), asked)
+        };
+        assert_eq!(ask("in another order", &["1", "2", "3"]), (Ok(vec![1, 2, 3]), vec![3]));
+        for how in ["one left out", "one of them twice", "refused", "one error for all"] {
+            assert_eq!(ask(how, &["1", "2", "3"]), (Ok(vec![1, 2, 3]), vec![3, 1, 1, 1]), "{how}");
+        }
+        assert_eq!(ask("as it is", &["4"]), (Ok(vec![4]), vec![1]), "one call is no batch");
+        assert_eq!(ask("as it is", &[]), (Ok(vec![]), vec![]));
+        let (e, asked) = ask("as it is", &["1", "9", "3"]);
+        assert!(e.unwrap_err().contains("no such account"));
+        assert_eq!(asked, [3, 1, 1], "the call that fails is asked by itself, and says why");
+    }
+
+    /// The open session reads Ethereum at `url` from now on, its vault's events from block `from`, those up to `newest`'s
+    /// settled block by its reader.
+    pub(crate) fn ethereum_at(url: &str, from: u64, newest: u64) {
+        with_mut(|n| {
+            n.eth = json!({ "via": "http", "rpc_url": url });
+            n.from_block = from;
+            n.vault_logs = VaultLogs::new(from, newest - VAULT_SETTLED);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    /// What a LEZ sequencer answers for an account of the stand-in's bridge program that holds `state`.
+    pub(crate) fn account_holding(state: Option<&Vec<u8>>) -> Value {
+        json!({ "data": { "actor_states": { KNOWN[0].bridge_program: state } } })
+    }
+
+    /// The states a call needs come in few requests, each under its own name; the newest imported root is the one at the
+    /// vault's leaf count or the first below it.
+    #[test]
+    fn a_calls_lez_states_come_in_few_requests_and_the_newest_root_is_the_nearest_to_the_count() {
+        let _s = crate::jobs::tests::serial();
+        let program = AccountId::new(lezkey::id_from_string(KNOWN[0].bridge_program).unwrap());
+        let cid: Hash = fixed(&json!(KNOWN[0].config_id), "c").unwrap();
+        let vault: [u8; 20] = fixed(&json!(KNOWN[0].vault), "vault").unwrap();
+        let name = |a: WActor| lezkey::id_string(a.account_id.value());
+        // `imported` roots on LEZ, the vault at `count` leaves: what the inputs are, and the calls of each request to LEZ.
+        let read = |imported: &[u64], count: u64, params: Value| {
+            close();
+            let mut held: std::collections::HashMap<String, Vec<u8>> = imported.iter().map(|k| (name(bw::root_actor(program, &cid, *k)), vec![1, *k as u8])).collect();
+            for (actor, state) in [
+                (bw::config_actor(program, &cid), vec![2]),
+                (bw::token_actor(program, &cid, &[0; 20]), vec![3, 0]),
+                (bw::token_actor(program, &cid, &[0xc0; 20]), vec![3, 1]),
+                (bw::holder_actor(program, &cid, AccountId::new([7; 32])), vec![4, 7]),
+                (bw::nullifier_actor(program, &cid, KNOWN[0].evm_chain_id, &vault, &[8; 32]), vec![5, 8]),
+            ] {
+                held.insert(name(actor), state);
+            }
+            let asked = Arc::new(Mutex::new(Vec::new()));
+            let log = asked.clone();
+            let url = http_stand_in(move |req| {
+                let answer = rpc_answer(req, &|method, p| match method {
+                    "getAccount" => account_holding(held.get(p[0].as_str().unwrap())),
+                    "eth_call" => json!(hex(&[[0u8; 24].as_slice(), &count.to_be_bytes()].concat())),
+                    _ => Value::Null,
+                });
+                let first = req.get(0).unwrap_or(req);
+                if first["method"] == "getAccount" {
+                    log.lock().unwrap().push(req.as_array().map_or(1, Vec::len));
+                }
+                (200, answer)
+            });
+            SKIP_CHECKS.store(true, Ordering::SeqCst);
+            let opened = open_sealed(&sealed(json!({ "network": url, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE)).0);
+            SKIP_CHECKS.store(false, Ordering::SeqCst);
+            opened.unwrap();
+            ethereum_at(&url, 1, 1_000);
+            let out = inputs(&params).unwrap();
+            close();
+            let asked = asked.lock().unwrap().clone();
+            (out, asked)
+        };
+        for (imported, count, newest, requests) in [
+            (&[3, 20][..], 20, Some(20u64), vec![3]),
+            (&[3, 15], 20, Some(15), vec![3, 7]),
+            (&[3, 12], 20, Some(12), vec![3, 7, 12]),
+            (&[1], 64, Some(1), vec![3, 7, 56]),
+            (&[1], 65, None, vec![3, 7, 56]),
+            (&[30], 20, None, vec![3, 7, 12]),
+            (&[], 1, None, vec![3]),
+            (&[0], 0, None, vec![3]),
+        ] {
+            let (out, asked) = read(imported, count, json!({}));
+            let what = format!("{imported:?} of {count}");
+            assert_eq!(asked, requests, "{what}");
+            assert_eq!(out["imported"], json!(newest.into_iter().collect::<Vec<_>>()), "{what}");
+            assert_eq!((&out["leaf_count"], &out["vault_leaf_count"]), (&json!(newest), &json!(count)), "{what}");
+            assert_eq!(out["root_state"], json!(newest.map(|k| hex(&[1, k as u8]))), "{what}");
+            assert_eq!((&out["config_state"], &out["token_state"]), (&json!("0x02"), &json!("0x0300")), "{what}");
+            assert!(["token_states", "public_holder_states", "nullifier_state"].iter().all(|k| out[k].is_null()), "{out}");
+        }
+        // Another root than the newest, when a claim asks for its own; and what else a call can ask for.
+        let coin = hex(&[0xc0; 20]);
+        let (out, asked) = read(&[15, 20], 20, json!({ "leaf_count": 15, "token": coin, "tokens": [hex(&[0; 20]), coin, hex(&[0xd0; 20])],
+                                                      "public_holders": [hex(&[6; 32]), hex(&[7; 32])], "nullifier": hex(&[8; 32]) }));
+        assert_eq!(asked, [9, 1]);
+        assert_eq!((&out["leaf_count"], &out["root_state"], &out["imported"]), (&json!(15), &json!("0x010f"), &json!([20])));
+        assert_eq!((&out["token_state"], &out["token_states"]), (&json!("0x0301"), &json!(["0x0300", "0x0301", "0x"])));
+        assert_eq!(out["public_holder_states"], json!([{ "account": hex(&[6; 32]), "state": "0x" }, { "account": hex(&[7; 32]), "state": "0x0407" }]));
+        assert_eq!(out["nullifier_state"], "0x0508");
     }
 
     #[test]
@@ -3000,6 +3193,51 @@ pub(crate) mod tests {
         }
     }
 
+    /// token(cid, `token`) of deployment `dep` on LEZ: one denomination, `amount`, and no limits; every leaf below
+    /// `known_until` under a known fee schedule.
+    pub(crate) fn token_state(dep: &Deployment, token: [u8; 20], amount: u128, known_until: u64) -> Vec<u8> {
+        let unlimited = bw::CapParams { capacity: u128::MAX, refill_per_second: u128::MAX };
+        borsh::to_vec(&BridgeState::Token(bw::TokenState {
+            config_id: fixed(&json!(dep.config_id), "config id").unwrap(),
+            evm_chain_id: dep.evm_chain_id,
+            vault: fixed(&json!(dep.vault), "vault").unwrap(),
+            attestation: AccountId::new([6; 32]),
+            instance_id: [7; 32],
+            entry: bw::TokenEntry {
+                token,
+                lez_definition: [0; 32],
+                decimals: 18,
+                lez_unit: 1,
+                unit_weight: 1,
+                denominations: vec![amount],
+                relay_fees: vec![0],
+            },
+            schedules: vec![bw::FeeSchedule {
+                index: 0,
+                from_leaf: 0,
+                announced_at: 0,
+                effective_at: 0,
+                mint_fees: vec![5],
+                burn_fees: vec![0],
+                checkpoint_fees: vec![0],
+            }],
+            known_until,
+            controls: bw::Controls {
+                admin: [1; 32],
+                freeze_authority: [2; 32],
+                fee_recipient: [3; 32],
+                floor: bw::CapParams { capacity: 1, refill_per_second: 1 },
+                token_cap: unlimited,
+                global_cap: unlimited,
+            },
+            gate: bw::Gate::new(unlimited, 0),
+            pending: None,
+            delisted: false,
+            listing_slot: 0,
+        }))
+        .unwrap()
+    }
+
     pub(crate) fn stand_in_lez(holder: [u8; 32], held: u128, delay: Duration) -> StandIn {
         stand_in_lez_impl(holder, held, delay, None)
     }
@@ -3008,9 +3246,55 @@ pub(crate) mod tests {
         stand_in_lez_impl(holder, held, Duration::ZERO, Some(layout))
     }
 
-    fn stand_in_lez_impl(holder: [u8; 32], held: u128, delay: Duration, claims: Option<BridgeProgram>) -> StandIn {
+    /// A JSON-RPC server on 127.0.0.1: `f` takes a request (one call, or a batch of them) and gives the HTTP status and
+    /// the answer.
+    pub(crate) fn http_stand_in(f: impl Fn(&Value) -> (u16, Value) + Send + Sync + 'static) -> String {
+        let f = Arc::new(f);
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for s in l.incoming() {
+                let Ok(mut s) = s else { break };
+                let f = f.clone();
+                std::thread::spawn(move || {
+                    let mut buf = Vec::new();
+                    let mut chunk = [0u8; 8192];
+                    let body = loop {
+                        let n = s.read(&mut chunk).unwrap_or(0);
+                        buf.extend_from_slice(&chunk[..n]);
+                        if let Some(h) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                            let head = String::from_utf8_lossy(&buf[..h]).to_lowercase();
+                            let len = head.lines().find_map(|l| l.strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
+                            if buf.len() >= h + 4 + len {
+                                break buf[h + 4..h + 4 + len].to_vec();
+                            }
+                        }
+                        if n == 0 {
+                            break Vec::new();
+                        }
+                    };
+                    let (status, answer) = f(&serde_json::from_slice(&body).unwrap_or(Value::Null));
+                    let text = answer.to_string();
+                    let _ = write!(s, "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", text.len(), text);
+                });
+            }
+        });
+        url
+    }
+
+    /// JSON-RPC's answer to `req` by `f(method, params)` (a `result`, or `{"error": …}`): to one call, or to each of a batch.
+    pub(crate) fn rpc_answer(req: &Value, f: &dyn Fn(&str, &Value) -> Value) -> Value {
+        if let Value::Array(calls) = req {
+            return calls.iter().map(|call| rpc_answer(call, f)).collect();
+        }
+        let out = f(req["method"].as_str().unwrap_or(""), &req["params"]);
+        match out.get("error") {
+            Some(e) => json!({ "jsonrpc": "2.0", "id": req["id"], "error": e }),
+            None => json!({ "jsonrpc": "2.0", "id": req["id"], "result": out }),
+        }
+    }
+
+    fn stand_in_lez_impl(holder: [u8; 32], held: u128, delay: Duration, claims: Option<BridgeProgram>) -> StandIn {
         let methods = Arc::new(Mutex::new(Vec::new()));
         let sent = Arc::new(Mutex::new(Vec::new()));
         let decoded = Arc::new(Mutex::new(Vec::new()));
@@ -3030,78 +3314,47 @@ pub(crate) mod tests {
             pending: None,
         }))
         .unwrap();
-        std::thread::spawn(move || {
-            for s in l.incoming() {
-                let Ok(mut s) = s else { break };
-                let (m, tx, holder_state, fee, messages, at_nonce, the_blocks) =
-                    (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone(), at_nonce.clone(), the_blocks.clone());
-                #[cfg(feature = "lez-041")]
-                let at_zone = at_zone.clone();
-                std::thread::spawn(move || {
-                    let mut buf = Vec::new();
-                    let mut chunk = [0u8; 8192];
-                    let body = loop {
-                        let n = s.read(&mut chunk).unwrap_or(0);
-                        buf.extend_from_slice(&chunk[..n]);
-                        if let Some(h) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-                            let head = String::from_utf8_lossy(&buf[..h]).to_lowercase();
-                            let len = head.lines().find_map(|l| l.strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
-                            if buf.len() >= h + 4 + len {
-                                break buf[h + 4..h + 4 + len].to_vec();
+        let url = http_stand_in(move |req| {
+            std::thread::sleep(delay);
+            (200, rpc_answer(req, &|method, params| {
+                m.lock().unwrap().push(method.to_string());
+                let program = KNOWN[0].bridge_program;
+                match method {
+                    "getAccountsNonces" => json!([at_nonce.load(Ordering::SeqCst)]),
+                    "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
+                    "getAccountBalance" => json!(10_000_000_000u64),
+                    "getLastBlockId" => json!(the_blocks.lock().unwrap().len()),
+                    "getBlockRange" => block_range(&the_blocks.lock().unwrap(), params),
+                    // LEZ v0.4.1's zone RPC (LEZ #1168): the stand-in's zone as it stands now (`StandIn::zone`),
+                    // what its transactions are signed for.
+                    #[cfg(feature = "lez-041")]
+                    "getZoneId" => json!(crate::hex(&*at_zone.lock().unwrap())),
+                    "getTransaction" => json!(["tx", 6]),
+                    "sendTransaction" => {
+                        let wire = params[0].as_str().unwrap_or("").to_string();
+                        if let Some(layout) = claims {
+                            match captured_claim(&wire, layout) {
+                                Ok(claim) => messages.lock().unwrap().push(claim),
+                                Err(e) => return json!({ "error": { "code": -32000, "message": e } }),
                             }
                         }
-                        if n == 0 {
-                            break Vec::new();
-                        }
-                    };
-                    std::thread::sleep(delay);
-                    let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-                    let method = req["method"].as_str().unwrap_or("").to_string();
-                    m.lock().unwrap().push(method.clone());
-                    let program = KNOWN[0].bridge_program;
-                    let result = match method.as_str() {
-                        "getAccountsNonces" => json!([at_nonce.load(Ordering::SeqCst)]),
-                        "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
-                        "getAccountBalance" => json!(10_000_000_000u64),
-                        "getLastBlockId" => json!(the_blocks.lock().unwrap().len()),
-                        "getBlockRange" => block_range(&the_blocks.lock().unwrap(), &req["params"]),
-                        // LEZ v0.4.1's zone RPC (LEZ #1168): the stand-in's zone as it stands now (`StandIn::zone`),
-                        // what its transactions are signed for.
-                        #[cfg(feature = "lez-041")]
-                        "getZoneId" => json!(crate::hex(&*at_zone.lock().unwrap())),
-                        "getTransaction" => json!(["tx", 6]),
-                        "sendTransaction" => {
-                            let wire = req["params"][0].as_str().unwrap_or("").to_string();
-                            if let Some(layout) = claims {
-                                match captured_claim(&wire, layout) {
-                                    Ok(claim) => messages.lock().unwrap().push(claim),
-                                    Err(e) => {
-                                        let text = json!({ "jsonrpc": "2.0", "id": req["id"], "error": { "code": -32000, "message": e } }).to_string();
-                                        let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", text.len(), text);
-                                        return;
-                                    }
-                                }
-                            }
-                            tx.lock().unwrap().push(wire);
+                        tx.lock().unwrap().push(wire);
+                        Value::Null
+                    }
+                    "getAccount" => {
+                        let id = params[0].as_str().unwrap_or("");
+                        let state = if id == lezkey::id_string(&holder) {
+                            json!(holder_state)
+                        } else if !tx.lock().unwrap().is_empty() {
+                            json!([5, 0, 0])
+                        } else {
                             Value::Null
-                        }
-                        "getAccount" => {
-                            let id = req["params"][0].as_str().unwrap_or("");
-                            let state = if id == lezkey::id_string(&holder) {
-                                json!(holder_state)
-                            } else if !tx.lock().unwrap().is_empty() {
-                                json!([5, 0, 0])
-                            } else {
-                                Value::Null
-                            };
-                            json!({ "data": { "actor_states": { program: state } } })
-                        }
-                        _ => Value::Null,
-                    };
-                    let text = json!({ "jsonrpc": "2.0", "id": req["id"], "result": result }).to_string();
-                    let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", text.len(), text);
-                });
-            }
+                        };
+                        json!({ "data": { "actor_states": { program: state } } })
+                    }
+                    _ => Value::Null,
+                }
+            }))
         });
         StandIn { url, methods, sent, decoded, base_fee, nonce, blocks, #[cfg(feature = "lez-041")] zone }
     }
@@ -3587,47 +3840,7 @@ pub(crate) mod tests {
             block_number: 42,
         }))
         .unwrap();
-        let unlimited = bw::CapParams { capacity: u128::MAX, refill_per_second: u128::MAX };
-        let controls = bw::Controls {
-            admin: [1; 32],
-            freeze_authority: [2; 32],
-            fee_recipient: [3; 32],
-            floor: bw::CapParams { capacity: 1, refill_per_second: 1 },
-            token_cap: unlimited,
-            global_cap: unlimited,
-        };
-        let token_state = borsh::to_vec(&BridgeState::Token(bw::TokenState {
-            config_id: cid,
-            evm_chain_id: dep.evm_chain_id,
-            vault,
-            attestation: AccountId::new([6; 32]),
-            instance_id: [7; 32],
-            entry: bw::TokenEntry {
-                token: [0u8; 20],
-                lez_definition: [0; 32],
-                decimals: 18,
-                lez_unit: 1,
-                unit_weight: 1,
-                denominations: vec![amount],
-                relay_fees: vec![0],
-            },
-            schedules: vec![bw::FeeSchedule {
-                index: 0,
-                from_leaf: 0,
-                announced_at: 0,
-                effective_at: 0,
-                mint_fees: vec![5],
-                burn_fees: vec![0],
-                checkpoint_fees: vec![0],
-            }],
-            known_until: 1,
-            controls,
-            gate: bw::Gate::new(unlimited, 0),
-            pending: None,
-            delisted: false,
-            listing_slot: 0,
-        }))
-        .unwrap();
+        let token_state = token_state(dep, [0u8; 20], amount, 1);
         let req = json!({
             "chain_id": dep.evm_chain_id,
             "vault": hex(&vault),
@@ -4144,43 +4357,7 @@ pub(crate) mod tests {
 
         /// A LEZ JSON-RPC stand-in answering with `f(method, params)` (a `result`, or `{"error": …}`).
         fn rpc_stand_in(f: impl Fn(&str, &Value) -> Value + Send + Sync + 'static) -> String {
-            let f = Arc::new(f);
-            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            let url = format!("http://{}", l.local_addr().unwrap());
-            std::thread::spawn(move || {
-                for s in l.incoming() {
-                    let Ok(mut s) = s else { break };
-                    let f = f.clone();
-                    std::thread::spawn(move || {
-                        let mut buf = Vec::new();
-                        let mut chunk = [0u8; 8192];
-                        let body = loop {
-                            let n = s.read(&mut chunk).unwrap_or(0);
-                            buf.extend_from_slice(&chunk[..n]);
-                            if let Some(h) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-                                let head = String::from_utf8_lossy(&buf[..h]).to_lowercase();
-                                let len = head.lines().find_map(|l| l.strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
-                                if buf.len() >= h + 4 + len {
-                                    break buf[h + 4..h + 4 + len].to_vec();
-                                }
-                            }
-                            if n == 0 {
-                                break Vec::new();
-                            }
-                        };
-                        let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-                        let out = f(req["method"].as_str().unwrap_or(""), &req["params"]);
-                        let text = if out.get("error").is_some() {
-                            json!({ "jsonrpc": "2.0", "id": req["id"], "error": out["error"] })
-                        } else {
-                            json!({ "jsonrpc": "2.0", "id": req["id"], "result": out })
-                        }
-                        .to_string();
-                        let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", text.len(), text);
-                    });
-                }
-            });
-            url
+            http_stand_in(move |req| (200, rpc_answer(req, &f)))
         }
 
         /// A session on a stand-in RPC that serves `blocks` (block 1 the first), at most `most` a request (LEZ refuses an
@@ -4408,13 +4585,7 @@ pub(crate) mod tests {
             SKIP_CHECKS.store(false, Ordering::SeqCst);
             opened.unwrap();
             let newest = chain.lock().unwrap().newest;
-            with_mut(|n| {
-                n.eth = json!({ "via": "http", "rpc_url": base });
-                n.from_block = from;
-                n.vault_logs = VaultLogs::new(from, newest - VAULT_SETTLED);
-                Ok(())
-            })
-            .unwrap();
+            ethereum_at(&base, from, newest);
             asked
         }
 

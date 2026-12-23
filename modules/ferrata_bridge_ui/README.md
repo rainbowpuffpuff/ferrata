@@ -190,47 +190,44 @@ positions and the faucet; no claim or burn has been sent there yet. Offline, the
 the burn unchanged, and in the unit test `m1_f13_claim_is_approved_signed_and_decoded_with_the_current_wire`
 (`calls/src/net.rs`) an F13 deployment stand-in decodes the signed claim with this tree's wire; each refuses the
 other layout at approval, unsigned (EVIDENCE row 281).
-Deposits are made in the network's web wallet with the same phrase: Basecamp 0.4.0-rc.2 has no
-Logos signer for Sepolia (`tx_sender_module`, `keystore_module`), so the deposit button is off in the session. A private
-claim or burn needs a proof of LEZ's privacy circuit, which the module does not make: the view says to use the `ferrata`
-tool. Every label shows its text as plain text. The view declares `ferrata_bridge_module` as an optional dependency
+Since 23 December 2026 the session can also be opened at a bare LEZ RPC address (LEZ's public testnet's, for example): the
+deployment is then found by the network's zone id ([ADR 0079](../../docs/decisions/0079-the-network-session-needs-logos-modules-only.md)).
+**What it can send depends on the Logos modules this Basecamp has.** With `eth_rpc_module`, `tx_sender_module`,
+`keystore_module` and `evm_signer_ui`, a deposit and the vault's admin calls are sent from the view, each approved in
+Logos's signer; without them (Basecamp 0.4.0-rc.2 ships none) the deposit button is off and the view says where to
+deposit instead. With a LEZ wallet of the same phrase in `lez_core`, private claims and burns are proven and sent by it
+after the person approves them in the view; without it the view says to use the `ferrata` tool.
+Every label shows its text as plain text. The view declares `ferrata_bridge_module` as an optional dependency
 (`metadata.json`, its contract in `lidl/`), so Basecamp loads the module before it opens the view. The panel's own test:
 `scripts/network-ui-test.sh` (`qmltest/tst_network.qml`, a stand-in module that opens the sealed phrase and checks each
 MAC; Qt 6's `qmltestrunner`, offscreen).
 
 ## Not done
 
-- **Inside Basecamp with Ethereum through a stand-in.** The private round trip ran in this view inside Logos
-  Basecamp (`b642a9a`) on a running LEZ sequencer and node, with `ferrata_bridge_module` and `lez_core` loaded in the
-  same Basecamp: 13 of 13 steps, each checked on the chains, in dev mode
-  ([`results-basecamp-roundtrip/`](results-basecamp-roundtrip/README.md)) and with the private claim and burn proven
-  for real by `lez_core` there ([`real-proofs-jobs/`](results-basecamp-roundtrip/real-proofs-jobs/README.md)).
-  Basecamp still cuts a ui module's call to a core module at 20 s; the module runs the claim and burn as jobs the view
-  polls, so no call of the view lasts that long. Still not done:
-  - **Ethereum through Logos Core's modules.** The module's Ethereum reads, the deposit's signing and sending and
-    the release go through `seqnet-chain` (the user's keystore, the relayer) instead of `eth_rpc_module` and
-    `keystore_module`/`tx_sender_module`; LEZ goes through `lez_core` with our patch.
-  - **Session, dependency, QML access.** The wallet session is opened by the test through the view's `logos`
-    (no wallet SDK yet). The view does not declare `ferrata_bridge_module` as its dependency, so the core modules
-    are loaded in Basecamp's Module Inspector. Basecamp marks a view's direct `logos.callModule` as deprecated, so
-    a later Basecamp needs these calls behind a backend module.
-  - **Operator stand-ins.** The operator's import, the checkpoint and the gas drop are stand-ins run by the test
-    (`ops.sh`); the vault's verifier is the mock.
-  - **Not the Basecamp users run.** This was its dev build, headless, in standalone mode, with the modules
-    installed from local `.lgx` files. In the release Basecamp (0.4.0-rc.2 AppImage, 24 Nov 2026) the signed packages
-    of `a0f38827` install and the view opens once the module is loaded in the Module Inspector, but every call stops
-    at the module's missing session (no chain service there): the connect dialog now says so, and says to load the
-    module when it does not answer (`deploy/testnet/web/basecamp/`, Install).
+- **What the runs inside Basecamp leave out.** The whole round trip ran in this view inside one Logos Basecamp
+  (`b642a9a`) on a LEZ v0.4.1 sequencer we ran, on 23 December 2026: ten modules loaded together, the private claim and
+  burn proven for real by `lez_core`, every Ethereum send approved in Logos's `evm_signer_ui`, the release proven by
+  `ferrata_bridge_module` and sent by `ferrata_relayer_module` to a vault with RISC Zero's own verifier, the admin
+  actions, and the recovery from the phrase in a second, empty Basecamp (EVIDENCE row 356; the record is
+  [`e2e/runs/bc041-12/`](../../e2e/runs/bc041-12/README.md)). The runs of November went through a stand-in for Ethereum
+  (13 of 13 steps in dev mode, [`results-basecamp-roundtrip/`](results-basecamp-roundtrip/README.md), and with the
+  private claim and burn proven for real, [`real-proofs-jobs/`](results-basecamp-roundtrip/real-proofs-jobs/README.md)).
+  Still not done:
+  - **The deprecated call.** Basecamp marks a view's direct `logos.callModule` as deprecated, so a later Basecamp needs
+    these calls behind a backend module. It also ends a view's call to a core module at 20 s; the module runs the claim,
+    the burn and the release as jobs the view polls, so no call of the view lasts that long.
+  - **Not the Basecamp users run.** This was its dev build, headless, in test mode, with the modules installed from
+    local `.lgx` files and `evm_keystore_cli` in place of `evm_keystore_ui`. In the release Basecamp (0.4.0-rc.2
+    AppImage, 24 Nov 2026) the signed packages of `a0f38827` install and the view opens once the module is loaded in the
+    Module Inspector (`deploy/testnet/web/basecamp/`, Install).
   - **The jobs' limits.** The module keeps its jobs in memory (at most 64): a module restarted during a proof loses
     them, and the view then says "Unknown job". One private transaction at a time, and while it is proven the module
     refuses at once the reads that would wait for `lez_core` (the view defers its refresh). A view opened again keeps
     the release's delay (it travels with the burn's job) but not the claim's (kept by the view from the deposit), and
     reads the registry only on its Registry tab. On the chain service's own path (`BASECAMP_LEZ=plain`) the proof is
     the chain service's, which answers nothing else meanwhile: not run with real proofs.
-- The checkpoint and release proofs and the Groth16 wrap are the mock verifier on the devnet (named in the
-  replies); real proofs on this path are the private transactions' only.
-- The vault's own admin functions (fee announcements, watchers, the 14-day role change, retirement) are
-  shown, not sent; the admin view sends the bridge program's `SetCap` and `Freeze`.
+- On the devnet of `box-test.sh` the checkpoint and release proofs and the Groth16 wrap are the mock verifier's (named in
+  the replies); there only the private transactions' proofs can be real.
 - One token (ETH) on the devnet; ERC-20 deposits need the token's approval step, which the view does not
   have yet.
 - In the published catalog since 25 November 2026 (`ferrata_bridge_ui` 0.1.0, added with

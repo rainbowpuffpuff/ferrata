@@ -59,7 +59,9 @@ address is read from its start.
 place in the zone's burn tree, among everyone's burns. A burn the zone refused is in its block but not in the tree.
 
 **Pacing:** at most two requests a second to each RPC host that is not on this machine; HTTP 429 is asked again after
-2, 4 and 8 s; the registry is read once a minute at most.
+2, 4 and 8 s; the registry is read once a minute at most. What one call needs is read together: the vault's views in one
+`eth_call` of Multicall3 (0xcA11bde05977b3631167028862bE2a173976CA11), LEZ's accounts in one JSON-RPC batch. A chain
+without Multicall3, or an RPC that answers no batch, is asked one by one.
 
 ## Tests and runs
 

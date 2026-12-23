@@ -74,7 +74,9 @@ Option 7:
    view's `info.calls`): `lez_core`, `eth_rpc_module`, `tx_sender_module`, `ferrata_relayer_module`, and its own LEZ
    JSON-RPC and (plain HTTPS sessions only) Ethereum JSON-RPC calls.
 7. **Public endpoints are paced:** at most two requests a second to each RPC host that is not on this machine, and an
-   HTTP 429 is asked again after 2, 4 and 8 s. The registry is read once a minute at most.
+   HTTP 429 is asked again after 2, 4 and 8 s. The registry is read once a minute at most, and what a call needs is read
+   together (Multicall3 on Ethereum, a JSON-RPC batch on LEZ): read one by one, the registry of two tokens took about 41
+   requests, more than the 15 s a call may take (found on the public testnet, 23 December).
 8. **The zone's history and the vault's are read once, in the background, whole.** From the session's opening the module
    reads every LEZ block since the configuration's `Init` (`getBlockRange`, up to 1,024 blocks a request) and the vault's
    events since its deployment (one `eth_getLogs` for all five, 10,000 blocks a request), then only what is new. The
