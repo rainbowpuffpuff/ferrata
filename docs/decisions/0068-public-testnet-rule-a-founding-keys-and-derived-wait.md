@@ -33,7 +33,9 @@ Delta_g + S + epsilon = 10 h + 1 h + 1 min. Delta_g covers Bedrock's finality: i
 average, 7.9 standard deviations above 1,000, and the measured lag was 1,004 blocks. S is 1 h for the watchers to see a
 candidate and cancel it. Epsilon is 1 min of clock skew. With t = 3 and turnSeconds 900, the wait is W = deltaFloor +
 (t − 1) × 900 s = 41,460 s (11 h 31 min). The checkpoint builder refuses a span that contains a configuration change,
-and the driver watched for one during the wait.
+and the driver watched for one during the wait. Since 23 December 2026 one kind of change is let through: a change that
+adds keys and keeps every founding key and the posting timeframe is recorded as seen and not applied; any other change is
+refused.
 
 ## Rationale and trade-offs
 
@@ -53,6 +55,15 @@ channel's live key set. Under this decision that is every honest candidate of th
 committee too. It checks the keys against the vault's genesisState, and it still cancels once the channel drops one of
 them or changes its posting timeframe.
 
+**A change seen and not applied (added 23 December 2026).** On 22 December, at about 15:48Z, the channel's operators
+changed its configuration again (transaction `a3c816f5…`: a sixth key, `64314349…`; t = 4; the posting timeframe as
+before). The change lies after this vault's last checkpoint, so every later checkpoint of the vault spans it, and refusing
+it would have ended the vault's releases. The vault's owner approved letting this change through. The vault still counts
+its four founding keys with t = 3. `ferrata_rule_a build --config-seen` takes the transactions of such changes, checks each
+against the rule above and writes them into the checkpoint's metadata; a change that is not named, drops a founding key or
+alters the timeframe stops the build. The cost is the one named above: under the channel's six keys a tip would need four
+supporters besides its producer, and this vault asks for three.
+
 **Corrected 22 December 2026.** This record first said that the vault pins the keys in its lezConfigId, and that it could
 therefore never follow a change of them. The lezConfigId does not cover the keys; the genesisState does.
 
@@ -64,7 +75,7 @@ therefore never follow a change of them. The lezConfigId does not cover the keys
   proposal's six keys for production)
 - e2e/runs/testnet041-bridge-1/README.md:9 (the vault: mode A, deltaFloor 39660 s)
 - docs/design/bridge.md §8.2 (the checkpoint program follows a signed key-set change), §11.4 (the watchers' check)
-- checkpoint/attestor/src/rule_a.rs (the builder refuses a span with a configuration change)
+- checkpoint/attestor/src/rule_a.rs (the builder refuses a span with a configuration change; `config_seen`: the exception)
 - e2e/runs/testnet041-bridge-1/params/identity.json, e2e/runs/testnet041-bridge-1/params/params-A.json (the keys give
   the vault's genesisState)
 - EVIDENCE rows 335, 336, 343
