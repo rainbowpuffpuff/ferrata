@@ -175,6 +175,16 @@ pub struct Proven {
     pub dev_mode: bool,
 }
 
+/// The RISC Zero image id of a guest program `elf`: what a LEZ program account carries and what the vault's
+/// `releaseImageId` names.
+#[cfg(feature = "prove")]
+pub fn image_id_of(elf: &[u8]) -> Result<[u8; 32], String> {
+    let id = risc0_zkvm::compute_image_id(elf).map_err(|e| format!("not a guest program: {e}"))?;
+    let mut out = [0u8; 32];
+    out.copy_from_slice(id.as_bytes());
+    Ok(out)
+}
+
 /// Runs the release guest `elf` on `input` (the encoded `ReleaseInput`) through r0vm
 /// (`RISC0_DEV_MODE=1`: executed only, a fake receipt; unset: a succinct proof on this machine's CPU,
 /// verified against the image id), and checks that its journal is `journal`, the native one. The

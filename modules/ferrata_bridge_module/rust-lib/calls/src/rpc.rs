@@ -106,6 +106,10 @@ impl Rpc {
     pub fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.calls += 1;
         match &self.via {
+            Via::Module { .. } => crate::outcalls::count("eth_rpc_module", &format!("raw_rpc {method}")),
+            _ => crate::outcalls::count(crate::outcalls::ETH_DIRECT, method),
+        }
+        match &self.via {
             Via::Http(h) => {
                 let v = h.call(self.calls, method, params)?;
                 self.routes.push("http".into());

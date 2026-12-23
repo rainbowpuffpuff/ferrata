@@ -92,11 +92,18 @@ const F13_IMAGE_ID: &str = "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a37045
 #[cfg(all(test, feature = "lez-041"))]
 const F13_IMAGE_ID: &str = "b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c";
 
-/// The deployments this module knows: the network's configuration as recorded on 23 November 2026
-/// (`deploy/testnet/web/basecamp/tests/install-test/live-wallet-config.json` and `live-programs.json`). A network that
-/// names anything else is refused; a new deployment needs a new module. Its program is B1's: claims to it are built in
-/// B1's layout ([`bridge_program`], `ferrata_wallet::deployed`).
-pub(crate) const KNOWN: &[Deployment] = &[Deployment {
+/// The deployments this module knows: the rc3 test network's configuration as recorded on 23 November 2026
+/// (`deploy/testnet/web/basecamp/tests/install-test/live-wallet-config.json` and `live-programs.json`; its program is
+/// B1's: claims to it are built in B1's layout, [`bridge_program`], `ferrata_wallet::deployed`), and on a LEZ v0.4.1
+/// build LEZ's public testnet ([`PUBLIC_TESTNET_041`], found by its zone). A network that names anything else is
+/// refused; a new public deployment needs a new module (a private zone's may be named by this machine's settings,
+/// [`DEPLOYMENT_ENV`], and is said to be).
+#[cfg(feature = "lez-041")]
+pub(crate) const KNOWN: &[Deployment] = &[RC3_TEST_NETWORK, PUBLIC_TESTNET_041];
+#[cfg(not(feature = "lez-041"))]
+pub(crate) const KNOWN: &[Deployment] = &[RC3_TEST_NETWORK];
+
+const RC3_TEST_NETWORK: Deployment = Deployment {
     name: "Ferrata's LEZ v0.4.0-rc3 test network (vault on Sepolia, RISC Zero 3.1)",
     bridge_program: "36iqVMFpfgHrwoeuVvZhXX3caM1JPBJh56PBw5A4H1rk",
     bridge_image_id: B1_IMAGE_ID,
@@ -105,7 +112,98 @@ pub(crate) const KNOWN: &[Deployment] = &[Deployment {
     vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
     from_block: 12_196_188,
     zone_id: None,
-}];
+};
+
+/// LEZ's public testnet on v0.4.1 (`https://testnet.lez.logos.co`, a bare LEZ RPC: no Ferrata gateway, no
+/// `/wallet/config.json`) and Sepolia: Ferrata's deployment of 18 December 2026, as its run recorded it
+/// (`e2e/runs/testnet041-bridge-1/`: `params/inputs.json` the bridge program's header account and image id,
+/// `params/config.json` the configuration, its README the vault, its deployment block and the zone). Found at open by
+/// the zone the RPC answers (`getZoneId`), then checked on both chains as every deployment is ([`check_deployment`]).
+#[cfg(feature = "lez-041")]
+const PUBLIC_TESTNET_041: Deployment = Deployment {
+    name: "LEZ's public testnet v0.4.1 (Ferrata's bridge of 18 December 2026, vault on Sepolia)",
+    bridge_program: "4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg",
+    bridge_image_id: "b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+    config_id: "1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    evm_chain_id: 11_155_111,
+    vault: "1f4ee38caec1e59427137ee36d47540cb8be7112",
+    from_block: 12_365_517,
+    zone_id: Some("52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb"),
+};
+
+/// Where a deployment came from: compiled in here ([`KNOWN`]), or named by this machine's settings.
+pub(crate) const COMPILED_IN: &str = "compiled into this module";
+pub(crate) const FROM_THIS_MACHINE: &str = "named by this machine's settings (FERRATA_DEPLOYMENT), not one the module ships";
+
+/// The environment variable that names a deployment file (a private zone's, for a run on this machine): a JSON object
+/// with [`Deployment`]'s fields (`bridge_program` base58, `bridge_image_id`, `config_id` and `zone_id` 64 hex digits,
+/// `vault` 40, `evm_chain_id`, `from_block`, `name` optional). The zone id is required: such a deployment is found only
+/// by the zone its RPC answers, and pins it.
+pub(crate) const DEPLOYMENT_ENV: &str = "FERRATA_DEPLOYMENT";
+
+static LOCAL_DEPLOYMENT: std::sync::OnceLock<Result<Option<&'static Deployment>, String>> = std::sync::OnceLock::new();
+
+/// A deployment file's text read into a [`Deployment`] (its strings kept for the process's life: one file, read once).
+pub(crate) fn deployment_of(text: &str) -> Result<Deployment, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("not JSON: {e}"))?;
+    let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+    let hex_of = |key: &str, len: usize| -> Result<&'static str, String> {
+        let s = v[key].as_str().ok_or_else(|| format!("{key}: missing"))?.trim();
+        let h = s.strip_prefix("0x").unwrap_or(s).to_ascii_lowercase();
+        if h.len() != len || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(format!("{key}: {len} hex digits"));
+        }
+        Ok(leak(h))
+    };
+    let program = v["bridge_program"].as_str().ok_or("bridge_program: missing (base58)")?.trim().to_string();
+    lezkey::id_from_string(&program).map_err(|e| format!("bridge_program: {e}"))?;
+    let name = v["name"].as_str().map_or_else(|| "a private zone".to_string(), str::to_string);
+    Ok(Deployment {
+        name: leak(format!("{name} (named by this machine's settings)")),
+        bridge_program: leak(program),
+        bridge_image_id: hex_of("bridge_image_id", 64)?,
+        config_id: hex_of("config_id", 64)?,
+        evm_chain_id: v["evm_chain_id"].as_u64().filter(|c| *c > 0).ok_or("evm_chain_id: a positive number")?,
+        vault: hex_of("vault", 40)?,
+        from_block: v["from_block"].as_u64().ok_or("from_block: a number")?,
+        zone_id: Some(hex_of("zone_id", 64).map_err(|e| format!("{e} (required: the deployment is found by its zone)"))?),
+    })
+}
+
+/// The deployment `FERRATA_DEPLOYMENT` names, if it names one (read once per process).
+fn local_deployment() -> Result<Option<&'static Deployment>, String> {
+    #[cfg(test)]
+    if let Some(d) = *tests::LOCAL_STAND_IN.lock().unwrap() {
+        return Ok(Some(d));
+    }
+    LOCAL_DEPLOYMENT
+        .get_or_init(|| {
+            let Some(path) = std::env::var_os(DEPLOYMENT_ENV) else { return Ok(None) };
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("{DEPLOYMENT_ENV}: {e}"))?;
+            let d = deployment_of(&text).map_err(|e| format!("{DEPLOYMENT_ENV} ({}): {e}", std::path::Path::new(&path).display()))?;
+            Ok(Some(&*Box::leak(Box::new(d))))
+        })
+        .clone()
+}
+
+/// The deployment whose zone is `zone` (a bare LEZ RPC's open), and where it came from: [`KNOWN`] first, then this
+/// machine's. A deployment that names no zone is never found this way.
+pub(crate) fn deployment_by_zone(zone: &[u8; 32]) -> Result<(&'static Deployment, &'static str), String> {
+    let pins = |d: &Deployment| d.zone_id.and_then(|z| unhex(z).ok()).is_some_and(|z| z == zone);
+    if let Some(d) = KNOWN.iter().find(|d| pins(d)) {
+        return Ok((d, COMPILED_IN));
+    }
+    let local = local_deployment()?;
+    if let Some(d) = local.filter(|d| pins(d)) {
+        return Ok((d, FROM_THIS_MACHINE));
+    }
+    let known: Vec<String> = KNOWN.iter().chain(local).filter_map(|d| d.zone_id.map(|z| format!("{} (zone {}…)", d.name, &z[..8]))).collect();
+    Err(format!(
+        "refused before anything was signed or sent: no deployment this module knows runs in zone {}; it knows {}",
+        hex(zone),
+        if known.is_empty() { "none by zone".to_string() } else { known.join(", ") }
+    ))
+}
 
 /// The Ethereum endpoint when the person names none: a public Sepolia RPC.
 pub(crate) const DEFAULT_SEPOLIA_RPC: &str = "https://ethereum-sepolia-rpc.publicnode.com";
@@ -135,9 +233,8 @@ const PENDING_TTL: Duration = Duration::from_secs(300);
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
-pub(crate) const PRIVATE_NEEDS_PROOF: &str = "a private claim or burn needs a proof of LEZ's privacy circuit made with the \
-account's keys, which this session does not make: run it with the `ferrata` tool from the same phrase (ferrata claim, \
-ferrata burn), or choose the plaintext claim or public burn here";
+pub(crate) const PRIVATE_NEEDS_PROOF: &str = "a private account is not part of a public call signed here: a private claim or \
+burn is executed and proven by LEZ's wallet in lez_core (prepare_private), with the account's keys";
 
 pub(crate) const ALREADY_OPEN: &str = "refused: a network session is open in this module; close it first (Close the session in \
 the view that opened it, or quit Basecamp; a session left 15 minutes without a call ends at its next call)";
@@ -244,6 +341,7 @@ fn body_of(mut r: ureq::http::Response<ureq::Body>) -> Result<(u16, String, Opti
 }
 
 fn get(url: &str) -> Result<(u16, String), String> {
+    crate::outcalls::count(crate::outcalls::GATEWAY, &format!("GET {}", url.splitn(4, '/').nth(3).map_or("/".to_string(), |p| format!("/{p}"))));
     let r = agent(budget(TIMEOUT)?).get(url).header("Accept", "application/json").call().map_err(|e| format!("{url}: {e}"))?;
     let (s, t, _) = body_of(r)?;
     Ok((s, t))
@@ -296,6 +394,7 @@ impl Lez {
     fn exchange(&self, method: &str, params: Value) -> Result<(u16, String), String> {
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
         for attempt in 0..5u32 {
+            crate::outcalls::count(crate::outcalls::LEZ_RPC, method);
             let (status, text, retry) = post(&self.url, &body, TIMEOUT)?;
             if matches!(status, 429 | 502 | 503) && attempt < 4 {
                 let wait = Duration::from_millis(retry.map_or(600 * 2u64.pow(attempt), |s| s.saturating_mul(1000)).min(10_000));
@@ -465,6 +564,9 @@ struct Pending {
     #[cfg(feature = "lez-040")]
     nonces: Vec<([u8; 32], u128)>,
     expect: Option<WActor>,
+    /// An actor the call changes (a LEZ admin call's configuration or token gate) and its state when the call was
+    /// prepared: changed means applied.
+    changed: Option<(WActor, Option<Vec<u8>>)>,
     what: String,
     payer: u32,
     max_fee: u128,
@@ -472,18 +574,71 @@ struct Pending {
     reply: Value,
     /// The public account whose bridge holding the reply reads again afterwards.
     holding_of: u32,
+    /// A private call: executed, proven and sent by LEZ's wallet in lez_core (nothing of it is signed here).
+    private: Option<PrivateSend>,
     made: Instant,
+}
+
+/// A private call waiting for approval: what LEZ's wallet in lez_core is asked to execute, prove and send.
+struct PrivateSend {
+    message_hex: String,
+    accounts: Value,
+    root_index: u64,
+    program_hex: String,
+    /// The most fee (10^-9 LGO) the call may reserve, as approved: lez_core's dry run must stay under it.
+    ceiling: u128,
+    /// The most gas (cycles of its public part) it may use, as approved.
+    gas_ceiling: u64,
+}
+
+/// The bridge program's binary this machine's settings name (`host.program_bin`): its bytes and its image id (or why it
+/// has none).
+struct ProgramBin {
+    path: String,
+    elf: Vec<u8>,
+    image: Result<[u8; 32], String>,
+}
+
+/// The zone's burns found so far in its blocks ([`zone_burns`]): the blocks read up to `next`, each burn once (its `r`)
+/// in the order of the blocks.
+#[derive(Default)]
+struct BurnScan {
+    next: u64,
+    burns: Vec<bw::Note>,
+}
+
+/// The RISC Zero image id of a guest program: what the zone's program account carries.
+fn program_image(elf: &[u8]) -> Result<[u8; 32], String> {
+    #[cfg(test)]
+    if let Some(f) = *tests::IMAGE_OF.lock().unwrap() {
+        return f(elf);
+    }
+    ferrata_wallet::release::image_id_of(elf)
+}
+
+fn eth_via_url(e: &EthVia) -> Value {
+    match e {
+        EthVia::Http(u) => json!(u),
+        EthVia::Module => Value::Null,
+    }
 }
 
 struct Net {
     lez: Lez,
-    faucet: String,
+    faucet: Option<String>,
     program: AccountId,
     cid: Hash,
     vault: [u8; 20],
     chain_id: u64,
-    eth: String,
+    /// The session's Ethereum path (`rpc.rs`): eth_rpc_module's route for the chain, or the module's own client.
+    eth: Value,
     from_block: u64,
+    /// The deployment's bridge image id: a private call's program binary must run it.
+    image: [u8; 32],
+    program_bin: Option<ProgramBin>,
+    /// The session's private accounts (ids), /0 first: LEZ's wallet in lez_core must hold /0.
+    private: Vec<[u8; 32]>,
+    burn_scan: BurnScan,
     /// The deployment's bridge program, by its recorded image id (which the network's program account carries: checked
     /// at open): the layout its claims are built in.
     bridge: BridgeProgram,
@@ -654,17 +809,60 @@ pub(crate) fn checksummed_address(s: &str, what: &str) -> Result<[u8; 20], Strin
     Ok(b)
 }
 
-/// What the network checks at open found: the deployment, its endpoints, and what was read.
+/// How the session reaches Ethereum: through Logos Core's `eth_rpc_module` (its endpoint for the deployment's chain:
+/// every vault read; the session's Ethereum sends then go through `tx_sender_module`, each approved by the person in the
+/// Logos signer), or through the module's own client at an endpoint the person chose (reads only: no Ethereum send on
+/// that path, the module holds no Ethereum key).
+#[derive(Clone, Debug)]
+pub(crate) enum EthVia {
+    Module,
+    Http(String),
+}
+
+impl EthVia {
+    /// The session's `eth` path (`rpc.rs`) for the deployment's chain.
+    pub(crate) fn path(&self, chain_id: u64) -> Value {
+        match self {
+            EthVia::Module => json!({ "via": "eth_rpc_module", "chain_id": chain_id }),
+            EthVia::Http(url) => json!({ "via": "http", "rpc_url": url }),
+        }
+    }
+
+    fn label(&self, chain_id: u64) -> String {
+        match self {
+            EthVia::Module => format!("Logos Core's eth_rpc_module (its endpoint for chain {chain_id})"),
+            EthVia::Http(url) => url.clone(),
+        }
+    }
+}
+
+/// What the network checks at open found: the deployment (and where the module has it from), its endpoints, and what
+/// was read.
 pub(crate) struct Checked {
     dep: &'static Deployment,
+    /// Where the module has the deployment from: [`COMPILED_IN`], or [`FROM_THIS_MACHINE`].
+    source: &'static str,
     lez: Lez,
-    faucet: String,
+    /// The test network gateway's faucet; none for a bare LEZ RPC address (`lez_rpc`).
+    faucet: Option<String>,
+    /// The session's Ethereum path (`rpc.rs`), as checked.
+    eth: Value,
     vault: [u8; 20],
     cid: Hash,
     program: AccountId,
     head: u64,
     eth_block: u64,
     checks: Vec<String>,
+}
+
+/// What [`check_deployment`] read.
+struct Read {
+    vault: [u8; 20],
+    cid: Hash,
+    program: AccountId,
+    head: u64,
+    eth_block: u64,
+    eth: Value,
 }
 
 #[cfg(not(feature = "lez-040"))]
@@ -808,10 +1006,13 @@ fn zone_to_sign(lez: &Lez) -> Result<[u8; 32], String> {
 
 /// The network's configuration, the vault on Ethereum and the bridge on LEZ, checked against [`KNOWN`] (the file's
 /// comment says what each is).
-fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
+fn check_network(base: &str, eth: &EthVia) -> Result<Checked, String> {
     #[cfg(test)]
     if tests::SKIP_CHECKS.load(std::sync::atomic::Ordering::SeqCst) {
-        return tests::checked_stand_in(base);
+        return tests::checked_stand_in(base).map(|mut c| {
+            c.eth = eth.path(c.dep.evm_chain_id);
+            c
+        });
     }
     let mut checks = Vec::new();
     // 1. The network's own configuration must name a deployment this module knows, field by field.
@@ -850,12 +1051,63 @@ fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
         checks.push(deployment_zone(dep, &lez)?);
     }
     let faucet = same_origin(base, cfg["faucet"].as_str().unwrap_or("/faucet"), "its faucet")?;
+    let r = check_deployment(dep, &lez, eth, &mut checks)?;
+    Ok(Checked { dep, source: COMPILED_IN, lez, faucet: Some(faucet), eth: r.eth, vault: r.vault, cid: r.cid, program: r.program,
+                 head: r.head, eth_block: r.eth_block, checks })
+}
+
+/// A bare LEZ RPC address (`lez_rpc`, LEZ v0.4.1): no gateway and no `/wallet/config.json`. The sequencer must run this
+/// module's LEZ; the deployment is the one that runs in the network's zone (`getZoneId`, LEZ #1168: every signature is
+/// bound to it), one this module ships ([`KNOWN`]) or one this machine's settings name ([`DEPLOYMENT_ENV`], said so in
+/// the checks), then checked as through a gateway ([`check_deployment`]). No faucet.
+fn check_lez_rpc(rpc: &str, eth: &EthVia) -> Result<Checked, String> {
+    #[cfg(test)]
+    if tests::SKIP_CHECKS.load(std::sync::atomic::Ordering::SeqCst) {
+        return tests::checked_stand_in_rpc(rpc).map(|mut c| {
+            c.eth = eth.path(c.dep.evm_chain_id);
+            c
+        });
+    }
+    let lez = Lez { url: rpc.to_string() };
+    let mut checks = vec![format!("LEZ: {rpc} is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone")];
+    checks.push(network_runs_our_lez(&lez)?.into());
+    let (dep, source, line) = deployment_in_zone(&lez)?;
+    checks.push(line);
+    let r = check_deployment(dep, &lez, eth, &mut checks)?;
+    Ok(Checked { dep, source, lez, faucet: None, eth: r.eth, vault: r.vault, cid: r.cid, program: r.program, head: r.head,
+                 eth_block: r.eth_block, checks })
+}
+
+/// The deployment that runs in the network's zone, where the module has it from, and the line for the open's checks.
+#[cfg(feature = "lez-041")]
+fn deployment_in_zone(lez: &Lez) -> Result<(&'static Deployment, &'static str, String), String> {
+    let zone = lez.zone()?;
+    let (dep, source) = deployment_by_zone(&zone)?;
+    let line = format!("LEZ: the network's zone is {}: {} ({source}); every signature of this session is bound to this zone (LEZ #1168)", hex(&zone), dep.name);
+    Ok((dep, source, line))
+}
+
+#[cfg(not(feature = "lez-041"))]
+fn deployment_in_zone(lez: &Lez) -> Result<(&'static Deployment, &'static str, String), String> {
+    Err(format!(
+        "refused before anything was signed or sent: a bare LEZ RPC address ({}) is opened by the module built for LEZ v0.4.1, \
+         which finds the deployment by the network's zone (getZoneId, LEZ #1168); open the test network's address instead",
+        lez.url
+    ))
+}
+
+/// The deployment checked against the chains: on Ethereum the chain and the vault holding the deployment's
+/// configuration; on LEZ the bridge program carrying the deployment's image and its configuration paired with this
+/// vault and chain.
+fn check_deployment(dep: &'static Deployment, lez: &Lez, eth_via: &EthVia, checks: &mut Vec<String>) -> Result<Read, String> {
     let vault: [u8; 20] = fixed(&json!(dep.vault), "vault")?;
     let cid: Hash = fixed(&json!(dep.config_id), "config_id")?;
     let program = AccountId::new(lezkey::id_from_string(dep.bridge_program)?);
+    let path = eth_via.path(dep.evm_chain_id);
+    let eth = eth_via.label(dep.evm_chain_id);
 
     // 2. Ethereum: the chain and the vault's configuration, at the endpoint the person uses.
-    let mut v = crate::evm::Vault::new(&json!({ "via": "http", "rpc_url": eth }), vault, dep.from_block)?;
+    let mut v = crate::evm::Vault::new(&path, vault, dep.from_block)?;
     let chain = v.chain_id()?;
     if chain != dep.evm_chain_id {
         return Err(format!("wrong chain id: {eth} answers chain {chain}, not Sepolia ({}); refused", dep.evm_chain_id));
@@ -895,7 +1147,7 @@ fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
         _ => return Err("config(cid) on this LEZ network is not a bridge configuration; refused".into()),
     }
     checks.push(format!("LEZ (head {head}): the bridge program carries its image id 0x{}…; its configuration is paired with this vault (as this host reports it)", &dep.bridge_image_id[..12]));
-    Ok(Checked { dep, lez, faucet, vault, cid, program, head, eth_block, checks })
+    Ok(Read { vault, cid, program, head, eth_block, eth: path })
 }
 
 /// Opens the session (see the file's comment for what is checked) with the view's channel (`seal.rs`): the phrase
@@ -905,11 +1157,29 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
     if is_open() {
         return Err(ALREADY_OPEN.into());
     }
-    let base = endpoint(
-        params["network"].as_str().ok_or("open_network needs `network`: the test network's address (https://…)")?,
-        "network",
-    )?;
-    let eth = endpoint(params["eth_rpc"].as_str().filter(|s| !s.trim().is_empty()).unwrap_or(DEFAULT_SEPOLIA_RPC), "eth_rpc")?;
+    // Where the network is: a Ferrata test network's gateway (`network`: its /wallet/config.json names the deployment), or
+    // a bare LEZ RPC address (`lez_rpc`, LEZ v0.4.1: the deployment found by the network's zone).
+    let given = |k: &str| params[k].as_str().filter(|s| !s.trim().is_empty());
+    let (base, bare) = match (given("network"), given("lez_rpc")) {
+        (Some(_), Some(_)) => return Err("open_network takes `network` (a Ferrata test network's address) or `lez_rpc` (a LEZ RPC address), not both".into()),
+        (Some(g), None) => (endpoint(g, "network")?, false),
+        (None, Some(r)) => (endpoint(r, "lez_rpc")?, true),
+        (None, None) => return Err("open_network needs `network`: the test network's address (https://…), or `lez_rpc`: a LEZ RPC address".into()),
+    };
+    // Ethereum: Logos Core's eth_rpc_module (reads; sends through tx_sender_module, approved in the Logos signer), or the
+    // module's own client at the endpoint given (reads only).
+    let eth_via = match params["eth_via"].as_str().unwrap_or("http") {
+        "eth_rpc_module" => EthVia::Module,
+        "http" | "" => EthVia::Http(endpoint(given("eth_rpc").unwrap_or(DEFAULT_SEPOLIA_RPC), "eth_rpc")?),
+        other => return Err(format!("eth_via {other:?}: \"eth_rpc_module\" (Logos Core's: reads, and sends approved in the Logos signer) or \"http\" (the module's own client: reads only)")),
+    };
+    // The bridge program's binary this machine's settings name (`host.program_bin`), which LEZ's wallet in lez_core
+    // executes and proves a private claim or burn with: read now, its image held to the deployment's at every private
+    // call (`private_ready`).
+    let program_bin = match params["host"]["program_bin"].as_str().filter(|s| !s.is_empty()) {
+        Some(path) => Some((path.to_string(), std::fs::read(path).map_err(|e| format!("host.program_bin {path}: {e}"))?)),
+        None => None,
+    };
     // Every input is checked, and the network too, before the phrase is opened or a seed derived (review round 2, MF3:
     // a refused open leaves nothing of them behind).
     let sealed = match (params.get("phrase_sealed").filter(|p| !p.is_null()), params["generate"] == true) {
@@ -922,10 +1192,20 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         Some(a) => Some(address(a, "depositor")?),
         None => None,
     };
-    if base.starts_with("https://") || eth.starts_with("https://") {
+    if base.starts_with("https://") || matches!(&eth_via, EthVia::Http(u) if u.starts_with("https://")) {
         crate::rpc::set_https(https_post);
     }
-    let c = check_network(&base, &eth)?;
+    let mut c = if bare { check_lez_rpc(&base, &eth_via)? } else { check_network(&base, &eth_via)? };
+    let image: [u8; 32] = fixed(&json!(c.dep.bridge_image_id), "image id")?;
+    let program_bin = program_bin.map(|(path, elf)| {
+        let image_of = program_image(&elf);
+        c.checks.push(match &image_of {
+            Ok(i) if *i == image => format!("the bridge program's binary this machine names ({path}) runs the deployment's image 0x{}…: private calls are executed and proven with it", &hex(i)[2..14]),
+            Ok(i) => format!("the bridge program's binary this machine names ({path}) runs image {}, not the deployment's 0x{}: every private call is refused", hex(i), c.dep.bridge_image_id),
+            Err(e) => format!("the bridge program's binary this machine names ({path}) is not a guest program ({e}): every private call is refused"),
+        });
+        ProgramBin { path, elf, image: image_of }
+    });
 
     // The phrase, only now: opened from its seal or made here (its bytes wiped when this function returns), then the
     // seed and the keys. The process is not dumpable since seal_key (no core dump of it, and no other process of the
@@ -943,7 +1223,7 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
     let accounts = lezkey::public_accounts(&seed, GAP)?;
     #[cfg(feature = "lez-040")]
     let accounts = lezkey040::public_accounts(&seed, GAP)?;
-    let private = lezkey::private_account_ids(&seed, GAP);
+    let private: Vec<[u8; 32]> = lezkey::private_account_ids(&seed, GAP).into_iter().collect();
     let keys = {
         let bridge_seed = Zeroizing::new(lezkey::hmac256(seed.as_ref(), crate::BRIDGE_SEED_LABEL));
         WipedKeys::new(BridgeKeys::from_bridge_seed(bridge_seed.as_ref()))
@@ -960,17 +1240,26 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         "public_accounts": accounts.iter().map(|a| hex(&a.id)).collect::<Vec<_>>(),
         "private_accounts": private.iter().map(|p| hex(p)).collect::<Vec<_>>(),
         "proofs": "none",
-        "eth_rpc": eth,
+        "eth_rpc": eth_via_url(&eth_via),
+        "eth_path": c.eth,
+        "eth_via": match eth_via { EthVia::Module => "eth_rpc_module", EthVia::Http(_) => "http" },
         "sequencer": c.lez.url,
         "network": base,
+        "network_kind": if bare { "lez_rpc" } else { "gateway" },
         "network_session": true,
         "from_block": c.dep.from_block,
+        "bridge_image_id": c.dep.bridge_image_id,
+        "deployment": c.dep.name,
+        "deployment_source": c.source,
     });
     let mut summary = json!({
         "network": c.dep.name,
+        "deployment_source": c.source,
         "address": base,
         "lez_rpc": c.lez.url,
-        "eth_rpc": eth,
+        "eth_rpc": eth_via_url(&eth_via),
+        "eth_via": eth_via.label(c.dep.evm_chain_id),
+        "faucet": c.faucet.is_some(),
         "chain_id": c.dep.evm_chain_id,
         "vault": hex(&c.vault),
         "config_id": hex(&c.cid),
@@ -1006,9 +1295,13 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         cid: c.cid,
         vault: c.vault,
         chain_id: c.dep.evm_chain_id,
-        eth,
+        eth: c.eth,
         from_block: c.dep.from_block,
-        bridge: BridgeProgram::of_image_id(&fixed(&json!(c.dep.bridge_image_id), "image id")?)?,
+        bridge: BridgeProgram::of_image_id(&image)?,
+        image,
+        program_bin,
+        private,
+        burn_scan: BurnScan::default(),
         accounts,
         keys,
         #[cfg(feature = "lez-041")]
@@ -1089,16 +1382,160 @@ pub(crate) fn own_burns() -> Result<(u64, Vec<(u64, bw::Note)>), String> {
     Ok((256, out))
 }
 
+/// The borsh tags a burn's note follows in a block's bytes, each before the configuration id: a public `Burn` message's
+/// (`BridgeMessage::Burn`) and the burn's record (`BridgeState::Burn`, what a private burn publishes).
+fn burn_tags(cid: &Hash) -> Vec<Vec<u8>> {
+    let note = bw::Note { r: [0; 32], memo: [0; 20], mac: [0; 16], token: [0; 20], amount: [0; 32], c_out: [0; 32] };
+    let record = borsh::to_vec(&BridgeState::Burn(bw::BurnRecord { config_id: *cid, note })).expect("borsh");
+    let message = borsh::to_vec(&bw::BridgeMessage::Burn { config_id: *cid, r: note.r, memo: note.memo, mac: note.mac, token: note.token,
+                                                           amount: note.amount, c_out: note.c_out })
+        .expect("borsh");
+    [record, message].iter().map(|b| b[..33].to_vec()).collect()
+}
+
+/// The notes that follow one of `tags` in `bytes` (a candidate each: [`zone_burns`] keeps the ones LEZ holds).
+fn notes_in(bytes: &[u8], tags: &[Vec<u8>]) -> Vec<bw::Note> {
+    const NOTE: usize = 32 + 20 + 16 + 20 + 32 + 32;
+    let mut out = Vec::new();
+    for t in tags {
+        let mut at = 0;
+        while let Some(i) = bytes[at..].windows(t.len()).position(|w| w == &t[..]) {
+            let start = at + i + t.len();
+            if let Some(b) = bytes.get(start..start + NOTE) {
+                if let Ok(n) = bw::Note::try_from_slice(b) {
+                    out.push(n);
+                }
+            }
+            at += i + 1;
+        }
+    }
+    out
+}
+
+fn is_loopback(url: &str) -> bool {
+    let rest = url.split("://").nth(1).unwrap_or("");
+    let host = host_of(rest.split('/').next().unwrap_or(""));
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1")
+}
+
+/// Every burn applied in the zone, in the order of its blocks: what a release proves its burn against (the checkpoint's
+/// burn tree holds the zone's burns in that order), read by this module from the zone's blocks through its RPC
+/// (`getBlockRange`; each block is LEZ's borsh): a note follows its tag and the configuration id in a block's bytes (a
+/// public `Burn` message, or the record a private burn publishes), and a candidate is kept only when its `burn(cid, r)`
+/// actor holds exactly that record (`getAccount`), once (its `r`), at its first block. Blocks already read are kept for
+/// the session: a call reads the new ones only. On a shared RPC (not this machine) at most 2 requests a second; a range
+/// the RPC refuses (its response cap) is asked again in halves.
+pub(crate) fn zone_burns() -> Result<Vec<bw::Note>, String> {
+    use base64::Engine as _;
+    let lez = lez()?;
+    let (program, cid, mut next, mut burns) = with(|n| Ok((n.program, n.cid, n.burn_scan.next.max(1), n.burn_scan.burns.clone())))?;
+    let head = lez.head()?;
+    let tags = burn_tags(&cid);
+    let pace = !is_loopback(&lez.url);
+    let mut span: u64 = 64;
+    while next <= head {
+        let end = (next + span - 1).min(head);
+        if pace {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let blocks = match lez.call("getBlockRange", json!([next, end])) {
+            Ok(v) => v,
+            Err(_) if span > 1 => {
+                span /= 2;
+                continue;
+            }
+            Err(e) => return Err(format!("the zone's blocks from {next}: {e}")),
+        };
+        let list = blocks.as_array().ok_or("getBlockRange: not a list of blocks")?;
+        if list.is_empty() {
+            return Err(format!("the zone's RPC returned no block from {next} to {end} (its head is {head})"));
+        }
+        let mut last = next;
+        for b in list {
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(b.as_str().ok_or("getBlockRange: a block that is not base64")?)
+                .map_err(|e| format!("getBlockRange: a block that is not base64 ({e})"))?;
+            let id = u64::from_le_bytes(bytes.get(..8).ok_or("getBlockRange: a block shorter than its id")?.try_into().expect("8 bytes"));
+            last = last.max(id);
+            for note in notes_in(&bytes, &tags) {
+                if burns.iter().any(|x| x.r == note.r) {
+                    continue;
+                }
+                if pace {
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+                if let Some(state) = lez.state(&bw::burn_actor(program, &cid, &note.r))? {
+                    if matches!(BridgeState::try_from_slice(&state), Ok(BridgeState::Burn(rec)) if rec.note == note && rec.config_id == cid) {
+                        burns.push(note);
+                    }
+                }
+            }
+        }
+        next = last + 1;
+    }
+    with_mut(|n| {
+        n.burn_scan = BurnScan { next, burns: burns.clone() };
+        Ok(())
+    })?;
+    Ok(burns)
+}
+
 /// `module.*` of a chain service, answered here for the network session: the LEZ side alone (`lez_only`; the session
 /// reads Ethereum itself through its `eth` path).
 pub(crate) fn answer(method: &str, params: &Value) -> Result<Value, String> {
     match method {
         "module.info" => Ok(json!({ "lez_head": lez()?.head()?, "relayer": null, "sequencer": lez()?.url })),
         "module.inputs" => inputs(params),
-        // A private account's state is LEZ's wallet's to decrypt: not read in this session.
-        "module.private" => Ok(json!({ "known": false, "bridge_state": "0x", "not_read": "private accounts are read by LEZ's wallet (the ferrata tool)" })),
+        // A private account's state is LEZ's wallet's to decrypt: read by the wallet lez_core holds (checked for this
+        // session first), or not at all.
+        "module.private" => private_read(params["account"].as_str().ok_or("module.private: account")?),
         m => Err(format!("{m}: not part of the network session")),
     }
+}
+
+/// A private account's state as LEZ's wallet in lez_core reads it (it decrypts it), after the session's checks of that
+/// wallet ([`private_ready`]); none read when no such wallet serves this session.
+fn private_read(account: &str) -> Result<Value, String> {
+    if with(|n| Ok(n.program_bin.is_none()))? && !crate::lez::active() {
+        return Ok(json!({ "known": false, "bridge_state": "0x",
+                          "not_read": "no LEZ wallet in lez_core serves this session (this machine names no bridge program binary): a private account is read by LEZ's wallet, which decrypts it" }));
+    }
+    private_ready()?;
+    let program = with(|n| Ok(hex(n.program.value())))?;
+    crate::lez::private_read(account, &program)
+}
+
+/// Whether the session's private calls can go through LEZ's wallet in lez_core now, checked before a private call is
+/// prepared and again before it is sent, and before a private account is read (nothing is signed or sent otherwise):
+/// the bridge program's binary this machine names runs the deployment's image; lez_core holds a wallet that is a client
+/// of this session's sequencer and holds its private account /0 (`lez.rs check_held`); and that sequencer still runs the
+/// session's zone (v0.4.1, LEZ #1168: read again here, at the same address). The first time, the session takes that
+/// wallet (`lez.rs use_held`: no password, and the phrase never crosses Logos Core's IPC). The checks, as said.
+pub(crate) fn private_ready() -> Result<Value, String> {
+    let (lez, private0, image, program_bin) = with(|n| {
+        let bin = match &n.program_bin {
+            None => return Err("refused before anything was signed or sent: this machine names no bridge program binary (host.program_bin), which LEZ's wallet executes and proves a private call with".to_string()),
+            Some(b) => match &b.image {
+                Ok(i) if *i == n.image => (b.path.clone(), hex(i)),
+                Ok(i) => return Err(format!(
+                    "refused before anything was signed or sent: the bridge program's binary this machine names ({}) runs image {}, not the deployment's {}: a private call proven with it would not be this deployment's program",
+                    b.path, hex(i), hex(&n.image))),
+                Err(e) => return Err(format!("refused before anything was signed or sent: the bridge program's binary this machine names ({}) is not a guest program: {e}", b.path)),
+            },
+        };
+        Ok((n.lez.clone(), hex(&n.private[0]), hex(&n.image), bin))
+    })?;
+    let held = crate::lez::check_held(&lez.url, &private0)?;
+    #[cfg(feature = "lez-041")]
+    let zone = json!(hex(&zone_to_sign(&lez)?));
+    #[cfg(not(feature = "lez-041"))]
+    let zone = Value::Null;
+    if !crate::lez::active() {
+        let elf = with(|n| Ok(n.program_bin.as_ref().map(|b| b.elf.clone()).unwrap_or_default()))?;
+        crate::lez::use_held(&held, elf)?;
+    }
+    Ok(json!({ "wallet": held, "zone": zone, "program_bin": program_bin.0, "image_id": image,
+               "by": "LEZ's wallet in lez_core (opened or restored there from this phrase): no password and no phrase over Logos Core's IPC" }))
 }
 
 fn inputs(params: &Value) -> Result<Value, String> {
@@ -1119,7 +1556,7 @@ fn inputs(params: &Value) -> Result<Value, String> {
         "read_by": "ferrata_bridge_module (network session): the bridge's actors read one by one through the network's RPC, no history scan",
     });
     // The newest imported root: probed from the vault's leaf count down (at most 64 counts, as the web wallet looks).
-    let count = crate::evm::Vault::new(&json!({ "via": "http", "rpc_url": eth }), vault, from_block)?.next_leaf_index(None)?;
+    let count = crate::evm::Vault::new(&eth, vault, from_block)?.next_leaf_index(None)?;
     let mut imported = Vec::new();
     let low = count.saturating_sub(63).max(1);
     for k in (low..=count).rev() {
@@ -1146,14 +1583,19 @@ fn inputs(params: &Value) -> Result<Value, String> {
         }
         out["public_holder_states"] = json!(states);
     }
-    // The wallet's own burns by counter (`burn_index` here is the counter i: the zone's index needs its history).
-    let (_, burns) = own_burns()?;
-    out["burns"] = json!(burns
-        .iter()
-        .map(|(i, note)| json!({ "burn_index": i, "note": {
-            "r": hex(&note.r), "memo": hex(&note.memo), "mac": hex(&note.mac), "token": hex(&note.token),
-            "amount": hex(&note.amount), "c_out": hex(&note.c_out) } }))
-        .collect::<Vec<_>>());
+    let note_json = |note: &bw::Note| json!({ "r": hex(&note.r), "memo": hex(&note.memo), "mac": hex(&note.mac), "token": hex(&note.token),
+                                               "amount": hex(&note.amount), "c_out": hex(&note.c_out) });
+    if params["zone_burns"] == true {
+        // Every burn of the zone in its order (`burn_index`: its place in the burn tree), read from the zone's blocks
+        // (`zone_burns`): what a release proves against.
+        let burns = zone_burns()?;
+        out["burns"] = json!(burns.iter().enumerate().map(|(k, n)| json!({ "burn_index": k, "note": note_json(n) })).collect::<Vec<_>>());
+        out["burns_read_by"] = json!("ferrata_bridge_module (network session): the zone's blocks read through its RPC (getBlockRange), each burn checked at its burn(cid, r) actor");
+    } else {
+        // The wallet's own burns by counter (`burn_index` here is the counter i: the zone's index needs its blocks).
+        let (_, burns) = own_burns()?;
+        out["burns"] = json!(burns.iter().map(|(i, note)| json!({ "burn_index": i, "note": note_json(note) })).collect::<Vec<_>>());
+    }
     Ok(out)
 }
 
@@ -1178,6 +1620,31 @@ pub(crate) fn bridge_program() -> Result<BridgeProgram, String> {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root_index: usize, what: &str, payer: u32,
                       expect: Option<WActor>, gas_limit: u64, reply: Value, holding_of: u32) -> Result<Value, String> {
+    prepare_inner(kind, message, accounts, root_index, what, payer, expect, None, gas_limit, reply, holding_of)
+}
+
+/// [`prepare`] for a call whose effect is a change of `changed` (a LEZ admin call: the configuration or a token's gate),
+/// read now and again once the call is in a block.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_changing(kind: &'static str, message: &[u8], accounts: &Value, root_index: usize, what: &str, payer: u32,
+                               changed: WActor, gas_limit: u64, reply: Value) -> Result<Value, String> {
+    prepare_inner(kind, message, accounts, root_index, what, payer, None, Some(changed), gas_limit, reply, payer)
+}
+
+/// The most gas this module lets one call ask for: ten times a claim's.
+pub(crate) const MAX_GAS: u64 = 10_000_000;
+
+fn gas_ceiling(gas_limit: u64) -> Result<(), String> {
+    if gas_limit > MAX_GAS {
+        return Err(format!("refused: the call asks for a gas limit of {gas_limit}, above this module's ceiling of {MAX_GAS}: nothing was signed or sent"));
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepare_inner(kind: &'static str, message: &[u8], accounts: &Value, root_index: usize, what: &str, payer: u32,
+                 expect: Option<WActor>, changed: Option<WActor>, gas_limit: u64, reply: Value, holding_of: u32) -> Result<Value, String> {
+    gas_ceiling(gas_limit)?;
     if kind == "claim" {
         // Signed only in the layout of the deployment's program: a claim the program cannot read is refused there, and
         // a claim it misreads must not be signed (the test network's B1 reads a range this tree's layout dropped).
@@ -1320,9 +1787,11 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
         let hash = lezkey040::message_with_keys(&bytes, &zone, &next);
         (bytes, hash, max_fee, balance)
     };
-    let mut raw = [0u8; 16];
-    getrandom::getrandom(&mut raw).map_err(|e| format!("no randomness from the operating system: {e}"))?;
-    let id = hex(&raw)[2..].to_string();
+    let changed = match changed {
+        Some(a) => Some((a, lez.state(&a)?)),
+        None => None,
+    };
+    let id = pending_id()?;
     let signer_names: Vec<String> = signers.iter().map(named).collect();
     let record = json!({
         "pending_id": id,
@@ -1349,16 +1818,168 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
             #[cfg(feature = "lez-040")]
             nonces,
             expect,
+            changed,
             what: what.to_string(),
             payer,
             max_fee,
             reply,
             holding_of,
+            private: None,
             made: Instant::now(),
         });
         Ok(())
     })?;
     Ok(record)
+}
+
+fn pending_id() -> Result<String, String> {
+    let mut raw = [0u8; 16];
+    getrandom::getrandom(&mut raw).map_err(|e| format!("no randomness from the operating system: {e}"))?;
+    Ok(hex(&raw)[2..].to_string())
+}
+
+/// The most a private call's transaction is taken to weigh when its fee ceiling is priced (a succinct receipt and its
+/// public part with room to spare): 2 MiB.
+pub(crate) const PRIVATE_TX_BYTES: usize = 2 << 20;
+
+/// Builds a private call (a claim to a private account, a private burn) for the person's approval, and sends nothing:
+/// LEZ's wallet in lez_core executes, proves and sends it only after [`confirm`] with its id, as approved. Checked first,
+/// before anything is shown for approval ([`private_ready`]): the program binary runs the deployment's image, lez_core's
+/// wallet is this session's (its sequencer, its private /0) and the zone is the session's. Its fee is paid inside its
+/// proof by the private account (no gas drop on this path): the approval names the most it may reserve, priced at the
+/// network's fee state now for [`MAX_GAS`] and [`PRIVATE_TX_BYTES`], and the call is refused above [`MAX_FEE`].
+/// `hidden` and `public`: what stays hidden and what LEZ sees, shown with it. `expect`: the actor it writes (a claim's
+/// nullifier, a burn's record): written means applied.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_private(kind: &'static str, message: &[u8], accounts: &Value, root_index: usize, what: &str,
+                              expect: WActor, reply: Value, hidden: Value, public: Value) -> Result<Value, String> {
+    let list = accounts.as_array().ok_or("accounts")?;
+    let first = list.first().ok_or("a private call names its private account first")?;
+    let owner: [u8; 32] = fixed(&first["account"], "accounts[0].account")?;
+    let index = with(|n| Ok(n.private.iter().position(|p| *p == owner)))?;
+    if first["kind"] != "private_self" || index.is_none() {
+        return Err("refused: a private call of this session starts at one of its own private accounts; nothing was signed or sent".into());
+    }
+    for (i, a) in list.iter().enumerate().skip(1) {
+        if !matches!(a["kind"].as_str(), Some("pda" | "public")) {
+            return Err(format!("refused: accounts[{i}] of a private call is {}: a private call here names its private account and the bridge's accounts only; nothing was signed or sent", a["kind"]));
+        }
+    }
+    let ready = private_ready()?;
+    let lez = lez()?;
+    let (be, bs) = lez.base_fees()?;
+    let (_, ceiling) = lezkey::fee_for(MAX_GAS, PRIVATE_TX_BYTES, be, bs);
+    if ceiling > MAX_FEE {
+        return Err(format!(
+            "refused: at the network's fee state this private call may reserve up to {ceiling} units (10^-9 LGO), above this module's ceiling of {MAX_FEE}: nothing was signed or sent"
+        ));
+    }
+    let id = pending_id()?;
+    let hash = ferrata_bridge_core::sha256(message);
+    let program_hex = with(|n| Ok(hex(n.program.value())))?;
+    let a = index.expect("checked above");
+    let record = json!({
+        "pending_id": id,
+        "kind": kind,
+        "what": what,
+        "private": true,
+        "payer": format!("your private account /{a}, inside the call's proof (no gas drop here): the surplus over the fee charged comes back to it"),
+        "signers": [],
+        "by": "LEZ's wallet in lez_core executes and proves it with your private account's keys, then sends it; nothing of it is signed by this module",
+        "gas_limit": MAX_GAS,
+        "max_fee": ceiling.to_string(),
+        "fee_unit": "10^-9 LGO",
+        "fee_rule": "before it is proven lez_core prices it (a dry run): above this ceiling it is refused, nothing signed or sent",
+        "message_hash": hex(&hash),
+        "message_hash_is": "SHA-256 of the bridge message LEZ's wallet is asked to execute (the transaction's own hash is known once it is proven)",
+        "hidden": hidden,
+        "public_on_lez": public,
+        "checks": ready,
+        "expires_in_s": PENDING_TTL.as_secs(),
+        "signed": false,
+    });
+    with_mut(|n| {
+        n.pending = Some(Pending {
+            id,
+            kind,
+            bytes: message.to_vec(),
+            #[cfg(not(feature = "lez-040"))]
+            signers: Vec::new(),
+            hash,
+            #[cfg(feature = "lez-040")]
+            nonces: Vec::new(),
+            expect: Some(expect),
+            changed: None,
+            what: what.to_string(),
+            payer: a as u32,
+            max_fee: ceiling,
+            reply,
+            holding_of: 0,
+            private: Some(PrivateSend { message_hex: hex(message), accounts: accounts.clone(), root_index: root_index as u64, program_hex,
+                                        ceiling, gas_ceiling: MAX_GAS }),
+            made: Instant::now(),
+        });
+        Ok(())
+    })?;
+    Ok(record)
+}
+
+/// The private call `p` sent through LEZ's wallet in lez_core, as approved: the session's checks again, then lez_core's
+/// dry run (its fee reserve and gas held to the approved ceilings; the program's own refusal named), then the send
+/// (executed, proven and sent there), its block (`getTransaction`) and whether it applied (the actor it writes exists).
+/// No other path: a failure is said with its reason, and nothing else is sent.
+fn confirm_private(p: Pending, ps: PrivateSend) -> Result<Value, String> {
+    let checks = private_ready()?;
+    let lez = lez()?;
+    crate::jobs::phase("pricing", json!({ "by": "lez_core: a dry run of the call (executed unproven, nothing sent)" }));
+    let dry = crate::lez::dry_run_private(&ps.message_hex, &ps.accounts, ps.root_index, &ps.program_hex)?;
+    let reserve: u128 = dry["reserve"].as_str().and_then(|r| r.parse().ok()).ok_or_else(|| format!("lez_core's dry run named no fee reserve: {dry}"))?;
+    let cycles: u64 = dry["cycles"].as_str().and_then(|c| c.parse().ok()).unwrap_or(0);
+    if let Some(why) = dry["revert_reason"].as_str() {
+        return Err(format!("refused before anything was signed or sent: the bridge program refuses this call in lez_core's dry run: {why}"));
+    }
+    if reserve > ps.ceiling || reserve > MAX_FEE {
+        return Err(format!(
+            "refused before anything was signed or sent: LEZ's wallet would reserve {reserve} units (10^-9 LGO) for this call's fee, above the {} you approved (this module's ceiling is {MAX_FEE})",
+            ps.ceiling
+        ));
+    }
+    if cycles > ps.gas_ceiling {
+        return Err(format!("refused before anything was signed or sent: the call's public part takes {cycles} cycles, above the gas ceiling of {} you approved", ps.gas_ceiling));
+    }
+    let sent = crate::lez::send_private(&ps.message_hex, &ps.accounts, ps.root_index, &ps.program_hex, &p.what)?;
+    let hash = sent["reply"]["tx_hash"].as_str().unwrap_or("").trim_start_matches("0x").to_string();
+    crate::jobs::phase("sent", json!({ "tx_hash": hash, "prove_ms": sent["prove_ms"], "by": "lez_core (LEZ's wallet: executed, proven and sent there)",
+                                         "waiting_for": "the block that applies it" }));
+    let t0 = Instant::now();
+    let block = loop {
+        if let Some(b) = lez.block_of(&hash)? {
+            break b;
+        }
+        if t0.elapsed() > Duration::from_secs(600) {
+            return Err(format!("{}: transaction {hash} is not in a LEZ block after ten minutes; check before trying again", p.what));
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    };
+    let applied = match &p.expect {
+        Some(a) => lez.state(a)?.is_some(),
+        None => true,
+    };
+    let mut out = p.reply;
+    out["settled"] = json!(applied);
+    out["reverted"] = json!(!applied);
+    out["private"] = json!(true);
+    out["what"] = json!(format!("{} (block {block}, transaction {hash})", p.what));
+    out["tx_hash"] = json!(hash);
+    out["block"] = json!(block);
+    out["fee"] = json!({ "reserved_at_most": reserve.to_string(), "approved_ceiling": ps.ceiling.to_string(), "unit": "10^-9 LGO",
+                         "paid_by": format!("your private account /{} (inside the proof)", p.payer), "dry_run": dry });
+    out["proof"] = json!({ "by": "LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer",
+                           "prove_ms": sent["prove_ms"], "program_bin_sha256": sent["program_bin_sha256"] });
+    out["lez"] = json!({ "via": "lez_core", "synced_to": sent["synced_to"], "attempts": sent["attempts"], "checks": checks,
+                         "poll_transaction_status": crate::lez::poll(&hash), "applied_per": "this module: getTransaction (its block), then getAccount of the actor it writes" });
+    out["approved"] = json!({ "pending_id": p.id, "message_hash": hex(&p.hash) });
+    Ok(out)
 }
 
 const NOT_PENDING: &str = "refused: no transaction waits for approval under this id (it was sent, replaced by a newer one, or \
@@ -1373,6 +1994,20 @@ pub(crate) fn pending_kind(id: &str) -> Result<&'static str, String> {
 /// the network's RPC and waits for its block; the step's reply, completed. Run in a job's thread.
 pub(crate) fn confirm(id: &str) -> Result<Value, String> {
     let lez = lez()?;
+    let private = with_mut(|n| {
+        if !matches!(&n.pending, Some(p) if p.id == id && p.private.is_some()) {
+            return Ok(None);
+        }
+        let mut p = n.pending.take().expect("checked above");
+        if p.made.elapsed() >= PENDING_TTL {
+            return Err("refused: the approval waited more than five minutes (fees and the chain move): prepare it again".to_string());
+        }
+        let ps = p.private.take().expect("checked above");
+        Ok(Some((p, ps)))
+    })?;
+    if let Some((p, ps)) = private {
+        return confirm_private(p, ps);
+    }
     let (p, tx) = with_mut(|n| {
         match &n.pending {
             Some(p) if p.id == id => {}
@@ -1427,9 +2062,10 @@ pub(crate) fn confirm(id: &str) -> Result<Value, String> {
         }
         std::thread::sleep(Duration::from_secs(2));
     };
-    let applied = match &p.expect {
-        Some(a) => Some(lez.state(a)?.is_some()),
-        None => None,
+    let applied = match (&p.expect, &p.changed) {
+        (Some(a), _) => Some(lez.state(a)?.is_some()),
+        (None, Some((a, before))) => Some(lez.state(a)? != *before),
+        (None, None) => None,
     };
     let mut out = p.reply;
     out["settled"] = json!(applied.unwrap_or(true));
@@ -1451,10 +2087,12 @@ pub(crate) fn confirm(id: &str) -> Result<Value, String> {
 pub(crate) fn faucet(index: u32) -> Result<Value, String> {
     let (id, key) = public_account(index)?;
     let (url, lez) = with(|n| Ok((n.faucet.clone(), n.lez.clone())))?;
+    let url = url.ok_or("no faucet: this session was opened at a bare LEZ RPC address, which names none (fund the account another way)")?;
     let before = lez.balance(&id).unwrap_or(0);
     // A never-used account's admission key: its public key up to LEZ v0.4.0-rc3; its initial key state (66 hex) on
     // v0.4.0, which the test network's faucet takes on a v0.4.0 network.
     let body = json!({ "account": lezkey::id_string(&id), "public_key": key }).to_string();
+    crate::outcalls::count(crate::outcalls::GATEWAY, "POST faucet");
     let (status, text, retry) = post(&url, &body, Duration::from_secs(120))?;
     let reply: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "ok": false, "error": format!("HTTP {status}") }));
     if reply["ok"] != true {
@@ -1563,8 +2201,10 @@ pub(crate) mod tests {
         let dep = if F13_STAND_IN_DEPLOYMENT.load(Ordering::SeqCst) { &F13_DEPLOYMENT } else { &KNOWN[0] };
         Ok(Checked {
             dep,
+            source: COMPILED_IN,
             lez: Lez { url: format!("{base}/rpc") },
-            faucet: format!("{base}/faucet"),
+            faucet: Some(format!("{base}/faucet")),
+            eth: Value::Null,
             vault: fixed(&json!(dep.vault), "vault")?,
             cid: fixed(&json!(dep.config_id), "config_id")?,
             program: AccountId::new(lezkey::id_from_string(dep.bridge_program)?),
@@ -1572,6 +2212,29 @@ pub(crate) mod tests {
             eth_block: 1,
             checks: vec!["(a test: the network's checks were not run)".into()],
         })
+    }
+
+    /// The deployment this machine's settings name, for a test (instead of reading [`DEPLOYMENT_ENV`]).
+    pub(crate) static LOCAL_STAND_IN: Mutex<Option<&'static Deployment>> = Mutex::new(None);
+
+    /// The image id a test's program binary runs (instead of RISC Zero's computation, which needs a real guest).
+    pub(crate) static IMAGE_OF: Mutex<Option<fn(&[u8]) -> Result<[u8; 32], String>>> = Mutex::new(None);
+
+    /// A bare LEZ RPC's checks, for a stand-in at `rpc`: the deployment this machine's settings name when a test set one
+    /// ([`LOCAL_STAND_IN`]), else the stand-in's (no faucet; no Ethereum side).
+    pub(crate) fn checked_stand_in_rpc(rpc: &str) -> Result<Checked, String> {
+        let local = *LOCAL_STAND_IN.lock().unwrap();
+        let mut c = checked_stand_in(rpc.trim_end_matches("/rpc"))?;
+        c.lez = Lez { url: rpc.to_string() };
+        c.faucet = None;
+        if let Some(d) = local {
+            c.dep = d;
+            c.source = FROM_THIS_MACHINE;
+            c.vault = fixed(&json!(d.vault), "vault")?;
+            c.cid = fixed(&json!(d.config_id), "config_id")?;
+            c.program = AccountId::new(lezkey::id_from_string(d.bridge_program)?);
+        }
+        Ok(c)
     }
 
     /// The view's side of a new channel: open_network's parameters (`params` with key_id, view_key and the sealed

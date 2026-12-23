@@ -27,6 +27,7 @@ mod lezkey;
 #[cfg(feature = "lez-040")]
 mod lezkey040;
 mod net;
+mod outcalls;
 mod rpc;
 mod seal;
 mod send;
@@ -288,6 +289,11 @@ thread_local! {
     /// Set only while this thread runs one MAC-verified call of the network session's view (session.rs `route`):
     /// `keys()` then takes the session's keys. Nothing in a request selects them.
     static SESSION_KEYS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether this thread runs with the network session's keys (a verified call of its view, or a job it started).
+pub(crate) fn session_keys_on() -> bool {
+    SESSION_KEYS.with(std::cell::Cell::get)
 }
 
 /// Runs `f`, one verified call of the network session's view, with the session's keys available to `keys()`; the

@@ -200,9 +200,13 @@ where
         id
     };
     let p = params.clone();
+    // A job started by a verified call of the network session's view runs with the session's keys, as that call did
+    // (`crate::keys`): only such a call starts one with them.
+    let keys = crate::session_keys_on();
     let body = move || {
         CURRENT.with(|c| c.set(id));
-        let outcome = catch_unwind(AssertUnwindSafe(|| step(&p))).unwrap_or_else(|_| Err("the job's step panicked".to_string()));
+        let run = || if keys { crate::with_session_keys(|| step(&p)) } else { step(&p) };
+        let outcome = catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|_| Err("the job's step panicked".to_string()));
         CURRENT.with(|c| c.set(0));
         finish(id, outcome);
     };
