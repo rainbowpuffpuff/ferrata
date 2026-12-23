@@ -455,6 +455,12 @@ Rectangle {
     function approvalOf(j) {
         if (!j || !j.phases) return "";
         var last = j.phases[j.phases.length - 1];
+        // The release handed to the relayer: its daemon wraps the proof and sends it from its own account, after the
+        // relayer's approval in the Logos signer (its queue: Signer -> Requests).
+        if (last.state === "proving" && j.kind === "release" && relayerEth())
+            return "Proving the release on this machine (r0vm), then handing it to your relayer " + relayerName() + ".";
+        if (last.state === "handed to the relayer" || last.state === "relayer")
+            return "Handed to your relayer " + relayerName() + ": it wraps the proof and sends the release. Approve its send in the Logos signer (Signer, Requests: the relayer's account " + Fmt.short(info && info.eth_relayer ? info.eth_relayer.address : "") + "). Nothing is sent until it is approved.";
         if (last.state !== "awaiting_approval") return "";
         // A LEZ role message: held by the role's wallet until a person approves exactly it there.
         if (last.detail.approval_id)
@@ -563,6 +569,10 @@ Rectangle {
     // The module's session sends Ethereum through Logos Core's send stack (`wallet eth`): the release goes from the
     // user's release account (no relayer on this path), the vault's admin runs from this view.
     function logosEth() { return !!(info && info.eth); }
+    // On that path the release may be handed to a relayer the person chose (`wallet eth`'s relayer, RFP-022 U.2): this
+    // machine proves it, the relayer module wraps it and sends it from its own account, after its approval in the signer.
+    function relayerEth() { return logosEth() && !!(info && info.eth_relayer && info.eth_relayer.address); }
+    function relayerName() { return relayerEth() ? info.eth_relayer.module + " (" + Fmt.short(info.eth_relayer.address) + ")" : ""; }
     // The vault actions that name a token, and each action's parameters as the module takes them (admin.rs).
     property var vaultTokenActions: ["register_token", "set_deposits_enabled", "set_token_cap", "set_release_delay", "announce_fees", "apply_fees", "set_token_deposits_frozen", "set_token_releases_frozen"]
     function vaultTemplate(a) {
@@ -998,7 +1008,7 @@ Rectangle {
                 objectName: "page.redeem"
                 spacing: 8
                 Heading { text: "Burn on LEZ, release on Ethereum" }
-                Note { text: "A burn publishes a note whose recipient is encrypted to you. After a checkpoint covers it, " + (netOpen ? "the release is proven on your machine by the ferrata tool from the same phrase (its input says which burn it is) and presented to the vault by a relayer or by you" : logosEth() ? "you release it on Ethereum from your release account (on this path no relayer sends it)" : "a relayer releases it on Ethereum") + ": the release does not say which burn it pays." }
+                Note { text: "A burn publishes a note whose recipient is encrypted to you. After a checkpoint covers it, " + (netOpen ? "the release is proven on your machine by the ferrata tool from the same phrase (its input says which burn it is) and presented to the vault by a relayer or by you" : relayerEth() ? "the release is proven on your machine and handed to your relayer, " + relayerName() + ", which wraps the proof and sends it on Ethereum" : logosEth() ? "you release it on Ethereum from your release account (on this path no relayer sends it)" : "a relayer releases it on Ethereum") + ": the release does not say which burn it pays." }
                 Box {
                     PlainLabel { objectName: "burn.holding"; text: "Private holding /0: " + Fmt.eth(holding("private")) + "  ·  public holding /0: " + Fmt.eth(holding("public")); font.bold: true }
                     RowLayout {
@@ -1037,7 +1047,7 @@ Rectangle {
                 }
                 LeakList {
                     objectName: "burn.leaks"; summaryName: "burn.leaks.summary"
-                    items: Privacy.burnLeaks({ kind: burnKind, freshRecipient: !info || recipient.toLowerCase() !== String(info.user.depositor).toLowerCase(), relayer: !logosEth(), delay: releaseDelayOn, delayHours: releaseDelayHours, lezFeeDrop: transport === "module" && !netOpen ? gasDropPays : undefined })
+                    items: Privacy.burnLeaks({ kind: burnKind, freshRecipient: !info || recipient.toLowerCase() !== String(info.user.depositor).toLowerCase(), relayer: !logosEth() || relayerEth(), delay: releaseDelayOn, delayHours: releaseDelayHours, lezFeeDrop: transport === "module" && !netOpen ? gasDropPays : undefined })
                 }
                 PlainLabel { objectName: "burn.result"; text: burnText; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Box {
@@ -1063,12 +1073,12 @@ Rectangle {
                     }
                     CheckBox { objectName: "release.skipDelay"; visible: releaseBurn >= 0 && releaseHeld(releaseBurn); text: "Release now anyway (less private)"; checked: false; onClicked: releaseSkipDelay = checked }
                     Button { objectName: "release.wait"; visible: transport === "devnet" && releaseBurn >= 0 && releaseHeld(releaseBurn); text: "Devnet: let the delay pass (moves the devnet clock " + hoursLeft(releaseHeldUntil[releaseBurn]) + " h on)"; onClicked: letTimePass(releaseHeldUntil[releaseBurn]) }
-                    Button { objectName: "release.submit"; text: netOpen ? "How to release (the ferrata tool proves it)" : (logosEth() ? "Release from your release account" : "Release through a relayer"); enabled: busy === 0 && !jobRunning() && releaseBurn >= 0 && connectedAccount !== "" && (!releaseHeld(releaseBurn) || releaseSkipDelay); onClicked: reviewRelease() }
+                    Button { objectName: "release.submit"; text: netOpen ? "How to release (the ferrata tool proves it)" : (relayerEth() ? "Release through your relayer" : logosEth() ? "Release from your release account" : "Release through a relayer"); enabled: busy === 0 && !jobRunning() && releaseBurn >= 0 && connectedAccount !== "" && (!releaseHeld(releaseBurn) || releaseSkipDelay); onClicked: reviewRelease() }
                 }
                 PlainLabel { objectName: "release.result"; text: releaseText; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 RowLayout {
                     StepTable { step: "burn" }
-                    StepTable { step: "release"; ownRelease: logosEth(); tableName: "redeem.steps.release" }
+                    StepTable { step: "release"; ownRelease: logosEth() && !relayerEth(); tableName: "redeem.steps.release" }
                 }
                 Item { Layout.fillHeight: true }
             }
@@ -1334,9 +1344,9 @@ Rectangle {
                 objectName: "page.privacy"
                 spacing: 8
                 Heading { text: "What is public and what is private" }
-                Note { text: "The defaults are the recommended choices: fixed denominations, a private destination, a random delay before the claim, a relayer for the release where the path has one, a fresh recipient, and a gas drop: the network's gas-drop relayer pays a private claim's and burn's LEZ fee through a sealed credit to a fresh one-time account, as the ferrata tool does (it learns a time, that account and the address you post from, never which deposit). Unchecked, or where the network publishes no relayer, your own private account pays it, which can link the claim to where its native LEZ came from; a plaintext claim's public account always pays its own. What stays linkable even then: the token, the denomination and the time window; a public account's history; a recipient you reuse." + (logosEth() ? " On this path (Ethereum through Logos Core's send stack) the release is sent from your own release account, not by a relayer: that account is linked to the recipient on Ethereum." : "") }
+                Note { text: "The defaults are the recommended choices: fixed denominations, a private destination, a random delay before the claim, a relayer for the release where the path has one, a fresh recipient, and a gas drop: the network's gas-drop relayer pays a private claim's and burn's LEZ fee through a sealed credit to a fresh one-time account, as the ferrata tool does (it learns a time, that account and the address you post from, never which deposit). Unchecked, or where the network publishes no relayer, your own private account pays it, which can link the claim to where its native LEZ came from; a plaintext claim's public account always pays its own. What stays linkable even then: the token, the denomination and the time window; a public account's history; a recipient you reuse." + (relayerEth() ? " On this path (Ethereum through Logos Core's send stack) the release is proven on your machine and sent by the relayer you chose, " + relayerName() + ", from its own account: no account of yours appears beside the recipient." : logosEth() ? " On this path (Ethereum through Logos Core's send stack) the release is sent from your own release account, not by a relayer: that account is linked to the recipient on Ethereum." : "") }
                 RowLayout { StepTable { step: "deposit" } StepTable { step: "claim" } }
-                RowLayout { StepTable { step: "burn" } StepTable { step: "release"; ownRelease: logosEth(); tableName: "privacy.steps.release" } }
+                RowLayout { StepTable { step: "burn" } StepTable { step: "release"; ownRelease: logosEth() && !relayerEth(); tableName: "privacy.steps.release" } }
                 Item { Layout.fillHeight: true }
             }
 
@@ -1507,8 +1517,9 @@ Rectangle {
         }
         propose({
             title: "Release on Ethereum",
-            rows: [["Requested by", "Ferrata Bridge (ferrata_bridge_ui)"], ["Account", info && info.eth ? "your release account, through Logos Core's tx_sender_module (you approve it in the Logos signer; the relay fee comes back to it)" : "a permissionless relayer sends it and pays the gas"], ["Asset", "ETH"], ["Destination", "the recipient in your burn note"], ["Program", "the Ferrata vault " + (info ? info.vault : "")]],
-            effects: ["The vault pays the burn's amount to the recipient", "Spends the burn's release nullifier NOut; does not say which burn"]
+            rows: [["Requested by", "Ferrata Bridge (ferrata_bridge_ui)"], ["Account", relayerEth() ? "your relayer " + relayerName() + ": it sends the release from its own account through Logos Core's tx_sender_module, after its approval in the Logos signer, and the relay fee goes to it" : info && info.eth ? "your release account, through Logos Core's tx_sender_module (you approve it in the Logos signer; the relay fee comes back to it)" : "a permissionless relayer sends it and pays the gas"], ["Asset", "ETH"], ["Destination", "the recipient in your burn note"], ["Program", "the Ferrata vault " + (info ? info.vault : "")]],
+            effects: relayerEth() ? ["This machine proves the release (r0vm: minutes on a CPU); the journal names your relayer, which alone is paid the relay fee", "The relayer wraps the proof to Groth16 and sends it", "The vault pays the burn's amount to the recipient", "Spends the burn's release nullifier NOut; does not say which burn"]
+                                  : ["The vault pays the burn's amount to the recipient", "Spends the burn's release nullifier NOut; does not say which burn"]
         }, function () {
             ethStep("release", "release", { burn_index: releaseBurn }, function (ok, v, job) {
                 if (!ok) { releaseText = notDone("Not released", v, job); return; }

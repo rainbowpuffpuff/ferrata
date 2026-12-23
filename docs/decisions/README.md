@@ -25,7 +25,7 @@ gates and the post-F-1 privacy-table regeneration with its original pre-F-1 comp
 At each milestone delivery the log is checked against the design notes and brought up to date in the same tagged
 commit.
 
-**Numbers held.** 0070–0074 and 0076, by records on branches not merged yet; a number leaves this line when its record arrives.
+**Numbers held.** 0070–0074, by records on branches not merged yet; a number leaves this line when its record arrives.
 
 **Options.** The chosen option is the last; the decision it records is in the record's sources. Every other option
 says where the repository records it (*Recorded:*), or which RFP clause rules it out (*Ruled out:*), or that it is
@@ -110,5 +110,6 @@ a later record, its text kept. A record describes only work in this tree.
 | [0068](0068-public-testnet-rule-a-founding-keys-and-derived-wait.md) | Rule (A) on LEZ's public testnet takes the zone's 4 founding channel keys with t = 3, and a wait of 39,660 s | 18 December 2026 | accepted; the vault deployed on Sepolia with both (EVIDENCE row 335), and the return leg run under them (row 336) | RFP-022 Sec.2, Sec.3, S.1 |
 | [0069](0069-follow-the-public-testnet-head-and-point-reviewers-to-its-run.md) | Follow LEZ's public testnet at its head, re-read each transaction once Finalized, and point reviewers to the public run | 18–22 December 2026 | accepted; the light client, the bridge run and the return leg followed the head; the README's third link for reviewers is the public run's page since 22 December 2026 | RFP-021 S.1, F.1; RFP-022 S.1 |
 | [0075](0075-daemons-reach-the-chains-through-logos-core-modules.md) | In Logos Core, the daemons reach LEZ through `lez_core` and Ethereum through `eth_rpc_module` | 22–23 December 2026 | accepted; built and tested with stand-in module calls; run on 23 December 2026 in a headless Logos Core beside a local LEZ v0.4.1 zone: the relayer and the monitor with an anvil fork of Sepolia (steps A–E: run 13, and run 14 with the modules built after the merge), the attestor with the rule (B) guest in the executor (attestor run 2, steps F–K) (`e2e/runs/logoscore-daemons-v041/`, EVIDENCE row 355) | RFP-022 U.3 |
+| [0076](0076-release-proven-by-the-module-and-sent-by-the-relayer-module.md) | In Logos Basecamp, the module proves the release and `ferrata_relayer_module` wraps and sends it; every Ethereum send is approved in `evm_signer_ui` | 22–23 December 2026 | accepted; built and run in one headless Logos Basecamp on a local LEZ v0.4.1 zone and an anvil fork of Sepolia (EVIDENCE row 356) | RFP-022 U.1, U.2 |
 | [0077](0077-an-open-waits-for-opens-not-final-yet.md) | An updater's `Open` waits for another party's `Open` in a block that is not final yet | 23 December 2026 | accepted; built and tested in process; a run on a LEZ v0.4.1 sequencer under way | RFP-021 R.9 |
 | [0078](0078-the-updater-that-paid-last-goes-last.md) | The updater that finished the last job lets the others open the next, and a job's opener goes on with it at once | 23 December 2026 | accepted; built and tested in process; runs on a LEZ v0.4.1 sequencer under way | RFP-021 R.9, R.10 |
