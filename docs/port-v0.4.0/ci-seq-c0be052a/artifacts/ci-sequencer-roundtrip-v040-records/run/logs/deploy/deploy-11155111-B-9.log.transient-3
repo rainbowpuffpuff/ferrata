@@ -1,0 +1,6 @@
+No files changed, compilation skipped
+[2m2026-12-23T03:08:06.328265Z[0m [31mERROR[0m [2msharedbackend[0m[2m:[0m Failed to send/recv `basic` [3merr[0m[2m=[0mfailed to get account for 0xdaE97900D4B184c5D2012dcdB658c008966466DD: server returned an error response: error code -32000: pubnet: transient: pubnet: transient: eth_getBalance: no 1 endpoints give the same answer (http://127.0.0.1:18547: -32603 failed to get account for 0xdaE97900D4B184c5D2012dcdB) [3maddress[0m[2m=[0m0xdaE97900D4B184c5D2012dcdB658c008966466DD
+Error: EVM error
+
+Context:
+- database error: failed to get account for 0xdaE97900D4B184c5D2012dcdB658c008966466DD: server returned an error response: error code -32000: pubnet: transient: pubnet: transient: eth_getBalance: no 1 endpoints give the same answer (http://127.0.0.1:18547: -32603 failed to get account for 0xdaE97900D4B184c5D2012dcdB)
