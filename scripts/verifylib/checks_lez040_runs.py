@@ -1206,6 +1206,27 @@ CI_RUNS = (
          "sequencer-attest-v040": ("success", None),
          "sequencer-roundtrip-v040": ("success", None),
      }),
+    # testnet-041 at 3fc1253d (the relayer, the monitor and the attestor through Logos Core's modules, the mini-app's
+    # network session with Logos modules only, the updater's jobs shared between updaters, checkpoints after the first,
+    # the modules' build on macOS): ci.yml's run of this tree, every v0.4.0 job passed.
+    ("docs/port-v0.4.0/ci-3fc1253d", 51419259377, "3fc1253dbca86852ad000ba500704fa1892817cb",
+     {"workflow": "ci", "event": "push", "branch": "testnet-041", "privacy": ("33", "33", "hold")}, {
+         "lez-040 (harness-1)": ("success", (45, 0, 0)),
+         "lez-040 (harness-2)": ("success", (37, 0, 0)),
+         "lez-040 (harness-3)": ("success", (47, 0, 0)),
+         "lez-040 (harness-4)": ("success", (39, 0, 1)),
+         "lez-040 (updater-gate)": ("success", (19, 0, 0)),
+         "lez-040 (updater-privacy)": ("success", (134, 0, 0)),
+         "lez-040-guests": ("success", None),
+     }),
+    # testnet-041 at 3fc1253d: sequencer.yml dispatched there; the run passed, with the records the three v0.4.0 jobs
+    # uploaded.
+    ("docs/port-v0.4.0/ci-seq-3fc1253d", 51419254989, "3fc1253dbca86852ad000ba500704fa1892817cb",
+     {"workflow": "sequencer", "event": "workflow_dispatch", "branch": "testnet-041"}, {
+         "sequencer-zone-v040": ("success", None),
+         "sequencer-attest-v040": ("success", None),
+         "sequencer-roundtrip-v040": ("success", None),
+     }),
 )
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
@@ -2178,6 +2199,8 @@ def _code_of_jobs(git_dir, wf_text: str, jobs: tuple, trees: tuple, head: str | 
                "docs/port-v0.4.0/ci-seq-f4ec1aac",
                "docs/port-v0.4.0/ci-c0be052a",
                "docs/port-v0.4.0/ci-seq-c0be052a",
+               "docs/port-v0.4.0/ci-3fc1253d",
+               "docs/port-v0.4.0/ci-seq-3fc1253d",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
                SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
                # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)

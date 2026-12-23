@@ -1,0 +1,14 @@
+{
+ "artifact": "lez-v0.4.0-bundle",
+ "built": {
+  "attempt": "1",
+  "commit": "000814b0480a2799852d7e0467a51ef05d447fbc",
+  "job": "sequencer-zone-v040",
+  "ref": "refs/heads/main",
+  "run": "51334727753",
+  "time": "2026-12-23T13:36:55Z"
+ },
+ "bytes": 134649555,
+ "key": "lez-v0.4.0-bundle-431788399a8b420735534b7ff853673e106e042b91ddc5d5060e00311461a361",
+ "sha256": "6984baacd8202eb37dbb520f3361d47fe296f50b79b0efb5a38c1f04d36d77c2"
+}
