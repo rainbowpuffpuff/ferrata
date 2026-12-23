@@ -1392,6 +1392,31 @@ def feature_gates(text: str, enabled: set) -> tuple:
     return None, gated, ungated
 
 
+def lez_tag_features(tag: str) -> set:
+    """The features `lez/scripts/lez-select.sh TAG` makes the default of the manifests it marks (its `features_of`)."""
+    text = (ROOT / "lez/scripts/lez-select.sh").read_text(encoding="utf-8")
+    arms = dict(re.findall(r"""(\S+)\) echo ('[^']*'|"") ;;""", text.split("features_of() {", 1)[1].split("\n}", 1)[0]))
+    return set(re.findall(r'"([^"]+)"', arms.get(tag, arms.get("*", ""))))
+
+
+def enabled_features(pkg_dir: pathlib.Path, pkg: dict, features: list, flags: set, env: dict) -> set:
+    """The features of package `pkg` a cargo command enables: those it names, the defaults (where the job selected
+    another LEZ tag first, scripts/ci/lez-harness.sh with FERRATA_LEZ_TAG, that tag's in a manifest lez-select.sh
+    rewrites), and every feature those imply."""
+    enabled = set(features)
+    if "--no-default-features" not in flags:
+        marked = re.search(r"^default = \[[^\]]*\] # lez-select$", (pkg_dir / "Cargo.toml").read_text(encoding="utf-8"), re.M)
+        tag = env.get("FERRATA_LEZ_TAG")
+        enabled |= lez_tag_features(tag) if marked and tag else set(pkg.get("features", {}).get("default", []))
+    todo = list(enabled)
+    while todo:
+        for implied in pkg.get("features", {}).get(todo.pop(), []):
+            if implied not in enabled:
+                enabled.add(implied)
+                todo.append(implied)
+    return enabled
+
+
 def cargo_runs(cmd: Cmd, path: str, text: str | None = None) -> tuple[bool, str]:
     """Whether `cargo test` as traced runs the tests of a Rust file; (False, why) otherwise. `text`, if given, is
     read in place of the file's contents (the tests of this module use it)."""
@@ -1548,11 +1573,9 @@ def cargo_runs(cmd: Cmd, path: str, text: str | None = None) -> tuple[bool, str]
         runs_unit = True
         runs_doc = (kind == "lib")
     # features
-    if required:
-        defaults = set(pkg.get("features", {}).get("default", [])) if "--no-default-features" not in flags else set()
-        enabled = set(opts["features"]) | defaults
-        if "--all-features" not in flags and not set(required) <= enabled:
-            return False, f"needs features {required}"
+    enabled = enabled_features(pkg_dir, pkg, opts["features"], flags, cmd.env)
+    if required and "--all-features" not in flags and not set(required) <= enabled:
+        return False, f"needs features {required}"
     if text is None:
         text = (ROOT / path).read_text(encoding="utf-8", errors="replace")
     # filters and harness options
@@ -1581,8 +1604,6 @@ def cargo_runs(cmd: Cmd, path: str, text: str | None = None) -> tuple[bool, str]
 
     def _doc_ok() -> tuple[bool, str]:
         if "--all-features" not in flags:
-            enabled = set(opts["features"]) | (set(pkg.get("features", {}).get("default", []))
-                                               if "--no-default-features" not in flags else set())
             file_gate, _gated, _ungated = feature_gates(text, enabled)
             if file_gate:
                 return False, f"the whole file is compiled only with feature {file_gate!r}, which the command does not enable"
@@ -1608,8 +1629,6 @@ def cargo_runs(cmd: Cmd, path: str, text: str | None = None) -> tuple[bool, str]
         return False, "the file has no #[test]"
     # Tests compiled out by a feature the command does not enable (feature_gates).
     if "--all-features" not in flags:
-        enabled = set(opts["features"]) | (set(pkg.get("features", {}).get("default", []))
-                                           if "--no-default-features" not in flags else set())
         file_gate, gated, ungated = feature_gates(text, enabled)
         if file_gate:
             return False, f"the whole file is compiled only with feature {file_gate!r}, which the command does not enable"

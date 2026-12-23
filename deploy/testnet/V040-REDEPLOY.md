@@ -662,7 +662,6 @@ not a rerun); the gates on staged artifacts need the owner's files, and these ar
   `sequencer.yml` writes it at `82594a81`, every step passing (run 46193311538, `docs/port-v0.4.0/ci-seq-82594a81/`), and
   each passed every step on the build box at `61d40bde` (`e2e/runs/ci-zone-v040-gate-2/`,
   `e2e/runs/ci-sequencer-attest-v040-gate-2/`), trees whose files the jobs read equal this one's (`lez040-ci-gates`).
-  `sequencer-roundtrip-v040` keeps `continue-on-error`, shown, not gating: GitHub's run passed it too, but files it builds
-  from (`cli/`, `modules/`) changed since.
+  `sequencer-roundtrip-v040` gates too since 23 December 2026, after passing in every recorded run from 21 December on.
 - The runbook itself has never been executed; only §3.7's installer command and the gates are tested
   (`deploy/testnet/tests/test_bridge_tag.py`, `test_v040_pins.py`).
