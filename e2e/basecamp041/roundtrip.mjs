@@ -725,11 +725,21 @@ step("admin: LEZ Freeze and its lift, Pause and Tick through the module, each as
     }
   }
   writeJson("lez-admin-tries.json", { record_slot: slot, time_record: { block: tr.block, timestamp_s: tr.timestamp, header_bytes: tr.header ? (tr.header.length - 2) / 2 : 0 }, freeze_until_ms: untilMs, outcome, tries });
+  st.lezAdmin = { record_slot: slot, freeze_until_ms: untilMs, outcome };
   chain("after the LEZ admin messages");
   await tab(app, "admin");
   await click(app, "admin.refresh");
   await idle(app);
   await picture(app, "b31-admin-after-the-lez-messages");
+  // Freeze, its lift and Tick must settle, and the token's gate must read the freeze back (a failure here keeps the run:
+  // the zone stays, and this step can run again). Pause is expected to be refused before sending: no watcher.
+  const settled = (n) => outcome[n] && outcome[n].job && outcome[n].job.state === "settled";
+  const notSettled = ["freeze", "lift", "tick"].filter((n) => !settled(n));
+  log({ lez_pause: { error: outcome.pause && outcome.pause.error, job: outcome.pause && outcome.pause.job } });
+  check(notSettled.length === 0, `LEZ Freeze, its lift and Tick settled (not settled: ${notSettled.join(", ") || "none"})`);
+  const fz = outcome.freeze.token_gate_after || {}, lf = outcome.lift.token_gate_after || {};
+  check(String(fz.mints_frozen_until_ms) === String(untilMs), `after the Freeze the token's mints are frozen until ${fz.mints_frozen_until_ms} ms (asked ${untilMs})`);
+  check(Number(lf.mints_frozen_until_ms) < untilMs, `after the lift: mints frozen until ${lf.mints_frozen_until_ms} ms`);
 }, { roundTrip: true });
 
 step("the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui", async (app) => {
