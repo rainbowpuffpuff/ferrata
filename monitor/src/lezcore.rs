@@ -352,29 +352,32 @@ fn http_get_json(url: &str, path: &str, timeout: Duration) -> Result<Value> {
     write!(s, "GET {full} HTTP/1.1\r\nHost: {host}\r\nAccept: application/json\r\nConnection: close\r\n\r\n")?;
     let mut raw = Vec::new();
     s.take(8 << 20).read_to_end(&mut raw)?;
-    let text = String::from_utf8_lossy(&raw);
-    let (head, body) = text.split_once("\r\n\r\n").context("no HTTP header")?;
+    let at = raw.windows(4).position(|w| w == b"\r\n\r\n").context("no HTTP header")?;
+    let (head, body) = (String::from_utf8_lossy(&raw[..at]), &raw[at + 4..]);
     let status = head.split_whitespace().nth(1).unwrap_or("");
     ensure!(status == "200", "HTTP {status}");
     let chunked = head.lines().any(|l| {
         let l = l.to_ascii_lowercase();
         l.starts_with("transfer-encoding:") && l.contains("chunked")
     });
-    let body = if chunked { dechunk(body)? } else { body.to_string() };
-    serde_json::from_str(&body).context("not JSON")
+    let body = if chunked { dechunk(body)? } else { body.to_vec() };
+    serde_json::from_slice(&body).context("not JSON")
 }
 
-fn dechunk(mut s: &str) -> Result<String> {
-    let mut out = String::new();
+/// A chunked body's bytes. The sizes count bytes, so the body is cut as bytes: a chunk may end inside a character.
+fn dechunk(mut s: &[u8]) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
     loop {
-        let (size, rest) = s.split_once("\r\n").context("a short chunk")?;
+        let at = s.windows(2).position(|w| w == b"\r\n").context("a short chunk")?;
+        let size = std::str::from_utf8(&s[..at]).context("a chunk size")?;
         let n = usize::from_str_radix(size.split(';').next().unwrap_or("").trim(), 16).context("a chunk size")?;
         if n == 0 {
             return Ok(out);
         }
+        let rest = &s[at + 2..];
         ensure!(rest.len() >= n, "a short chunk");
-        out.push_str(&rest[..n]);
-        s = rest[n..].strip_prefix("\r\n").unwrap_or(&rest[n..]);
+        out.extend_from_slice(&rest[..n]);
+        s = rest[n..].strip_prefix(b"\r\n").unwrap_or(&rest[n..]);
     }
 }
 
@@ -581,6 +584,13 @@ mod tests {
 
     #[test]
     fn dechunk_reads_a_chunked_body() {
-        assert_eq!(dechunk("4\r\n{\"a\"\r\n3\r\n:1}\r\n0\r\n\r\n").unwrap(), "{\"a\":1}");
+        assert_eq!(dechunk(b"4\r\n{\"a\"\r\n3\r\n:1}\r\n0\r\n\r\n").unwrap(), b"{\"a\":1}");
+        // Chunks that end inside a character are put together; a size that is none, or larger than what came, is refused.
+        let e = "\u{e9}".as_bytes();
+        let split = [&b"1\r\n"[..], &e[..1], b"\r\n1\r\n", &e[1..], b"\r\n0\r\n\r\n"].concat();
+        assert_eq!(dechunk(&split).unwrap(), e);
+        for bad in [&b"zz\r\nab\r\n0\r\n\r\n"[..], b"9\r\nab\r\n0\r\n\r\n", b"4", b"\xff\r\nab"] {
+            assert!(dechunk(bad).is_err(), "{bad:?}");
+        }
     }
 }
