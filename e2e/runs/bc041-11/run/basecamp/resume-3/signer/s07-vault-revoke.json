@@ -1,0 +1,61 @@
+{
+  "handle": "smh_dad7c1f00becc9af75a677f9a0bea1f32",
+  "bundle_id": "3b0846d78804a360351630d3d1ab720e5386b12b91008b032a24988cfa02240a",
+  "requester": "tx_sender_module",
+  "collects": "password",
+  "needs_secret": true,
+  "signer_line": "Signs with: This device (Keystore) — asks for the account's password",
+  "status": "1 waiting",
+  "name": "vault-revoke",
+  "how": "shown by the intent evm.signing.approve",
+  "at": "2026-12-23T07:37:50.169Z",
+  "sections": {
+    "sectionRequester": [
+      "Requested by: tx_sender_module"
+    ],
+    "claimLine": [
+      "Purpose (claimed by the requester): Ferrata bridge admin (freeze_authority): revoke checkpoints from an index (vault 0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516 on chain 11155111) [asked by ferrata_bridge_module]"
+    ],
+    "noClaimLine": [
+      ""
+    ],
+    "sectionSigned": [
+      "What you are signing"
+    ],
+    "renderLine": [
+      "Account: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+      "Commitment: 3b0846d78804a360351630d3d1ab720e5386b12b91008b032a24988cfa02240a",
+      "1 item(s) to sign:",
+      "  [1] Transaction on chain 11155111",
+      "      To: 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+      "      Value: 0x0 (0)",
+      "      Nonce: 0x77c6 (30662)",
+      "      Gas limit: 0x1c2ba (115386)",
+      "      Max fee per gas: 25551352 wei (0.025551352 gwei)",
+      "      Max priority fee per gas: 20000000 wei (0.02 gwei)",
+      "      Fee at most: 2948268301872 wei (0.000002948268301872 of the native coin)",
+      "      Selector: 0x1a59a156",
+      "      Data: 0x1a59a1560000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "sectionInterpretation": [
+      "What this signer makes of section 2"
+    ],
+    "interpretationLine": [
+      "Interpreted: unavailable — selector 0x1a59a156 could not be resolved",
+      "  ! Neither this contract nor this selector is known."
+    ],
+    "noInterpretationLine": [
+      ""
+    ],
+    "signerLine": [
+      "Signs with: This device (Keystore) — asks for the account's password"
+    ]
+  },
+  "view_named": "smh_dad7c1f00becc9af75a677f9a0bea1f32",
+  "same_as_the_view_named": true,
+  "after": {
+    "status": "Approved — 1 item signed",
+    "error": "",
+    "queue": 0
+  }
+}

@@ -1,0 +1,127 @@
+{"t":"2026-12-23T07:20:44.861Z","ops":"env","ms":12,"exit":0,"out":"{\"rpc\":\"http://127.0.0.1:13145\",\"chain_id\":11155111,\"vault\":\"0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516\",\"from_block\":12394474,\"depositor\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"relayer\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"freeze_authority\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"admin\":\"0x000000000000000000000000000000005E9DE901\",\"chain_url\":\"http://127.0.0.1:13170/\",\"config_id\":\"0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90\",\"genesis_state\":\"0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f\",\"groth16_verifier\":\"0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1\",\"sequencer\":\"http://127.0.0.1:13140\",\"gasdrop\":null}\n"}
+{"t":"2026-12-23T07:20:48.936Z","check":"inside Logos: the view's transport is the core module"}
+{"t":"2026-12-23T07:20:48.986Z","shot":"b01-basecamp-opens-the-mini-app","width":1440,"height":1300}
+{"t":"2026-12-23T07:20:48.986Z","step":"Basecamp opens the mini-app","ok":true,"ms":1079}
+{"t":"2026-12-23T07:20:49.075Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:20:49.750Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:20:50.885Z","click":"moduleRow.loadToggle.keystore_module","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:20:51.428Z","loaded":"keystore_module","was":"Load","load_ms":544}
+{"t":"2026-12-23T07:20:51.499Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:20:52.162Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:20:53.293Z","click":"moduleRow.loadToggle.signer_manager_module","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:20:53.810Z","loaded":"signer_manager_module","was":"Load","load_ms":520}
+{"t":"2026-12-23T07:20:53.855Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:20:54.523Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:20:55.651Z","click":"moduleRow.loadToggle.eth_rpc_module","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:20:56.185Z","loaded":"eth_rpc_module","was":"Load","load_ms":536}
+{"t":"2026-12-23T07:20:56.223Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:20:56.894Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:20:58.019Z","click":"moduleRow.loadToggle.fee_module","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:20:58.574Z","loaded":"fee_module","was":"Load","load_ms":557}
+{"t":"2026-12-23T07:20:58.630Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:20:59.292Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:21:00.420Z","click":"moduleRow.loadToggle.tx_sender_module","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:21:00.964Z","loaded":"tx_sender_module","was":"Load","load_ms":545}
+{"t":"2026-12-23T07:21:01.030Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:21:01.702Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:21:02.873Z","click":"moduleRow.loadToggle.evm_keystore_cli","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:21:03.413Z","loaded":"evm_keystore_cli","was":"Load","load_ms":546}
+{"t":"2026-12-23T07:21:03.462Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:21:04.131Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:21:05.264Z","click":"moduleRow.loadToggle.lez_core","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:21:05.804Z","loaded":"lez_core","was":"Load","load_ms":542}
+{"t":"2026-12-23T07:21:05.854Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:21:06.517Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:21:07.663Z","click":"moduleRow.loadToggle.ferrata_relayer_module","inspector":"Module Inspector"}
+{"t":"2026-12-23T07:21:08.204Z","loaded":"ferrata_relayer_module","was":"Load","load_ms":544}
+{"t":"2026-12-23T07:21:08.286Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:21:08.956Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:21:10.106Z","loaded":"ferrata_bridge_module","was":"Unload","load_ms":5}
+{"t":"2026-12-23T07:21:11.692Z","shot":"b02-module-inspector-every-core-module-loaded","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:11.772Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:21:12.456Z","click_text":"Apps Inspector","type":"LogosItemDelegate_QMLTYPE_107"}
+{"t":"2026-12-23T07:21:13.587Z","click":"moduleRow.loadToggle.evm_signer_ui","inspector":"Apps Inspector"}
+{"t":"2026-12-23T07:21:14.119Z","loaded_app":"evm_signer_ui","was":"Load","load_ms":534}
+{"t":"2026-12-23T07:21:15.700Z","shot":"b03-apps-inspector-signer-loaded","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:15.708Z","click":"sidebar.app.evm_signer_ui"}
+{"t":"2026-12-23T07:21:16.800Z","signer_state":{"ready":true,"showing":false,"queue":[],"status":"Nothing to approve","error":"","handle":""}}
+{"t":"2026-12-23T07:21:16.800Z","check":"the Signer app is ready, nothing waiting (Nothing to approve)"}
+{"t":"2026-12-23T07:21:16.808Z","click":"sidebar.app.ferrata_bridge_ui"}
+{"t":"2026-12-23T07:21:17.894Z","host_call":"keystore_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T07:21:17.908Z","host_call":"signer_manager_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T07:21:17.949Z","host_call":"eth_rpc_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T07:21:18.004Z","host_call":"fee_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T07:21:18.027Z","host_call":"tx_sender_module.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T07:21:18.045Z","host_call":"evm_keystore_cli.version","args":"[]","reply":"\"0.2.0\""}
+{"t":"2026-12-23T07:21:18.065Z","host_call":"ferrata_relayer_module.version","args":"[]","reply":"{\"lez_wallet\":false,\"methods\":[\"version\",\"run\",\"start\",\"status\",\"stop\",\"custody\"],\"module\":\"ferrata_relayer_module\",\"relayer\":{\"commit\":\"a063d6083c2e780bc7c2ed94cfb3f79efe98c30a\",\"crate\":\"ferrata-cli\",\"daemon\":\"ferrata_cli::relayerd (the ferrata-relayer binary's code)\",\"features\":[],\"lez\":\"v0.4.0-rc1 3478211\",\"source_sha256\":\"e319427086fe9dde24c4593cbfb4d4e6af9931cf646a8d02001548d13105a140\",\"version\":\"0.1.0\"},\"version\":\"0.1.0\",\"zones\":[\"devnet\"]}"}
+{"t":"2026-12-23T07:21:18.066Z","step":"every module of the run loaded in this Basecamp (Module Inspector, Apps Inspector)","ok":true,"ms":29080}
+{"t":"2026-12-23T07:21:18.093Z","host_call":"keystore_module.configure","args":"[\"{\\\"approvers\\\":[\\\"evm_signer_ui\\\"],\\\"custodians\\\":[\\\"evm_keystore_ui\\\",\\\"evm_keystore_cli\\\"],\\\"managers\\\":[\\\"signer_manager_module\\\"]}\"]","reply":"{\"approvers\":[\"evm_signer_ui\"],\"custodians\":[\"evm_keystore_ui\",\"evm_keystore_cli\"],\"managers\":[\"signer_manager_module\"],\"ok\":true}"}
+{"t":"2026-12-23T07:21:18.121Z","host_call":"signer_manager_module.configure","args":"[\"{\\\"approvers\\\":[\\\"evm_signer_ui\\\"],\\\"custodians\\\":[\\\"evm_keystore_ui\\\"],\\\"signers\\\":[\\\"keystore_module\\\"]}\"]","reply":"{\"approvers\":[\"evm_signer_ui\"],\"custodians\":[\"evm_keystore_ui\"],\"ok\":true,\"signers\":[\"keystore_module\"]}"}
+{"t":"2026-12-23T07:21:18.141Z","host_call":"eth_rpc_module.init_defaults","args":"[]","reply":"{\"applied\":true,\"ok\":true,\"seeded\":{\"1\":[\"*\"],\"560048\":[\"*\"],\"11155111\":[\"*\"]}}"}
+{"t":"2026-12-23T07:21:18.161Z","host_call":"eth_rpc_module.set_chain_config","args":"[11155111,\"{\\\"endpoint\\\":\\\"http://127.0.0.1:13145\\\"}\"]","reply":"true"}
+{"t":"2026-12-23T07:21:18.178Z","host_call":"eth_rpc_module.set_chain_enabled","args":"[11155111,true]","reply":"{\"chainId\":11155111,\"enabled\":true,\"ok\":true}"}
+{"t":"2026-12-23T07:21:18.210Z","host_call":"eth_rpc_module.verify_chain_id","args":"[11155111]","reply":"{\"chainId\":11155111,\"ok\":true,\"route\":\"direct\"}"}
+{"t":"2026-12-23T07:21:18.210Z","check":"eth_rpc_module reaches chain 11155111 (the run's anvil): {\"chainId\":11155111,\"ok\":true,\"route\":\"direct\"}"}
+{"t":"2026-12-23T07:21:18.542Z","imported":"eth-1.key","addresses":["0x70997970c51812dc3a010c7d01b50e0d17dc79c8"]}
+{"t":"2026-12-23T07:21:18.685Z","imported":"eth-2.key","addresses":["0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"]}
+{"t":"2026-12-23T07:21:18.841Z","imported":"eth-4.key","addresses":["0x15d34aaf54267db7d7c367839aaf71a00a2c6a65"]}
+{"t":"2026-12-23T07:21:18.892Z","accounts":"{\"accounts\":[{\"address\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"available\":true,\"chain\":null,\"family\":\"evm\",\"id\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"key\":\"0x15d34aaf54267db7d7c367839aaf71a00a2c6a65\",\"label\":null,\"origin\":{\"devices\":[{\"id\":\"local\",\"kind\":\"keystore\",\"name\":\"\"}],\"kind\":\"imported-key\",\"path\":\"\",\"phrase\":null},\"signer\":\"keystore_module\"},{\"address\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"available\":true,\"chain\":null,\"family\":\"evm\",\"id\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"key\":\"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc\",\"label\":null,\"origin\":{\"devices\":[{\"id\":\"local\",\"kind\":\"keystore\",\"name\":\"\"}],\"kind\":\"imported-key\",\"path\":\"\",\"phrase\":null},\"signer\":\"keystore_module\"},{\"address\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"available\":true,\"chain\":null,\"family\":\"evm\",\"id\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"key\":\"0x70997970c51812dc3a010c7d01b50e0d17dc79c8\",\"label\":null,\"origin\":{\"devices\":[{\"id\":\"local\",\"kind\":\"keystore\",\"name\":\"\"}],\"kind\":\"imported-key\",\"path\":\"\",\"phrase\":null},\"signer\":\"keystore_module\"}],\"ok\":true}"}
+{"t":"2026-12-23T07:21:18.893Z","check":"signer_manager_module lists the relayer 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, the depositor 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC and the freeze authority 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}
+{"t":"2026-12-23T07:21:18.893Z","step":"the host's setup: signing roles, the Ethereum endpoint, the keys in keystore_module","ok":true,"ms":826}
+{"t":"2026-12-23T07:21:18.924Z","host_call":"wallet open","params":"{\"chain\":\"http://127.0.0.1:13170/\"}","reply":"{\"ok\":true,\"result\":{\"chain\":\"http://127.0.0.1:13170/\",\"chain_id\":11155111,\"config_id\":\"0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90\",\"depositor\":\"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc\",\"module\":\"ferrata_bridge_module wallet session\",\"paths_reset\":[],\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"proofs\":\"real\",\"vault\":\"0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516\"}}"}
+{"t":"2026-12-23T07:21:18.924Z","check":"wallet open: "}
+{"t":"2026-12-23T07:21:19.208Z","host_call":"wallet lez","params":"{\"via\":\"lez_core\",\"wallet\":{\"config\":\"<work>/lezcore-wallet/wallet_config.json\",\"storage\":\"<work>/lezcore-wallet/storage.json\",\"password_file\":\"<work>/user/lez.pass\"},\"program_bin\":\"<tools>/ferrata_bridge.bin\",\"probe_una","reply":"{\"ok\":true,\"result\":{\"calls\":[{\"method\":\"get_sequencer_addr\",\"ms\":15,\"reply\":\"\"},{\"method\":\"open\",\"ms\":231,\"reply\":\"0\"},{\"method\":\"get_sequencer_addr\",\"ms\":0,\"reply\":\"http://127.0.0.1:13140/\"},{\"method\":\"get_current_block_height\",\"ms\":10,\"reply\":\"1304\"},{\"method\":\"list_accounts\",\"ms\":0}],\"plain_path\":\"the zone's history and Ethereum: the chain service; a send lez_core refuses goes through the chain service\",\"private_holding\":\"lez_core.sync_to_block + get_account_private, beside the chain service's wallet\",\"private_sends\":\"lez_core.send_generic_private_transaction_with_accounts (executed and proven by LEZ's wallet inside Logos Core)\",\"program_bin_bytes\":646252,\"program_bin_sha256\":\"0x7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031\",\"reads\":\"every bridge actor state through lez_core.get_account_public, beside the chain service's\",\"via\":\"lez_core\",\"wallet\":{\"config\":\"<work>/lezcore-wallet/wallet_config.json\",\"head\":\"1304\",\"holds_private_0\":true,\"password_file\":\"<work>/user/lez.pass\",\"private_accounts\":9,\"sequencer\":\"http://127.0.0.1:13140/\",\"storage\":\"<work>/lezcore-wallet/storage.json\"}}}"}
+{"t":"2026-12-23T07:21:19.208Z","check":"wallet lez (the user's LEZ wallet in lez_core): "}
+{"t":"2026-12-23T07:21:19.297Z","host_call":"ferrata_relayer_module.start","args":"[\"{\\\"args\\\":[\\\"--eth-rpc\\\",\\\"http://127.0.0.1:13145\\\",\\\"--vault\\\",\\\"0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516\\\",\\\"--chain-id\\\",\\\"11155111\\\",\\\"--from-block\\\",\\\"12394474\\\",\\\"--state\\\",\\\"<work>/relayer-state\\\",\\\"--send-via\\\",\\\"logos\\\",\\\"--from\\\",\\\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\\\",\\\"--approval-timeout\\\",\\\"3600\\\",\\\"--confirmations\\\",\\\"1\\\",\\\"--wrap-command\\\",\\\"<repo>/e2e/basecamp041/wrap.sh\\\",\\\"run\\\",\\\"--inbox\\\",\\\"<work>/relayer-inbox\\\",\\\"--poll-secs\\\",\\\"5\\\"]}\"]","reply":"{\"args\":[\"--eth-rpc\",\"http://127.0.0.1:13145\",\"--vault\",\"0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516\",\"--chain-id\",\"11155111\",\"--from-block\",\"12394474\",\"--state\",\"<work>/relayer-state\",\"--send-via\",\"logos\",\"--from\",\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"--approval-timeout\",\"3600\",\"--confirmations\",\"1\",\"--wrap-command\",\"<repo>/e2e/basecamp041/wrap.sh\",\"run\",\"--inbox\",\"<work>/relayer-inbox\",\"--poll-secs\",\"5\"],\"error\":null,\"events\":[{\"chainId\":11155111,\"configId\":\"0x0615084659d02e811a35ac755d73894f34f8b5387c42b865cc707a9a3e247f90\",\"confirmations\":1,\"event\":\"start\",\"finalState\":\"0xd43960f0e94040bd40bb46173829ba4e9f8c9fd492742ef8c9e7bfbe2a0a2149\",\"gasDrops\":false,\"importEvery\":3600,\"importRoots\":false,\"maxGas\":1000000,\"profitMarginBps\":null,\"relayer\":\"0x70997970c51812dc3a010c7d01b50e0d17dc79c8\",\"sendVia\":{\"fallback\":false,\"from\":\"0x70997970c51812dc3a010c7d01b50e0d17dc79c8\",\"module\":\"tx_sender_module\",\"path\":\"logos\"},\"t\":1798010479,\"tokenWeiPerUnit\":{},\"vault\":\"0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516\",\"zone\":null}],\"events_from\":0,\"events_total\":1,\"exit\":null,\"running\":true,\"started_at\":1798010479,\"stopped_at\":null,\"verdict\":\"started\"}"}
+{"t":"2026-12-23T07:21:19.391Z","host_call":"wallet eth","params":"{\"via\":\"eth_rpc_module\",\"chain_id\":11155111,\"from_block\":12394474,\"user\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"relayer\":{\"module\":\"ferrata_relayer_module\",\"address\":\"0x70997970C51812dc3A010C7d01b50e0d17dc79C8\",\"inbox\":\"<work>/relayer-inbox\",\"release_program\":\"<tools>/release.bin\",\"wait_s\":5400},\"admin","reply":"{\"ok\":true,\"result\":{\"configured\":{\"admin\":\"0x000000000000000000000000000000005E9DE901\",\"chain_id\":11155111,\"eth\":{\"chain_id\":11155111,\"via\":\"eth_rpc_module\"},\"freeze_authority\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"from_block\":12394474,\"relayer\":{\"address\":\"0x70997970c51812dc3a010c7d01b50e0d17dc79c8\",\"inbox\":\"<work>/relayer-inbox\",\"module\":\"ferrata_relayer_module\",\"release_program\":\"<tools>/release.bin\",\"wait_s\":5400},\"release_sender\":null,\"user\":\"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc\"},\"reads\":{\"calls\":3,\"chain_id\":11155111,\"routes\":[\"direct\",\"direct\",\"direct\"],\"via\":\"eth_rpc_module\"},\"release\":\"proven here and handed to ferrata_relayer_module (its inbox), which wraps it and sends it through tx_sender_module\",\"seen\":{\"block\":12394489,\"chain_id\":11155111,\"deposits\":1},\"sends\":\"tx_sender_module (one approval per send in the Logos signer)\"}}"}
+{"t":"2026-12-23T07:21:19.391Z","check":"wallet eth (Ethereum through eth_rpc_module and tx_sender_module; the release handed to ferrata_relayer_module): "}
+{"t":"2026-12-23T07:21:19.391Z","step":"the session: the module at the chains, the relayer module started","ok":true,"ms":492}
+{"t":"2026-12-23T07:21:19.483Z","shot":"b04-start","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:19.499Z","check":"no deposit before the wallet is connected"}
+{"t":"2026-12-23T07:21:19.642Z","click":"wallet.connect"}
+{"t":"2026-12-23T07:21:20.175Z","shot":"b05-wallet-account-selection","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:20.350Z","click":"wallet.account.0"}
+{"t":"2026-12-23T07:21:20.669Z","click":"header.refresh"}
+{"t":"2026-12-23T07:21:24.007Z","check":"the view knows the person's relayer ({\"address\":\"0x70997970c51812dc3a010c7d01b50e0d17dc79c8\",\"module\":\"ferrata_relayer_module\"})"}
+{"t":"2026-12-23T07:21:24.934Z","ops":"chain 0x341050f07340623ccd92adb45a9428d419798917","ms":927,"exit":0,"out":"e9c6ebe7dcb41e94e\",\"kind\":\"public\",\"reverted\":false,\"program\":\"bridge\",\"variant\":\"ImportRoot\",\"visible\":\"-\"},{\"block\":60,\"tx\":\"a44ed84d23e51ac5fb50d7e33549952d0028e22347d336e90aabff94cbf9f3dd\",\"kind\":\"public\",\"reverted\":false,\"program\":\"native_token\",\"variant\":\"-\",\"visible\":\"-\"},{\"block\":157,\"tx\":\"b0abfcd2170b1166248069a20bdaae00963ac9ea89d43769a4a9622688f30ede\",\"kind\":\"private\",\"reverted\":false,\"program\":\"native_token\",\"variant\":\"-\",\"visible\":\"-\"},{\"block\":353,\"tx\":\"67cf9af011c0e06c20213c7557d13f475f07c5169526b2b0b9d4b30ba46d2037\",\"kind\":\"private\",\"reverted\":false,\"program\":\"(private root)\",\"variant\":\"-\",\"visible\":\"Read,Issue\"},{\"block\":529,\"tx\":\"d7287d5a871b80e34cf96f61eeb3a3e9d5d4c75ee857cb7cb62bf14bac867314\",\"kind\":\"private\",\"reverted\":false,\"program\":\"(private root)\",\"variant\":\"-\",\"visible\":\"Burn\"},{\"block\":575,\"tx\":\"9164103d5497ad6d45a24e001cee0669454827168cb8e84d0de43b47aa24f853\",\"kind\":\"public\",\"reverted\":false,\"program\":\"bridge\",\"variant\":\"SetCap\",\"visible\":\"-\"},{\"block\":580,\"tx\":\"bcbf217beee8fef85f45dced2451f4ba49c0df79d76ed1b822031b8d316a43df\",\"kind\":\"public\",\"reverted\":false,\"program\":\"bridge\",\"variant\":\"Freeze\",\"visible\":\"-\"},{\"block\":586,\"tx\":\"b3ad4fe3bd93669a0ea28137ff8694ba7c146532ec925299aa4d82635053ad8d\",\"kind\":\"public\",\"reverted\":false,\"program\":\"bridge\",\"variant\":\"Freeze\",\"visible\":\"-\"},{\"block\":592,\"tx\":\"2fd9d9181763d7b88a1ef932bbec0003e3aaaa10ae4f8831f449cbba49f71e2a\",\"kind\":\"public\",\"reverted\":false,\"program\":\"bridge\",\"variant\":\"Tick\",\"visible\":\"-\"}]}}\n"}
+{"t":"2026-12-23T07:21:24.935Z","check":"the account the view shows is the chain's depositor"}
+{"t":"2026-12-23T07:21:24.935Z","check":"the Ethereum balance the view shows equals anvil's (99998991092885843680 wei)"}
+{"t":"2026-12-23T07:21:25.538Z","shot":"b06-connected-account-and-balances","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:25.538Z","step":"connect: the account and both sides' balances","ok":true,"ms":6145}
+{"t":"2026-12-23T07:21:25.540Z","step":"registry before the operator's first import","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"deposit: private, approved in evm_signer_ui","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"positions before the import (recovery from the seed)","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"the operator's import and the fee for the private account (not the user's steps)","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"the private claim, once its random delay has passed (proven by lez_core)","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"the private burn to a fresh address (proven by lez_core)","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"the checkpoint's input and its real proof started (the operator's prover)","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"admin: the vault's freeze authority freezes ETH deposits and lifts it, each approved in evm_signer_ui","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"admin: LEZ SetCap from the admin view, approved at the LEZ admin role's wallet","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"admin: LEZ Freeze and its lift, Pause and Tick through the module, each as its role (outcomes recorded)","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","step":"the checkpoint: its real proof, then the relayer's submitCandidate and finalizeAttested, each approved in evm_signer_ui","skipped":"passed in an earlier Basecamp of this run (resumed after a later step failed there)"}
+{"t":"2026-12-23T07:21:25.540Z","resumed_at":"the release: proven here, handed to ferrata_relayer_module, its send approved in evm_signer_ui"}
+{"t":"2026-12-23T07:21:25.690Z","click":"tab.redeem"}
+{"t":"2026-12-23T07:21:26.238Z","click":"redeem.refresh"}
+{"t":"2026-12-23T07:21:26.951Z","positions_read":"the private burn (release)","tries":1}
+{"t":"2026-12-23T07:21:26.975Z","check":"the private burn found from the seed"}
+{"t":"2026-12-23T07:21:27.121Z","click":"release.pick.0"}
+{"t":"2026-12-23T07:21:27.322Z","release_delay":"this Basecamp opened after the burn (resumed): the view took the burn's hold again as until null ms (1970-01-01T00:00:00.000Z), already past on its clock (1798010487323 ms), so the delay was not waited out here","held_until_ms":null,"view_now_ms":1798010487323}
+{"t":"2026-12-23T07:21:27.691Z","shot":"b32-release-hold-over-in-a-resumed-view","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:27.887Z","ops":"pass-time 121 the vault release delay after finalizeAttested","ms":196,"exit":0,"out":"{\"passed_s\":121,\"eth_time\":1798013337}\n"}
+{"t":"2026-12-23T07:21:27.925Z","check":"the delay was waited out, not overridden"}
+{"t":"2026-12-23T07:21:27.978Z","check":"the button names the relayer: Release through your relayer"}
+{"t":"2026-12-23T07:21:28.150Z","click":"release.submit"}
+{"t":"2026-12-23T07:21:28.338Z","check":"the view's review prompt is for \"Release\" (Release on Ethereum)"}
+{"t":"2026-12-23T07:21:28.401Z","shot":"b33-release-review","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:28.552Z","click":"approval.approve"}
+{"t":"2026-12-23T07:21:32.570Z","shot":"b34-release-proving-on-this-machine","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:32.742Z","shot":"b35-release-handed-to-the-relayer","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:32.773Z","click":"sidebar.app.evm_signer_ui"}
+{"t":"2026-12-23T07:21:34.717Z","check":"the request's sections are on screen (relayer-release: Requested by: tx_sender_module)"}
+{"t":"2026-12-23T07:21:34.759Z","shot":"s06-relayer-release-b-request","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:34.775Z","typed":"vaultPasswordField","value":"<the keystore password, not recorded>"}
+{"t":"2026-12-23T07:21:34.830Z","shot":"s06-relayer-release-c-armed","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:34.842Z","click":"signerApproveButton","request":"relayer-release","handle":"smh_75dc349769344f19f95d4dc7e92723b91"}
+{"t":"2026-12-23T07:21:35.884Z","check":"approved in evm_signer_ui (relayer-release): Approved — 1 item signed"}
+{"t":"2026-12-23T07:21:35.916Z","shot":"s06-relayer-release-d-approved","width":1440,"height":1300}
+{"t":"2026-12-23T07:21:35.927Z","click":"sidebar.app.ferrata_bridge_ui"}

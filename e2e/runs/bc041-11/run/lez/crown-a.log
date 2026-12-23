@@ -1,0 +1,56 @@
+Transaction hash is e3f5c4848fea036dd945bf9ab617fdb466bdf9ad3b12847fdfa9ac58b3447b23
+Transaction is included in block 3
+Transaction hash is 0183918dc8a32b39f2e45ce23312199e5501d688a2a3991e8512d131bb255ca4
+Transaction is included in block 4
+Transaction hash is 3245cb261a87748b679c7fd5ccb58dcb52128bc38a9b9346d1bb3d1584ad9b31
+Transaction is included in block 5
+Transaction hash is 7ad07d1c9d1995c9dae8e1de24e9e5ca95e7e83e39d0e536f516d99b14c7db8e
+Transaction is included in block 6
+Transaction hash is 7877ee7035e28b14d9294dabf459e8f4de47cb9a895cb0a99570d9486e169b61
+Transaction is included in block 7
+Transaction hash is b36796a967a70589cebaa3430e6a6abbef802f84beee817228c854a6ce603e2b
+Transaction is included in block 8
+Transaction hash is fa4b986bfe6c88a4b52027400ba9f39c4cb61c05c5865a52fb1466982673f026
+Transaction is included in block 9
+Transaction hash is 9f2279e3480501d34981115b8c35031db59929ff9ab031d7a7de2472eb271d9f
+Transaction is included in block 10
+[crown-a] deploy attest: WriteSegment 7 of 7 (18936 bytes)           applied   gas         0 +   19661 bytes, block    3
+[crown-a] deploy attest: WriteSegment 6 of 7 (98304 bytes)           applied   gas     18942 +   99028 bytes, block    4
+[crown-a] deploy attest: WriteSegment 5 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block    5
+[crown-a] deploy attest: WriteSegment 4 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block    6
+[crown-a] deploy attest: WriteSegment 3 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block    7
+[crown-a] deploy attest: WriteSegment 2 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block    8
+[crown-a] deploy attest: WriteSegment 1 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block    9
+[crown-a] deploy attest: CreateHeader (immutable) at 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF applied   gas    608994 +     720 bytes, block   10
+[deploy] attest: image 2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2 at 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF (computed by the sequencer's loader), immutable
+Transaction hash is 36bb4e84c2681a78a4e401dc810ca419c9525e3a4852618d9d1b17a78c8f0f3f
+Transaction is included in block 11
+Transaction hash is e874f2507277ee7dc1cee51ef1f81ea7fa6d11fdf972bac0df31e8c9da97a646
+Transaction is included in block 12
+Transaction hash is 41bf5eb45a1bb9158fe8ad7b25c0b654ea73822e5ec502633177aa8a3f17cc89
+Transaction is included in block 13
+Transaction hash is c766642bf6dd82071960812ea3dc6d9bbbf4420af6b130db1793dbc881691e79
+Transaction is included in block 14
+Transaction hash is 147c26585ce3278cb611514f255c2347534b60f884275501faa23f6e1265801e
+Transaction is included in block 15
+Transaction hash is 172121b1b752247ddee3d693fd78a8e37df891edee97d537559654653e77ca65
+Transaction is included in block 16
+Transaction hash is 7509cff239e085485f2b94c274d6115e0ecfc0c1ba7d7473152020e5cd69be10
+Transaction is included in block 17
+Transaction hash is d979520d1d3a459416a24505994f82c226b89d542bbe5e287850ad3df5af024f
+Transaction is included in block 18
+[crown-a] deploy bridge: WriteSegment 7 of 7 (24004 bytes)           applied   gas         0 +   24696 bytes, block   11
+[crown-a] deploy bridge: WriteSegment 6 of 7 (98304 bytes)           applied   gas     24010 +   99028 bytes, block   12
+[crown-a] deploy bridge: WriteSegment 5 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block   13
+[crown-a] deploy bridge: WriteSegment 4 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block   14
+[crown-a] deploy bridge: WriteSegment 3 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block   15
+[crown-a] deploy bridge: WriteSegment 2 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block   16
+[crown-a] deploy bridge: WriteSegment 1 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block   17
+[crown-a] deploy bridge: CreateHeader (immutable) at FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z applied   gas    614062 +     720 bytes, block   18
+[deploy] bridge: image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c at FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z (computed by the sequencer's loader), immutable
+[crown-a] crown STAND-IN: attestation program 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF, bridge FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z, instance 0x8931fd20864c5d25b3d639eb51ce806b18f2ec79c7f8a1de7585daa511d7150e
+[crown-a] crown STAND-IN Init Init                                   applied        gas    117636 block   19 +  1.4s 92ea74ad6fd4bf494b3e1d7688b57887450851bfe8e05c9c76a3bfc77a65dd98
+[crown-a] crown STAND-IN Init adopt 1/2                              applied        gas   3396726 block   20 +  2.6s 328cb7e9a43eaf56d3d14addad9f395b88f279fd0f2f28092bce55b718026cec
+[crown-a] crown STAND-IN Init adopt 2/2                              applied        gas   3481335 block   21 +  3.4s 4b925b4638021db7f4100115b7923ec9417030cd9361be073e3e54ab6d1df672
+[crown-a] the channel accredits 1 key(s)
+[crown-a] T0 = block 21 0xa54c2b756a0135d2856dad60f2a5437f46749f0b8c89f40b8e242b2eb4a18c77; identity written to <work>/session-a.json
