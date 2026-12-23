@@ -396,6 +396,18 @@ step("connect: the account and both sides' balances", async (app) => {
   await picture(app, "b06-connected-account-and-balances");
 });
 
+// A resumed Basecamp's view opens with its defaults (it keeps the user's choices only in memory): the user's choice of the
+// deposit screen is made again there, as in a view opened again: the gas drop off, and its acknowledgement (bc041-9's
+// second resume: the claim asked a gas drop the run's network does not publish, 405).
+async function choicesAgain(app) {
+  if (!RESUME_FROM || GASDROP || (await get(app, "relayerOn")) !== true) return;
+  await tab(app, "deposit");
+  await click(app, "deposit.relayer");
+  if ((await evalIn(app, "deposit.relayer.ack", "checked")) !== true) await click(app, "deposit.relayer.ack");
+  check((await get(app, "relayerOn")) === false && (await evalIn(app, "deposit.relayer.ack", "checked")) === true, "in the view opened again the user turns the gas drop off and acknowledges, as at the deposit");
+  st.choicesAgain = (st.choicesAgain || 0) + 1;
+}
+
 // The positions read again (positions.recover) until `ok` holds: the view's call is cut at 20 s, and lez_core first syncs
 // the blocks made since its last read (190 after the fee's proof in bc041-9: "async callMethod timed out", the claim
 // then held as "waiting for the root import"). `ok` answers true, or what it saw.
@@ -542,6 +554,7 @@ async function whileProving(app, kind, shotName) {
 }
 
 step(GASDROP ? "the private claim through the network's gas drop, once its random delay has passed" : "the private claim, once its random delay has passed (proven by lez_core)", async (app) => {
+  await choicesAgain(app);
   await tab(app, "positions");
   await readPositions(app, async () => (await depositStates(app)) === "claimable" || await depositStates(app), "the deposit claimable (the root imported)");
   await tab(app, "claim");
@@ -599,6 +612,7 @@ step(GASDROP ? "the private claim through the network's gas drop, once its rando
 });
 
 step(GASDROP ? "the private burn to a fresh address, paid by what the gas drop left" : "the private burn to a fresh address (proven by lez_core)", async (app) => {
+  await choicesAgain(app);
   await tab(app, "redeem");
   await click(app, "burn.kind.private");
   await click(app, "burn.denom.0");
