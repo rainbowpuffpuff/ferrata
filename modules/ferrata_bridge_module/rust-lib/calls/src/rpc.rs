@@ -118,6 +118,7 @@ impl Rpc {
             Via::Https(url) => {
                 let post = HTTPS.get().ok_or_else(|| format!("{method}: no https:// client"))?;
                 let body = json!({ "jsonrpc": "2.0", "id": self.calls, "method": method, "params": params }).to_string();
+                crate::net::pace(url);
                 let text = post(url, &body, self.timeout_ms)?;
                 let v: Value =
                     serde_json::from_str(&text).map_err(|e| format!("{method}: response is not JSON: {e}"))?;

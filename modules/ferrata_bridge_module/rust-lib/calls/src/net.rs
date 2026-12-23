@@ -1415,23 +1415,29 @@ fn notes_in(bytes: &[u8], tags: &[Vec<u8>]) -> Vec<bw::Note> {
     out
 }
 
-/// At most two requests a second to a LEZ RPC that is not on this machine (a shared public testnet asks for no more),
-/// across every thread of the module: each waits for its turn.
+/// At most two requests a second to each RPC host that is not on this machine: the LEZ RPC (a shared public testnet asks
+/// for no more) and a public Ethereum RPC the module reads over https:// (rpc.rs; one answered a faster registry read
+/// with HTTP 429), across every thread of the module: each waits for its turn.
 const PUBLIC_RPC_GAP: Duration = Duration::from_millis(500);
-static LAST_PUBLIC_RPC: Mutex<Option<Instant>> = Mutex::new(None);
+static LAST_PUBLIC_RPC: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
 
-fn pace(url: &str) {
+pub(crate) fn pace(url: &str) {
     if is_loopback(url) {
         return;
     }
+    let rest = url.split("://").nth(1).unwrap_or("");
+    let host = host_of(rest.split('/').next().unwrap_or("")).to_ascii_lowercase();
     let mut last = LAST_PUBLIC_RPC.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some(t) = *last {
-        let since = t.elapsed();
+    if let Some(since) = last.iter().find(|(h, _)| *h == host).map(|(_, t)| t.elapsed()) {
         if since < PUBLIC_RPC_GAP {
             std::thread::sleep(PUBLIC_RPC_GAP - since);
         }
     }
-    *last = Some(Instant::now());
+    let now = Instant::now();
+    match last.iter_mut().find(|(h, _)| *h == host) {
+        Some(e) => e.1 = now,
+        None => last.push((host, now)),
+    }
 }
 
 fn is_loopback(url: &str) -> bool {
@@ -2290,6 +2296,19 @@ pub(crate) mod tests {
             pace("http://127.0.0.1:9");
         }
         assert!(t1.elapsed() < Duration::from_millis(100), "{:?}", t1.elapsed());
+    }
+
+    /// Each public host is paced on its own: a second https:// Ethereum RPC host is not held back by the first, and the
+    /// same host again waits its half second.
+    #[test]
+    fn a_public_ethereum_rpc_is_paced_per_host() {
+        pace("https://eth-a.example/rpc");
+        let t0 = Instant::now();
+        pace("https://eth-a.example/rpc");
+        assert!(t0.elapsed() >= Duration::from_millis(400), "{:?}", t0.elapsed());
+        let t1 = Instant::now();
+        pace("https://eth-b.example/rpc");
+        assert!(t1.elapsed() < Duration::from_millis(400), "{:?}", t1.elapsed());
     }
 
     #[test]
