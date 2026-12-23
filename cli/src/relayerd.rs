@@ -12,7 +12,8 @@
 //!    attempt waits (no newer record yet) or fails is tried again in its next rounds; at most one import is
 //!    sent per period, whenever the deposits came (the period done is kept in `<state>/root-import.json`).
 //! 1. **Inbox.** Each `<inbox>/*.json` job ([`relayer::Job`]) handed over by a user who opts in, or by
-//!    the checkpoint prover: a release (journal and seal), a rule (B) checkpoint (journal and seal) or
+//!    the checkpoint's collector or prover: a release (journal and seal), a rule (B) checkpoint (journal and
+//!    seal, or its input, which the daemon proves itself: `--checkpoint-program`, [`crate::prover`]) or
 //!    a gas drop (receipt). Checked ([`relayer`]), then sent; the file moves to `<state>/done/` or
 //!    `<state>/refused/`, and one JSON line says what happened and why.
 //! 2. **Candidates on the vault.** Every live candidate (anyone's, rebuilt from its event and checked
@@ -21,7 +22,7 @@
 //!    failed) is withdrawn with `claimOwed`.
 //! 4. **Burns on LEZ** (with a zone): the configuration's burns past the newest accepted burn
 //!    count; if there are any and no live candidate, `<state>/needs-checkpoint.json` tells the
-//!    checkpoint prover (a separate process: `e2e/crown`, stage 7) to cut one.
+//!    checkpoint's collector (`ferrata_attestor_module`, or `e2e/crown`, stage 7) to cut one.
 //!
 //! **Exactly once across kills and lost connections** (RFP-022 R.06). The daemon sends one Ethereum transaction
 //! at a time. Before it is sent, `<state>/inflight.json` names it (what it does, the inbox job it books, its
@@ -67,6 +68,7 @@ use sha2::Digest as _;
 
 use crate::eth::{self, IVault};
 use crate::lez::{self, Context, Ledger as _, Zone};
+use crate::prover::{Program, Prover, Step};
 use crate::relayer::{self, DropBook, DropContext, DropStep, DropTerms, IRelayVault, Job, Relayer, RootImport};
 use crate::{account, h32, hx};
 
@@ -207,6 +209,22 @@ pub struct Cli {
     /// x86, or a remote prover); with it the relayer wraps holders' succinct release receipts.
     #[arg(long, env = "FERRATA_WRAP_COMMAND", global = true)]
     pub wrap_command: Option<PathBuf>,
+    /// The vault's checkpoint program (its RISC Zero binary: `checkpoint_b.bin`, `checkpoint_b_lez040.bin`): with it and
+    /// --wrap-command the relayer proves the checkpoints whose input its inbox is given (`checkpoint-input` jobs), one at
+    /// a time, r0vm its child process. Its image id must be the vault's `checkpointImageId`; the start is refused otherwise.
+    #[arg(long, env = "FERRATA_CHECKPOINT_PROGRAM", global = true)]
+    pub checkpoint_program: Option<PathBuf>,
+    /// RISC Zero's `r0vm`, of the release the vault's verifier takes: it proves the checkpoints (a build with GPU support
+    /// proves on the GPU) and runs identity_p254 before every wrap. Default: the one RISC Zero's client finds for
+    /// identity_p254; `r0vm` on the PATH for checkpoints.
+    #[arg(long, env = "RISC0_SERVER_PATH", global = true)]
+    pub r0vm: Option<PathBuf>,
+    /// Threads of a checkpoint's proof (`RAYON_NUM_THREADS`; default: r0vm's own choice, every core).
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..), global = true)]
+    pub prove_threads: Option<u16>,
+    /// The nice value of a checkpoint's proof (0 to 19): it leaves the CPU to the machine's other programs.
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u8).range(0..=19), global = true)]
+    pub prove_nice: u8,
     /// Seconds a job may wait in the inbox for a temporary condition (root not final, delay, freeze, cap).
     #[arg(long, default_value_t = 7 * 24 * 3600, global = true)]
     pub max_job_age: u64,
@@ -553,6 +571,10 @@ struct Daemon {
     max_job_age: u64,
     /// The Groth16 prover command (wrapping), if any.
     wrap_command: Option<PathBuf>,
+    /// `--r0vm`, for identity_p254.
+    r0vm: Option<PathBuf>,
+    /// `--checkpoint-program`: the relayer's own checkpoint prover.
+    prover: Option<Prover>,
     /// `--receipt-timeout`, `--import-wait`.
     receipt_timeout: u64,
     /// `--confirmations` (resolved: 1 on a local anvil when not given).
@@ -1610,6 +1632,10 @@ impl Daemon {
             let outcome = self.job(&file, &v).await;
             self.settle_job(&file, outcome)?;
         }
+        // A proof whose job was refused, or taken out of the inbox, is of no use any more.
+        if let Some(job) = self.prover.as_mut().and_then(|p| p.stop_without_job(inbox)) {
+            log(&s, "proof-stopped", json!({ "job": job, "reason": "its job is no longer in the inbox" }));
+        }
         if self.gas_drops_only {
             return Ok(());
         }
@@ -1845,7 +1871,10 @@ impl Daemon {
                 let image = eth::view(&self.p, self.r.vault, IRelayVault::releaseImageIdCall {}, None).await?;
                 let work = self.state.join("wrap").join(hex::encode(&sha2::Sha256::digest(&journal)[..8]));
                 let started = std::time::Instant::now();
-                let seal = tokio::task::block_in_place(|| relayer::wrap_release(&receipt, image.0, &cmd, &work))?;
+                let r0vm = self.r0vm.clone();
+                let seal = tokio::task::block_in_place(|| {
+                    relayer::wrap_receipt(&receipt, image.0, "release", r0vm.as_deref(), &cmd, &work)
+                })?;
                 let wrap_s = started.elapsed().as_secs_f64();
                 let (req, input) = self.r.plan_release(&self.p, v, &journal, seal.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
@@ -1869,6 +1898,43 @@ impl Daemon {
                 Ok(
                     json!({ "kind": "candidate", "newState": c.newState, "burnRoot": c.burnRoot, "burnCount": c.burnCount, "tx": rc.transaction_hash, "gasUsed": rc.gas_used, "via": via.to_json() }),
                 )
+            }
+            Job::CheckpointInput { input, journal } => {
+                let (Some(cmd), true) = (self.wrap_command.clone(), self.prover.is_some()) else {
+                    bail!("refused: this relayer proves no checkpoints (--checkpoint-program and --wrap-command)");
+                };
+                let (input, journal) = (relayer::unhex(&input)?, relayer::unhex(&journal)?);
+                // The vault's word first, every round: nothing is proven, or proven on, for a checkpoint it does not take.
+                self.r.plan_candidate(&self.p, v, &journal, Bytes::new()).await?;
+                let prover = self.prover.as_mut().expect("checked above");
+                let was = prover.proving().is_some();
+                let step = prover.step(&input, &journal, name.unwrap_or_default())?;
+                if let (false, Some(_)) = (was, prover.proving()) {
+                    log(&self.sink, "checkpoint-proving", json!({ "job": name, "inputBytes": input.len() }));
+                }
+                let (receipt, prove_s) = match step {
+                    Step::InFlight(why) => bail!(why),
+                    Step::Proven { receipt, secs } => (receipt, secs),
+                };
+                let image = prover.program().image;
+                let work = self.state.join("wrap").join(hex::encode(&sha2::Sha256::digest(&journal)[..8]));
+                let (started, r0vm) = (std::time::Instant::now(), self.r0vm.clone());
+                let seal = tokio::task::block_in_place(|| {
+                    relayer::wrap_receipt(&receipt, image, "checkpoint", r0vm.as_deref(), &cmd, &work)
+                })?;
+                let wrap_s = started.elapsed().as_secs_f64();
+                let call = self.r.plan_candidate(&self.p, v, &journal, seal.into()).await?;
+                let c = relayer::checkpoint_from_journal(&journal)?.checkpoint;
+                let key = format!("submitCandidate:{:#x}", c.newState);
+                let (rc, via) = self.send(call, "submitCandidate", &key, name, None).await?;
+                if let Some(p) = self.prover.as_mut() {
+                    p.forget(&input);
+                }
+                Ok(json!({
+                    "kind": "candidate", "proven": true, "proveSecs": prove_s, "wrapSecs": wrap_s, "newState": c.newState,
+                    "burnRoot": c.burnRoot, "burnCount": c.burnCount, "tx": rc.transaction_hash, "gasUsed": rc.gas_used,
+                    "via": via.to_json(),
+                }))
             }
             Job::GasDrop { receipt, one_time_npk, one_time_vpk } => {
                 let keys = relayer::OneTimeKeys::from_hex(&one_time_npk, &one_time_vpk).map_err(|e| {
@@ -2251,6 +2317,23 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     if cli.import_roots && zone.is_none() {
         bail!("--import-roots needs a zone: --sequencer or --lez-core, or --lez-devnet for the devnet");
     }
+    let prover = match (&cli.checkpoint_program, &cli.command) {
+        (Some(elf), Command::Run { .. }) => {
+            ensure!(cli.wrap_command.is_some(), "--checkpoint-program needs --wrap-command (the vault takes Groth16 seals)");
+            ensure!(!cli.gas_drops_only, "--gas-drops-only proves no checkpoints (--checkpoint-program)");
+            let r0vm = cli.r0vm.clone().unwrap_or_else(|| "r0vm".into());
+            let program = Program::load(elf, &r0vm, cli.prove_threads.map(usize::from), cli.prove_nice)?;
+            let want = eth::view(&p, vault, IRelayVault::checkpointImageIdCall {}, None).await?;
+            ensure!(
+                want.0 == program.image,
+                "--checkpoint-program {}: its image id is {}, the vault's checkpoint program is {want}",
+                elf.display(),
+                hx(&program.image)
+            );
+            Some(Prover::new(program, &cli.state)?)
+        }
+        _ => None,
+    };
     let mut d = Daemon {
         p,
         r,
@@ -2267,6 +2350,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         gas_drops_only: cli.gas_drops_only,
         max_job_age: cli.max_job_age,
         wrap_command: cli.wrap_command.clone(),
+        r0vm: cli.r0vm.clone(),
+        prover,
         receipt_timeout: cli.receipt_timeout,
         confirmations,
         chain_id: expected_chain_id,
@@ -2297,6 +2382,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                 "gasDrops": zone_kind == Some("sequencer"), "zone": zone_kind, "importRoots": cli.import_roots,
                 "importEvery": cli.import_every, "maxGas": d.max_gas, "profitMarginBps": d.profit_margin_bps,
                 "confirmations": d.confirmations,
+                "checkpointProver": d.prover.as_ref().map(|x| { let p = x.program(); json!({ "image": hx(&p.image),
+                    "r0vm": p.version, "threads": p.threads, "nice": p.nice }) }),
                 "tokenWeiPerUnit": d.token_rates.iter().map(|(t, (w, u))| (format!("{t:#x}"), format!("{w}/{u}")))
                     .collect::<std::collections::BTreeMap<_, _>>(),
                 "sendVia": d.logos.as_ref().map_or_else(|| json!("plain"), |r| json!({ "path": "logos",
@@ -2406,10 +2493,13 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     break;
                 }
             }
+            // A proof in progress ends with the daemon; its job stays in the inbox, and the next start proves it again.
+            let proof = d.prover.as_mut().and_then(Prover::stop);
             // What a later start would find in flight (nothing, after a stop between rounds), and what the daemon asked
             // of Logos Core's modules (RFP-022 U.3: no connection of its own where it runs through them).
             let in_flight = json!({ "ethereum": Inflight::path(&d.state).exists(),
-                                    "rootImport": d.state.join("root-import-inflight.json").exists() });
+                                    "rootImport": d.state.join("root-import-inflight.json").exists(),
+                                    "proofStopped": proof });
             log(
                 &sink,
                 "stop",
@@ -2627,6 +2717,8 @@ mod tests {
             gas_drops_only: false,
             max_job_age: 0,
             wrap_command: None,
+            r0vm: None,
+            prover: None,
             receipt_timeout: 5,
             confirmations: 1,
             chain_id,
@@ -2945,6 +3037,8 @@ mod tests {
             gas_drops_only: false,
             max_job_age: 60,
             wrap_command: None,
+            r0vm: None,
+            prover: None,
             receipt_timeout: 2,
             confirmations: 1,
             chain_id: 31_337,

@@ -8,7 +8,8 @@
 //!   proves; the relayer (or any wrapper) only wraps and submits;
 //! - a **checkpoint job** from the checkpoint prover: the checkpoint journal and its seal (17 words for
 //!   FerrataVault; 18 for LEZ v0.4.0's checkpoint programs and FerrataVaultV040, the last word the
-//!   checkpoint-fee recipient the proof names, internal review F-1);
+//!   checkpoint-fee recipient the proof names, internal review F-1). Or the checkpoint's input, which the
+//!   relayer proves itself ([`crate::prover`], `--checkpoint-program`);
 //! - a **gas-drop request**: a receipt whose journal is `(root, chain, vault, N, oneTimeAddress,
 //!   relayer)` ([`ferrata_bridge_core::gasdrop`]). It learns `N` (the claim publishes it), a time and
 //!   the one-time address; never which deposit.
@@ -66,6 +67,7 @@ sol! {
         function owed(address payee, address token) external view returns (uint256);
         function claimOwed(address token) external;
         function releaseImageId() external view returns (bytes32);
+        function checkpointImageId() external view returns (bytes32);
     }
 
     /// FerrataVaultV040 (vault/src/FerrataVaultV040.sol), the vault for LEZ v0.4.0's post-F-1 checkpoint programs: a
@@ -474,14 +476,26 @@ pub fn checkpoint_needed(lez_burns: u64, accepted: &[(B256, u64)], live_candidat
     (lez_burns > covered && live_candidates == 0).then_some((lez_burns, covered))
 }
 
-/// Wraps a holder's succinct release receipt into the seal the vault's verifier takes (bridge.md §12.3: any
-/// relayer can wrap, and learns only what the release publishes): identity_p254 through r0vm, then RISC Zero's
-/// Groth16 prover image through `wrap_command <input.json> <proof.json>` (Docker on x86, or a remote prover),
-/// then the Groth16 receipt as risc0's `succinct_to_groth16` builds it, verified against the vault's release
-/// image before it is used. Returns `selector ‖ seal`.
+/// Wraps a holder's succinct release receipt into the seal the vault's verifier takes ([`wrap_receipt`]).
 pub fn wrap_release(
     receipt: &risc0_zkvm::Receipt,
     release_image: [u8; 32],
+    wrap_command: &Path,
+    work: &Path,
+) -> Result<Vec<u8>> {
+    wrap_receipt(receipt, release_image, "release", None, wrap_command, work)
+}
+
+/// Wraps a succinct receipt of the vault's `what` program ("release", "checkpoint"; `image` its image id) into the seal
+/// the vault's verifier takes (bridge.md §12.3: any relayer can wrap, and learns only what the vault call publishes):
+/// identity_p254 through r0vm (`r0vm`, or the one RISC Zero's client finds), then RISC Zero's Groth16 prover image
+/// through `wrap_command <input.json> <proof.json>` (Docker on x86, or a remote prover), then the Groth16 receipt as
+/// risc0's `succinct_to_groth16` builds it, verified against `image` before it is used. Returns `selector ‖ seal`.
+pub fn wrap_receipt(
+    receipt: &risc0_zkvm::Receipt,
+    image: [u8; 32],
+    what: &str,
+    r0vm: Option<&Path>,
     wrap_command: &Path,
     work: &Path,
 ) -> Result<Vec<u8>> {
@@ -490,8 +504,8 @@ pub fn wrap_release(
         ApiClient, Asset, AssetRequest, Groth16Receipt, Groth16ReceiptVerifierParameters, InnerReceipt, ProverOpts,
         Receipt,
     };
-    let id = Digest::from_bytes(release_image);
-    receipt.verify(id).map_err(|e| anyhow!("refused: the receipt does not verify against the release image: {e}"))?;
+    let id = Digest::from_bytes(image);
+    receipt.verify(id).map_err(|e| anyhow!("refused: the receipt does not verify against the {what} image: {e}"))?;
     let succinct = receipt.inner.succinct().map_err(|e| anyhow!("refused: not a succinct receipt: {e}"))?;
     let (input, proof) = (work.join("input.json"), work.join("proof.json"));
     let params = Groth16ReceiptVerifierParameters::default().digest();
@@ -509,7 +523,8 @@ pub fn wrap_release(
         return Ok(seal);
     }
     let asset = Asset::Inline(bincode::serialize(succinct)?.into());
-    let p254 = ApiClient::from_env()
+    let client = r0vm.map_or_else(ApiClient::from_env, ApiClient::new_sub_process);
+    let p254 = client
         .map_err(|e| anyhow!("r0vm: {e}"))?
         .identity_p254(&ProverOpts::succinct(), asset, AssetRequest::Inline)
         .map_err(|e| anyhow!("identity_p254: {e}"))?;
@@ -1950,6 +1965,9 @@ pub enum Job {
     ReleaseSuccinct { receipt: serde_json::Value },
     /// A rule (B) checkpoint: the checkpoint journal and the Groth16 seal (hex).
     Checkpoint { journal: String, seal: String },
+    /// A checkpoint as its collector wrote it: the checkpoint program's input and the journal the rule gives for it
+    /// natively (hex). The relayer proves it (`--checkpoint-program`), wraps it (`--wrap-command`) and submits it.
+    CheckpointInput { input: String, journal: String },
     /// A gas drop: the receipt (JSON) and the one-time private account's public keys (hex), which derive
     /// the receipt's one-time address and which the relayer seals its credit to.
     GasDrop {
