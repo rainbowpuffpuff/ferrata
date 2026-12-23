@@ -1768,26 +1768,26 @@ def _main_push_filtered(root: Path, workflow: str) -> set:
 
 # A box run of ci.yml's v0.4.0 jobs (the core piece's format): steps*.txt, one line per step '<step> exit <code> ...'
 # (steps of a box first: '<n>-check-shards', '<n>-install-risc0', '<n>-fetch-upstream', '<n>-vault-libs'), each step's
-# log '<step>.log' beside it. What each job's run must show, step by step; the steps marked continue-on-error in
-# ci.yml may have failed (GitHub's result of the job ignores them).
+# log '<step>.log' beside it. What each job's run must show, step by step (the guests' fidelity step and the updater's day1
+# step too since 23 December 2026: until then ci.yml let them fail).
 BOX_JOB_STEPS = {
-    "lez-040-guests": (("guests-ids", "guests-diff"), ("guests-fidelity",)),
+    "lez-040-guests": ("guests-ids", "guests-diff", "guests-fidelity"),
 }
 BOX_SETUP_STEPS = ("check-shards", "install-risc0", "fetch-upstream")
 
 
 def _box_job_ok(rec: Path, name: str) -> bool:
     """Whether a box record shows the job `name` passing: its steps (the shard's build and run, the job's other steps)
-    in one steps file with that box's setup steps, each exit 0 bar the continue-on-error ones, each with its log; a
-    harness shard's log ending in the harness's pass line, with no failed test result."""
+    in one steps file with that box's setup steps, each exit 0, each with its log; a harness shard's log ending in the
+    harness's pass line, with no failed test result."""
     shard = re.fullmatch(r"lez-040 \(([a-z0-9-]+)\)", name)
     if shard:
         s = shard.group(1)
-        need = (f"{s}-build", s) + (("updater-privacy-layout",) if s == "updater-privacy" else ())
-        may = ("updater-gate-day1",) if s == "updater-gate" else ()
+        need = (f"{s}-build", s) + {"updater-privacy": ("updater-privacy-layout",),
+                                    "updater-gate": ("updater-gate-day1",)}.get(s, ())
         setup = BOX_SETUP_STEPS + ("vault-libs",)
     elif name in BOX_JOB_STEPS:
-        need, may = BOX_JOB_STEPS[name]
+        need = BOX_JOB_STEPS[name]
         setup = BOX_SETUP_STEPS
     else:
         return False
@@ -1798,7 +1798,6 @@ def _box_job_ok(rec: Path, name: str) -> bool:
             continue
         boxes = {k.split("-", 1)[0] for k in got if re.fullmatch(r"\d+-[a-z0-9-]+", k)}
         ok = all(got[n] == "0" and (rec / f"{n}.log").is_file() for n in need)
-        ok = ok and all(m in got and (rec / f"{m}.log").is_file() for m in may)  # run, whatever its exit
         ok = ok and any(all(got.get(f"{b}-{u}") == "0" and (rec / f"{b}-{u}.log").is_file() for u in setup)
                         for b in boxes)
         if ok and shard:

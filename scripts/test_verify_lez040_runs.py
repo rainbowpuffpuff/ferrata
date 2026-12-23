@@ -1098,7 +1098,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         (box / "jobs.txt").write_text(line + "\n")
         if steps is None:
             steps = ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0", "guests-ids exit 0",
-                     "guests-diff exit 0", "guests-fidelity exit 101"]
+                     "guests-diff exit 0", "guests-fidelity exit 0"]
         (box / "steps-1.txt").write_text("".join(f"{ln} 1 s 00:00:00\n" for ln in steps))
         for ln in steps:
             (box / f"{ln.split()[0]}.log").write_text("log\n")
@@ -1234,7 +1234,9 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             "no steps": ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0"],
             "diff failed": ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0",
                             "guests-ids exit 0", "guests-diff exit 1"],
-            "no setup": ["guests-ids exit 0", "guests-diff exit 0"],
+            "fidelity failed": ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0",
+                                "guests-ids exit 0", "guests-diff exit 0", "guests-fidelity exit 101"],
+            "no setup": ["guests-ids exit 0", "guests-diff exit 0", "guests-fidelity exit 0"],
         }
         for label, steps in cases.items():
             with self.subTest(case=label):
@@ -1376,12 +1378,13 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertIn("docs/image-ids.md", changed)
         self.assertNotIn("docs/port-v0.4.0.md", changed)
 
-    def test_a_steps_continue_on_error_removed_since_the_run(self):
-        steps = "        continue-on-error: true\n        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n"
-        if steps not in (ROOT / ".github/workflows/ci.yml").read_text():
-            self.skipTest("the guests job has no step-level continue-on-error")
+    def test_a_steps_continue_on_error_changed_since_the_run(self):
+        """The fidelity step gates (its `continue-on-error` went on 23 December 2026): with the flag back, the steps are no
+        longer the run's."""
+        steps = "        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n"
+        self.assertEqual((ROOT / ".github/workflows/ci.yml").read_text().count(steps), 1)
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
-            steps, "        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n")))
+            steps, "        continue-on-error: true\n" + steps)))
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertTrue(any("the job's steps (or a job its code parses) changed since" in ln for ln in r.lines), r.lines)
 
@@ -1464,7 +1467,8 @@ class Lez040CiGatesCacheAndFilterTests(unittest.TestCase):
         self.assertEqual(self._spec(self.CACHED), self._spec(self.JOB))
 
     def test_this_trees_jobs_equal_the_runs_of_record(self):
-        """The v0.4.0 jobs of this ci.yml, cache and filter left out, as at the box run of record (992bdab0)."""
+        """The v0.4.0 jobs of this ci.yml, cache and filter left out, as at the box run of record (992bdab0), but for the
+        `continue-on-error` of two steps (the updater's day1, the guests' fidelity), gone since 23 December 2026."""
         import subprocess
         from verifylib import checks_lez040_runs as R
         then = subprocess.run(["git", "show", resolve_spec(ROOT, "992bdab0:.github/workflows/ci.yml")], cwd=ROOT, capture_output=True,
@@ -1472,10 +1476,13 @@ class Lez040CiGatesCacheAndFilterTests(unittest.TestCase):
         if then.returncode:
             self.skipTest("992bdab0 is not in this clone")
         now = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        for job in ("lez-040", "lez-040-privacy", "lez-040-guests", "lez-harness"):
+        flag = "        continue-on-error: true"
+        for job, flags in (("lez-040", 1), ("lez-040-privacy", 0), ("lez-040-guests", 1), ("lez-harness", 0)):
             with self.subTest(job=job):
-                self.assertTrue(R._job_spec_steps(now, job))
-                self.assertEqual(R._job_spec_steps(now, job), R._job_spec_steps(then.stdout, job))
+                steps, before = R._job_spec_steps(now, job), R._job_spec_steps(then.stdout, job)
+                self.assertTrue(steps)
+                self.assertEqual((steps.count(flag), before.count(flag)), (0, flags))
+                self.assertEqual(steps, [line for line in before if line != flag])
 
     def test_any_other_change_still_counts(self):
         cases = {
