@@ -16,6 +16,9 @@
 #                      user's deposits are imported later by own/ops.sh import (crown-b --skip-stages 1)
 #   deployment         FERRATA_DEPLOYMENT: this zone's deployment, found by the module through the zone's getZoneId
 #   funds              the user's public /0 and private /0, the admin's public /0 (seqnet-fund: the faucet's stand-in)
+#   operator's burn    the operator claims its own deposit and burns it (`ferrata claim`, `ferrata burn`), before the user
+#                      opens: the zone's first burn is somebody else's, so the user's burns have other places in the
+#                      checkpoint's burn tree than their counters (the module reads the places from the zone's blocks)
 #   Basecamp 1         own/run.mjs: the user's round trip in the mini-app, then the admin's session
 #   Basecamp 2         own/recover.mjs: a new, empty Basecamp; everything found again from the user's phrase
 # Inputs (own/run.sh): BC041_BASECAMP, BC041_UI, BC041_ROOT, BC041_SOCKETS, BC041_KEYS, BC041_INSPECTOR_PORT, BC041_R0VM,
@@ -136,6 +139,29 @@ grep '^{' "$W/fund-admin.out" > "$R/lez/fund-admin.jsonl"
 jq -c -n --arg u0 "$USER_PUB0" --arg up0 "$USER_PRIV0" --arg a0 "$ADMIN_PUB0" --arg a1 "$ADMIN_ROLE" --arg a2 "$FREEZE_ROLE" \
   '{user: {public_0: $u0, private_0: $up0}, admin: {public_0: $a0, public_1_admin: $a1, public_2_freeze_authority: $a2}}' > "$M/public-accounts.json"
 ok "the keystore's keys (relayer $RELAYER, depositor $DEPOSITOR, vault freeze authority $FREEZER); native LEZ: user $(jq -c -s '[.[] | {step, amount}]' "$R/lez/fund-user.jsonl"), admin $(jq -c -s '[.[] | {step, amount}]' "$R/lez/fund-admin.jsonl")"
+
+# ---- somebody else's burn, the zone's first ------------------------------------------------------------------------
+begin "the operator's own claim and burn: the zone's first burn is not the user's"
+mkdir -p "$R/user"
+F=("$B/ferrata" --seed "$KD/admin.phrase" --eth-rpc "$RPC" --chain-id "$CHAIN" --vault "$VAULT" --from-block "$FROM" --sequencer "$SEQ" \
+   --lez-wallet "$AD/lez-wallet" --lez-password-file "$AD/lez.pass" --bridge-account "$BRIDGE")
+OC=(claim --plaintext --i-accept-plaintext-links-deposit --leaf 0 --payer "$ADMIN_PUB0")
+if ! u op-1-claim "${F[@]}" "${OC[@]}" --send --yes; then
+  until="$(grep -o -E 'from Ethereum block [0-9]+' "$R/user/op-1-claim.txt" | head -n 1 | awk '{print $NF}')"
+  [ -n "$until" ] || { tail -n 5 "$R/user/op-1-claim.txt"; die "the operator's claim (user/op-1-claim.txt)"; }
+  n=$(( until - $(cast block-number --rpc-url "$RPC") + 1 )); [ "$n" -lt 1 ] && n=1
+  cast rpc anvil_mine "$(printf '0x%x' "$n")" --rpc-url "$RPC" > /dev/null || die "anvil_mine"
+  say "the claim's delay let pass on the fork's clock: $n blocks"
+  u op-2-claim "${F[@]}" "${OC[@]}" --send --yes || { tail -n 5 "$R/user/op-2-claim.txt"; die "the operator's claim (user/op-2-claim.txt)"; }
+  OP_CLAIM="$(wait_tx "$R/user/op-2-claim.txt")" || die "the operator's claim was not applied"
+else
+  OP_CLAIM="$(wait_tx "$R/user/op-1-claim.txt")" || die "the operator's claim was not applied"
+fi
+OP_FRESH="$(cast to-check-sum-address "0x$(od -An -N20 -tx1 /dev/urandom | tr -d ' \n')")"
+u op-3-burn "${F[@]}" burn --from public --i-accept-public-account --account 0 --amount 0.001 --recipient "$OP_FRESH" --payer "$ADMIN_PUB0" --send --yes \
+  || { tail -n 5 "$R/user/op-3-burn.txt"; die "the operator's burn (user/op-3-burn.txt)"; }
+OP_BURN="$(wait_tx "$R/user/op-3-burn.txt")" || die "the operator's burn was not applied"
+ok "the operator's claim $OP_CLAIM and burn $OP_BURN applied (0.001 ETH to $OP_FRESH): the zone's burn 0"
 
 # ---- Basecamp ------------------------------------------------------------------------------------------------------
 begin "Basecamp: the user's round trip and the admin's session in the mini-app, then the recovery in a second, empty Basecamp"

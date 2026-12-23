@@ -351,6 +351,22 @@ async function typePhrase(app, phrase) {
   }
   log({ typed: "net.phrase", value: "<the phrase, not recorded>", words: await get(app, "phraseWords") });
 }
+// A module call asked as the mini-app asks its own (callModuleAsync), its reply kept in an item of the view until it is
+// read: the test framework gives up on a synchronous one after 15 s.
+let longCalls = 0;
+async function longModuleCall(app, module, method, args) {
+  const name = `host.reply.${++longCalls}`;
+  const expr = `(function () { var o = Qt.createQmlObject('import QtQuick; Item { objectName: "${name}"; visible: false; property string text: "" }', root);
+    logos.callModuleAsync(${JSON.stringify(module)}, ${JSON.stringify(method)}, ${JSON.stringify(args)}, function (r) { o.text = JSON.stringify({ reply: r }); });
+    return true; })()`;
+  const r = await app.inspector.send("evaluate", { objectId: await idOf(app, V), expression: expr });
+  if (r.error) throw new Error(`${module}.${method}: ${scrub(r.error)}`);
+  let v = null;
+  await waitFor(app, async () => { v = await evalIn(app, name, "text"); if (!v) throw new Error("no reply yet"); }, 120000, `${module}.${method}'s reply`);
+  v = JSON.parse(v).reply;
+  for (let i = 0; i < 4 && typeof v === "string"; i++) { try { v = JSON.parse(v); } catch (e) { break; } }
+  return v;
+}
 // lez_core's wallet made from the phrase (Basecamp's set-up, before the person opens the mini-app's session): create_new
 // with the host's own password (the module never sees it), then restore_storage from the phrase; its accounts listed.
 async function lezCoreFromPhrase(app, phrase, setup) {
@@ -361,9 +377,23 @@ async function lezCoreFromPhrase(app, phrase, setup) {
   log({ host_call: "lez_core.create_new", args: "<config, storage, the host's password>", reply: setup.lez_core_create_new });
   check(made, "lez_core.create_new made a wallet (the run's set-up)");
   const depth = parseInt(process.env.BC041_RESTORE_DEPTH || "2", 10);
-  const restored = await callModule(app, "lez_core", "restore_storage", [phrase, depth], { secret: true, quiet: true });
+  // lez_core reads every block of the zone while it restores (4 s when run abc-4 began, 11 s after 18 minutes, 20 s after
+  // 43), and Basecamp stops waiting for a module after 20 s. lez_core goes on, and answers the next call when it is done:
+  // the restore is there once its accounts are others than those of the wallet create_new made.
+  const accounts = async () => await longModuleCall(app, "lez_core", "list_accounts", []);
+  const made0 = JSON.stringify(await accounts()), t0 = Date.now();
+  let restored = await longModuleCall(app, "lez_core", "restore_storage", [phrase, depth]);
+  if (restored && typeof restored === "object" && has(restored.message || "", "timed out")) {
+    log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: "Basecamp stopped waiting after 20 s; lez_core goes on" });
+    await waitFor(app, async () => {
+      const now = await accounts();
+      if (!Array.isArray(now) || !now.length || JSON.stringify(now) === made0) throw new Error(`still restoring: ${JSON.stringify(now).slice(0, 200)}`);
+    }, 1200000, "lez_core's accounts after the restore");
+    restored = 0;
+  }
+  setup.lez_core_restore_ms = Date.now() - t0;
   setup.lez_core_restore_storage = { depth, reply: restored };
-  log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: JSON.stringify(restored) });
+  log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: JSON.stringify(restored), ms: setup.lez_core_restore_ms });
   check(String(restored) === "0", `lez_core.restore_storage from the phrase answered ${JSON.stringify(restored)} (0: success)`);
   setup.lez_core_save = await callModule(app, "lez_core", "save", []);
   setup.lez_core_sequencer = await callModule(app, "lez_core", "get_sequencer_addr", []);
@@ -430,6 +460,12 @@ async function newJobDone(app, kind, oldId, timeout = WAIT) {
   return j;
 }
 const txOf = (j, h) => (h ? lezTx(j, h) : null);
+// The module has read every block of the zone, and the burn tree it made from them has the root the checkpoint has.
+function zoneAgrees(p, checkpoint) {
+  const z = p.zone_read || {};
+  check(z.whole === true && !z.trouble, `the zone's blocks ${z.from} to ${z.read_to} read by the module, its head ${z.head}`);
+  check(z.burns === checkpoint.burnCount && hex(z.burn_root) === hex(checkpoint.burnRoot), `the module's burn tree is the checkpoint's: ${z.burns} burns, root ${z.burn_root}`);
+}
 // A LEZ admin call of the admin's session: prepared by the module, shown in the view's approval, approved there, then
 // signed by the module (the role's account, the fee paid by public /0) and sent; followed to its job's end.
 async function lezAdminCall(app, button, titlePart, shotName) {
@@ -515,6 +551,9 @@ step("everything found again from the phrase: both deposits claimed, both burns,
   const p = await getJson(app, "positions");
   writeJson("positions-recovered.json", p);
   check(want(p) === true, `the private deposit #${B1.depPriv.leaf} and the public deposit #${B1.depPub.leaf} claimed; the private burn released to ${B1.fresh}; the public burn to ${B1.fresh2} found`);
+  const b1 = p.burns.find((b) => hex(b.recipient) === hex(B1.fresh)), b2 = p.burns.find((b) => hex(b.recipient) === hex(B1.fresh2));
+  check(b1.i === 0 && b1.burn_index === 1 && b2.i === 1 && b2.burn_index === 2, `the burns' places in the zone's burn tree (the operator's burn is 0): ${b1.burn_index} and ${b2.burn_index}, their counters ${b1.i} and ${b2.i}`);
+  zoneAgrees(p, B1.checkpoint);
   log({ positions_summary: await evalIn(app, "positions.summary", "text") });
   await picture(app, "r04-positions-recovered");
 });

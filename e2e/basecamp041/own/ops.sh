@@ -5,7 +5,8 @@
 #                             crown-driver crown-b --skip-stages 1 (capture-0 was applied before the user opened: Init,
 #                             Register, ImportRoot n=1 of the operator's own deposit): ImportFees when schedule 1 is
 #                             absent, ImportRoot n (every deposit so far)
-#   ops.sh checkpoint-prove   as ops.sh's, for a checkpoint of BC041_BURNS burns (2: the private and the public burn)
+#   ops.sh checkpoint-prove   as ops.sh's, for a checkpoint of BC041_BURNS burns (3: the operator's own, then the
+#                             user's private and public burn)
 set -uo pipefail
 . "${BC041_ENV:?BC041_ENV, the values of the run (own/hook.sh writes them)}"
 SHARED="$(cd "$(dirname "$0")/.." && pwd)/ops.sh"
@@ -40,7 +41,7 @@ case "${1:-}" in
       --argjson steps "$(jq -c '[.steps[] | {step, status}]' "$W/session-b-1.json")" '{import: "applied", fixture_block: $block, steps: $steps}'
     ;;
   checkpoint-prove)
-    want="${BC041_BURNS:-2}"
+    want="${BC041_BURNS:-3}"
     [ ! -f "$CPD/prove.pid" ] || die "a checkpoint proof was started already ($CPD/prove.pid)"
     "$B/seqnet-txs" --sequencer "$SEQ" --home "$W/txs-wallet-all" --bridge-account "$BRIDGE" --attest-account "$ATTEST" \
       --txs-json "$W/txs.json" > "$R/lez/transactions-at-checkpoint.tsv" 2> "$W/txs.err" || { tail -n 5 "$W/txs.err" >&2; die "seqnet-txs"; }

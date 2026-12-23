@@ -32,7 +32,8 @@ Basecamp (no `seqnet-chain`):
 `network` (a Ferrata test network's gateway) or `lez_rpc` (a bare LEZ RPC address, LEZ v0.4.1): the deployment is then
 found by the network's zone id (`getZoneId`) among the ones compiled into the module (the public testnet's of
 18 December 2026) and the one `FERRATA_DEPLOYMENT` names on this machine (a JSON file: `name`, `bridge_program` (base58),
-`bridge_image_id`, `config_id`, `evm_chain_id`, `vault`, `from_block`, `zone_id`). Every check is listed in the reply:
+`bridge_image_id`, `config_id`, `evm_chain_id`, `vault`, `from_block`, `zone_id`; optional `lez_from_block`, the LEZ block
+of the configuration's `Init`, 1 when left out). Every check is listed in the reply:
 the sequencer's version, the zone, the bridge program's image, the configuration paired with the vault and the chain,
 the vault holding that configuration. `eth_via: "eth_rpc_module"` reads and sends through Logos Core.
 
@@ -44,12 +45,25 @@ watcher is named); a gas limit or LEZ fee above the module's ceiling.
 **The call record:** `wallet {"method": "calls"}` (with no session open), or the view's `info.calls`: every call the
 module made outside itself since it was loaded, by target and method.
 
+**The two histories.** A person's burns are found in the zone's own blocks, their deposits and releases in the vault's
+events. The module reads both on threads of its own from the moment the session opens: every block since the
+configuration's (`lez_from_block`), up to 1,024 a request, and the vault's five events in one request for every 10,000
+Ethereum blocks since `from_block`. After that only what is new is read. `wallet {"method": "reading"}` says how far each
+is, from memory: `{"zone": {"from", "read_to", "head", "whole", "burns", "refused_burns", "burn_root", "trouble"},
+"vault": {"from", "read_to", "head", "whole", "trouble"}}`. `scan` waits for the vault's events and shows the burns found
+so far (`zone_read`); `burn`, `release` and the hand-off wait for every block, or say how far the reading is. A block whose
+hash is not that of its contents, or that does not follow the one before it, is refused; another chain behind the same
+address is read from its start.
+
+**A burn's two numbers:** `i` is the wallet's own tag counter, as `ferrata release --burn` takes it; `burn_index` is its
+place in the zone's burn tree, among everyone's burns. A burn the zone refused is in its block but not in the tree.
+
 **Pacing:** at most two requests a second to each RPC host that is not on this machine; HTTP 429 is asked again after
 2, 4 and 8 s; the registry is read once a minute at most.
 
 ## Tests and runs
 
 - Native: `cargo test --release -p ferrata-bridge-calls --features lez-041` in `rust-lib` (the network session's tests:
-  `net::own`, `session::relayer_tests`, `lez`, `jobs`).
+  `net::own`, `zone`, `session::relayer_tests`, `lez`, `jobs`).
 - In Logos Basecamp: `e2e/basecamp041/own/` (the public testnet opened read-only; the user's and the admin's run on a
   LEZ v0.4.1 sequencer with Logos modules only).

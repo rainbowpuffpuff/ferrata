@@ -363,6 +363,22 @@ async function typePhrase(app, phrase) {
   }
   log({ typed: "net.phrase", value: "<the phrase, not recorded>", words: await get(app, "phraseWords") });
 }
+// A module call asked as the mini-app asks its own (callModuleAsync), its reply kept in an item of the view until it is
+// read: the test framework gives up on a synchronous one after 15 s.
+let longCalls = 0;
+async function longModuleCall(app, module, method, args) {
+  const name = `host.reply.${++longCalls}`;
+  const expr = `(function () { var o = Qt.createQmlObject('import QtQuick; Item { objectName: "${name}"; visible: false; property string text: "" }', root);
+    logos.callModuleAsync(${JSON.stringify(module)}, ${JSON.stringify(method)}, ${JSON.stringify(args)}, function (r) { o.text = JSON.stringify({ reply: r }); });
+    return true; })()`;
+  const r = await app.inspector.send("evaluate", { objectId: await idOf(app, V), expression: expr });
+  if (r.error) throw new Error(`${module}.${method}: ${scrub(r.error)}`);
+  let v = null;
+  await waitFor(app, async () => { v = await evalIn(app, name, "text"); if (!v) throw new Error("no reply yet"); }, 120000, `${module}.${method}'s reply`);
+  v = JSON.parse(v).reply;
+  for (let i = 0; i < 4 && typeof v === "string"; i++) { try { v = JSON.parse(v); } catch (e) { break; } }
+  return v;
+}
 // lez_core's wallet made from the phrase (Basecamp's set-up, before the person opens the mini-app's session): create_new
 // with the host's own password (the module never sees it), then restore_storage from the phrase; its accounts listed.
 async function lezCoreFromPhrase(app, phrase, setup) {
@@ -373,9 +389,23 @@ async function lezCoreFromPhrase(app, phrase, setup) {
   log({ host_call: "lez_core.create_new", args: "<config, storage, the host's password>", reply: setup.lez_core_create_new });
   check(made, "lez_core.create_new made a wallet (the run's set-up)");
   const depth = parseInt(process.env.BC041_RESTORE_DEPTH || "2", 10);
-  const restored = await callModule(app, "lez_core", "restore_storage", [phrase, depth], { secret: true, quiet: true });
+  // lez_core reads every block of the zone while it restores (4 s when run abc-4 began, 11 s after 18 minutes, 20 s after
+  // 43), and Basecamp stops waiting for a module after 20 s. lez_core goes on, and answers the next call when it is done:
+  // the restore is there once its accounts are others than those of the wallet create_new made.
+  const accounts = async () => await longModuleCall(app, "lez_core", "list_accounts", []);
+  const made0 = JSON.stringify(await accounts()), t0 = Date.now();
+  let restored = await longModuleCall(app, "lez_core", "restore_storage", [phrase, depth]);
+  if (restored && typeof restored === "object" && has(restored.message || "", "timed out")) {
+    log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: "Basecamp stopped waiting after 20 s; lez_core goes on" });
+    await waitFor(app, async () => {
+      const now = await accounts();
+      if (!Array.isArray(now) || !now.length || JSON.stringify(now) === made0) throw new Error(`still restoring: ${JSON.stringify(now).slice(0, 200)}`);
+    }, 1200000, "lez_core's accounts after the restore");
+    restored = 0;
+  }
+  setup.lez_core_restore_ms = Date.now() - t0;
   setup.lez_core_restore_storage = { depth, reply: restored };
-  log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: JSON.stringify(restored) });
+  log({ host_call: "lez_core.restore_storage", args: `<the phrase>, depth ${depth}`, reply: JSON.stringify(restored), ms: setup.lez_core_restore_ms });
   check(String(restored) === "0", `lez_core.restore_storage from the phrase answered ${JSON.stringify(restored)} (0: success)`);
   setup.lez_core_save = await callModule(app, "lez_core", "save", []);
   setup.lez_core_sequencer = await callModule(app, "lez_core", "get_sequencer_addr", []);
@@ -447,6 +477,12 @@ function txOf(j, h, before) {
   if (t || !before) return t;
   const fresh = j.lez.txs.filter((x) => !before.lez.txs.some((b) => b.tx === x.tx));
   return fresh.length ? fresh[fresh.length - 1] : null;
+}
+// The module has read every block of the zone, and the burn tree it made from them has the root the checkpoint has.
+function zoneAgrees(p, checkpoint) {
+  const z = p.zone_read || {};
+  check(z.whole === true && !z.trouble, `the zone's blocks ${z.from} to ${z.read_to} read by the module, its head ${z.head}`);
+  check(z.burns === checkpoint.burnCount && hex(z.burn_root) === hex(checkpoint.burnRoot), `the module's burn tree is the checkpoint's: ${z.burns} burns, root ${z.burn_root}`);
 }
 // A LEZ admin call of the admin's session: prepared by the module, shown in the view's approval, approved there, then
 // signed by the module (the role's account, the fee paid by public /0) and sent; followed to its job's end.
@@ -592,11 +628,12 @@ async function depositOnce(app, kind, tag) {
     check((await get(app, "destKind")) === "private", "to the user's private account");
   }
   const before = chain(`before the ${kind} deposit`);
+  const shown = await get(app, "depositText");   // an earlier deposit's text, on screen until this one is sent (abc-4)
   await picture(app, `${tag}-a-deposit-${kind}`);
   await click(app, "deposit.review");
   await approve(app, "Deposit", `${tag}-b-deposit-review`);
   const approval = await viewSend(app, `deposit-${kind}`, `${tag}-c-deposit-waits-for-the-signer`);
-  await waitFor(app, async () => { if (!has(await get(app, "depositText"), "Deposited")) throw new Error(`${await get(app, "depositText")} ${await get(app, "lastError")}`); }, 300000, "the deposit sent");
+  await waitFor(app, async () => { const t = await get(app, "depositText"); if (t === shown || !has(t, "Deposited")) throw new Error(`${t} ${await get(app, "lastError")}`); }, 300000, "the deposit sent");
   const text = await get(app, "depositText");
   check(has(text, kind === "public" ? "public account" : "private account"), `deposited to a ${kind} account: ${text}`);
   const j = chain(`after the ${kind} deposit`);
@@ -725,13 +762,13 @@ step("the public burn from public /0 to another fresh address", async (app) => {
   st.pubBurn = await getJson(app, "burnReply");
   const j = chain("after the public burn");
   const t = txOf(j, st.pubBurn.tx_hash || st.pubBurnJob.tx_hash, before);
-  check(t && t.kind !== "private" && !t.reverted && has(t.visible, "Burn"), `the public burn is in LEZ block ${t && t.block}, public, not reverted`);
+  check(t && t.kind !== "private" && !t.reverted && t.variant === "Burn", `the public burn is in LEZ block ${t && t.block}, public, not reverted`);
   await picture(app, "n20-public-burn-settled");
 });
 
-step("the checkpoint's input (both burns) and its real proof started (the operator's prover)", async (app) => {
+step("the checkpoint's input (the operator's burn, then both of the user's) and its real proof started (the operator's prover)", async (app) => {
   st.checkpoint = ops("checkpoint-prove");
-  check(st.checkpoint.burnCount === 2, `the checkpoint covers the zone's ${st.checkpoint.zone_txs} transactions, two burns, root ${st.checkpoint.burnRoot}`);
+  check(st.checkpoint.burnCount === 3, `the checkpoint covers the zone's ${st.checkpoint.zone_txs} transactions, three burns, root ${st.checkpoint.burnRoot}`);
 });
 
 step("refused before anything is signed: a LEZ admin call from the user's phrase, which holds no role's account", async (app) => {
@@ -768,9 +805,12 @@ step("the release of the private burn: proven here, handed to ferrata_relayer_mo
     "both burns found from the phrase", 900000, "redeem.refresh");
   const burns = await getJson(app, "positions.burns");
   const mine = burns.find((b) => hex(b.recipient) === hex(st.fresh));
-  check(!!mine, `the private burn found from the phrase (burn ${mine && mine.burn_index})`);
-  const bi = mine.burn_index;
-  st.releaseBurnIndex = bi;
+  // Its counter names it in the view; its place among the zone's burns is the one the release proves (the operator's
+  // burn came first).
+  check(!!mine && mine.i === 0 && mine.burn_index === 1, `the private burn found from the phrase: its counter ${mine && mine.i}, the zone's burn ${mine && mine.burn_index}`);
+  zoneAgrees(await getJson(app, "positions"), st.checkpoint);
+  const bi = mine.i;
+  st.releaseBurnIndex = mine.burn_index;
   await click(app, `release.pick.${bi}`);
   if ((await get(app, `releaseHeldUntil[${bi}] !== undefined`)) === true) {
     check((await evalIn(app, "release.submit", "enabled")) === false, "the release is held by its random delay");
@@ -809,6 +849,7 @@ step("positions and registry after the user's round trip", async (app) => {
   await readPositions(app, async () => { const t = await evalIn(app, "positions.summary", "text"); return has(t, "0 not claimed") || t; }, "the positions after the round trip");
   st.positionsAfter = await getJson(app, "positions");
   writeJson("positions-after-the-round-trip.json", st.positionsAfter);
+  zoneAgrees(st.positionsAfter, st.checkpoint);
   await picture(app, "n26-positions-after-the-round-trip");
   await tab(app, "registry");
   await readRegistry(app, "registry !== null && !!registry.tokens && registry.tokens.length > 0", "the registry after the round trip");

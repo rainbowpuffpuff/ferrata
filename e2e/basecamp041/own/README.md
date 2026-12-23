@@ -13,7 +13,9 @@ One headless Basecamp loads `ferrata_bridge_module` (Module Inspector), opens th
 `https://testnet.lez.logos.co` (a bare LEZ RPC address) with a new phrase the module makes (its words never read by the
 test), Ethereum read from a public Sepolia RPC (`BC041_SEPOLIA_RPC`, default `https://rpc.sepolia.ethpandaops.io`:
 the view's default, publicnode, answers the vault's older logs with "pruned history unavailable"). The deployment is
-found by the zone id; every check is listed. Then the registry. The module's call count is read after the session is
+found by the zone id; every check is listed. Then the registry, and the positions: the view waits until the module has
+read all of the vault's events and all of the zone's blocks since the configuration's, and the burn tree must hold every
+burn of the network (20 or more), though none of them is this phrase's. The module's call count is read after the session is
 closed: LEZ JSON-RPC and Ethereum JSON-RPC reads only. Nothing is sent. Record: `records/d-public-open/` (with the
 output of `scripts/live-testnet041.py --text` read minutes later).
 
@@ -26,7 +28,9 @@ output of `scripts/live-testnet041.py --text` read minutes later).
 kept: real proofs); two throwaway phrases made here (`phrase.py`), files 600 in the key directory; the LEZ
 configuration's admin and freeze authority the admin phrase's public /1 and /2; the operator's own deposit (printed by
 `ferrata deposit --from`, sent from anvil's unlocked dev account 3), Init, Register, ImportRoot; `FERRATA_DEPLOYMENT`
-for the zone; native LEZ for the user (public /0, private /0) and the admin (public /0) from the zone's faucet.
+for the zone; native LEZ for the user (public /0, private /0) and the admin (public /0) from the zone's faucet. Before the
+user comes, the operator claims its deposit and burns part of it: the zone's first burn is not the user's, so a burn's
+place in the zone's tree and the user's own counter are different numbers.
 
 `run.mjs` in Basecamp 1, each user step a click in the mini-app:
 

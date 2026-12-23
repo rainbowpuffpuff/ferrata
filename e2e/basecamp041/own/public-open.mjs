@@ -77,6 +77,26 @@ step("the registry read through the module", async (app) => {
   await shot(app, "d04-registry");
 });
 
+step("the positions: the zone's whole history read by the module, with no query about any single position", async (app) => {
+  const t0 = Date.now();
+  await tab(app, "positions");
+  await click(app, "positions.recover");
+  await waitView(app, "positions !== null && zoneRead !== null", 300000, "the positions' first answer");
+  await idle(app, 120000);
+  out.zone_first = await getJson(app, "zoneRead");
+  log({ zone_read_at_first: out.zone_first, shown: await evalIn(app, "positions.zone", "text") });
+  await shot(app, "d05-positions-while-the-zone-is-read");
+  // The view goes on by itself: it asks how far the reading is and reads the positions again once it is whole.
+  await waitView(app, "zoneRead !== null && zoneRead.whole === true && busy === 0", 1800000, "the zone read to its head");
+  out.positions = await getJson(app, "positions");
+  out.zone_read_s = Math.round((Date.now() - t0) / 1000);
+  const z = out.positions.zone_read;
+  log({ zone_read: z, seconds: out.zone_read_s });
+  check(z.whole === true && z.trouble === null && z.burns >= 20, `the zone's blocks ${z.from} to ${z.read_to} read in ${out.zone_read_s} s: ${z.burns} burns, root ${z.burn_root}`);
+  check(out.positions.deposits.length === 0 && out.positions.burns.length === 0 && out.positions.vault_deposits >= 20, `a new phrase has no position among the vault's ${out.positions.vault_deposits} deposits and the zone's burns`);
+  await shot(app, "d06-positions-the-zone-read");
+});
+
 step("the module's calls counted, then the session closed", async (app) => {
   out.view_error = scrub(await get(app, "lastError"));
   // With the session open only its view may call the module (each call under the session's key): the view's own read of
@@ -98,6 +118,7 @@ step("the module's calls counted, then the session closed", async (app) => {
   check(!targets.includes("chain service (seqnet-chain)") && !targets.includes("tx_sender_module"), "no chain service, nothing sent through tx_sender_module");
   const sent = Object.keys((out.calls.targets || {})["LEZ JSON-RPC"]?.methods || {}).filter((m) => /send|submit/i.test(m));
   check(sent.length === 0, `no LEZ send method called (${sent.join(", ") || "none"})`);
+  log({ lez_methods: (out.calls.targets || {})["LEZ JSON-RPC"] });
   writeJson("public-open.json", JSON.parse(scrub(JSON.stringify(out))));
 }, { always: true });
 

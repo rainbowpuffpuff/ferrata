@@ -1,7 +1,7 @@
 # ADR 0079: The mini-app's network session needs Logos modules only: LEZ through lez_core and the module's own RPC reads, Ethereum through eth_rpc_module and tx_sender_module
 
 - **Date:** 23 December 2026
-- **Status:** accepted; built and tested natively (109 tests of `ferrata-bridge-calls`, a deliberate fault for each rule
+- **Status:** accepted; built and tested natively (125 tests of `ferrata-bridge-calls`, a deliberate fault for each rule
   caught by a named test); the public LEZ testnet opened read-only in Logos Basecamp (`e2e/basecamp041/own/records/
   d-public-open/`); the user's and the admin's run on a LEZ v0.4.1 sequencer in `e2e/basecamp041/own/`
 - **Requirements:** RFP-022 Usability #1 and #2
@@ -52,6 +52,16 @@ zone's history. A person who installs Basecamp does not have it.
    JSON-RPC and (plain HTTPS sessions only) Ethereum JSON-RPC calls.
 7. **Public endpoints are paced:** at most two requests a second to each RPC host that is not on this machine, and an
    HTTP 429 is asked again after 2, 4 and 8 s. The registry is read once a minute at most.
+8. **The zone's history and the vault's are read once, in the background, whole.** From the session's opening the module
+   reads every LEZ block since the configuration's `Init` (`getBlockRange`, up to 1,024 blocks a request) and the vault's
+   events since its deployment (one `eth_getLogs` for all five, 10,000 blocks a request), then only what is new. The
+   person's burns are found by their tags in the burns the zone applied, in the order the zone applied them, which is the
+   order of the burn tree a release is proven against: no question to anyone is about one burn, one tag or one account of
+   the person's burns. Each block is held to its own hash and to the one before it. A step that needs all of it (a new
+   burn's counter, a release) waits for it, or says how far the reading is; the view shows the same (`reading`). Read on
+   the public testnet on 23 December 2026: 5,078 LEZ blocks in 5 requests, 29,786 Ethereum blocks in 3; the burn tree's
+   root at 2 burns is the one the vault had accepted, and at 20 burns the one of the checkpoint `ferrata-attestor`
+   prepared.
 
 ## Options considered
 
@@ -63,6 +73,12 @@ zone's history. A person who installs Basecamp does not have it.
    private call proven by whichever answered first; a refusal says what is missing instead.
 4. Find a bare RPC's deployment by asking the network for a configuration file. *Ruled out:* a bare LEZ RPC serves none;
    the zone id is what LEZ v0.4.1 binds every signature to, so it names the chain exactly.
+5. Find the person's burns by asking the RPC for the record of each tag in turn. *Ruled out:* it tells the RPC which
+   burns belong together, stops at the first counter that is missing, and gives neither a burn's place in the burn tree
+   (a private and a public burn can stand in one block, and a burn refused at first can be applied later) nor the other
+   people's burns a release's path needs.
+6. Read the histories again at each look. *Ruled out:* on the public testnet it took more than the 15 s a call may take,
+   and longer every day.
 
 ## Consequences
 
@@ -72,3 +88,9 @@ zone's history. A person who installs Basecamp does not have it.
 - `lez_core` must hold the phrase's wallet before a private call: a person who has not set it up gets a refusal that
   says so, before anything is signed.
 - `FERRATA_DEPLOYMENT` is this machine's word for a private zone; the module says where each deployment came from.
+- A session's first look at the positions waits until the vault's events are read (seconds today, 3 requests), and shows
+  the burns found so far while the zone's blocks are still being read. The public testnet makes about 5,000 blocks a day:
+  5 requests more for each day since the configuration, every time a session opens. Keeping what was read on disk, or an
+  indexer module, would shorten that; neither is built.
+- An RPC that serves an old or a wrong chain can hide a burn, but not make a wrong release: the release's proof is made
+  against the burn root the vault accepted, and the module refuses when its own tree gives another.
