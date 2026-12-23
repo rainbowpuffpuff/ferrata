@@ -1,0 +1,51 @@
+{"t":"2026-12-23T07:30:54.343Z","shot":"d01-basecamp-opens-the-mini-app","width":1440,"height":1300}
+{"t":"2026-12-23T07:30:54.346Z","step":"Basecamp opens the mini-app","ok":true,"ms":1140}
+{"t":"2026-12-23T07:30:54.509Z","click":"sidebar.section.3"}
+{"t":"2026-12-23T07:30:55.192Z","click_text":"Module Inspector","type":"LogosItemDelegate_QMLTYPE_115"}
+{"t":"2026-12-23T07:30:56.401Z","click":"sidebar.app.ferrata_bridge_ui"}
+{"t":"2026-12-23T07:30:57.484Z","host_call":"wallet calls","params":"{\"reset\":true}","reply":"{\"ok\":true,\"result\":{\"since_ms\":0,\"targets\":{},\"total\":0,\"what\":\"every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method\"}}"}
+{"t":"2026-12-23T07:30:57.484Z","step":"ferrata_bridge_module loaded by Basecamp's Module Inspector","ok":true,"ms":3137}
+{"t":"2026-12-23T07:30:57.507Z","typed":"net.address","value":"https://testnet.lez.logos.co"}
+{"t":"2026-12-23T07:30:57.532Z","typed":"net.eth","value":"https://rpc.sepolia.ethpandaops.io"}
+{"t":"2026-12-23T07:30:57.705Z","click":"net.bare"}
+{"t":"2026-12-23T07:30:57.859Z","click":"net.bare"}
+{"t":"2026-12-23T07:30:57.883Z","check":"the address is taken as a bare LEZ RPC address"}
+{"t":"2026-12-23T07:30:57.906Z","check":"Ethereum read over HTTPS (read only)"}
+{"t":"2026-12-23T07:30:57.965Z","shot":"d02-bare-lez-rpc-address","width":1440,"height":1300}
+{"t":"2026-12-23T07:30:58.131Z","click":"net.generate"}
+{"t":"2026-12-23T07:30:58.282Z","click":"net.generate"}
+{"t":"2026-12-23T07:31:02.212Z","click":"net.wordsDone"}
+{"t":"2026-12-23T07:31:02.363Z","click":"net.wordsDone"}
+{"t":"2026-12-23T07:31:02.384Z","net_status":"Open (Logos Core named this view as the caller: module:ferrata_bridge_ui). Deployment: compiled into this module. Ethereum: https://rpc.sepolia.ethpandaops.io. Private claim and burn: none: this machine names no bridge program binary (host.program_bin) for LEZ's wallet in lez_core to prove with. Checked: LEZ: https://testnet.lez.logos.co is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone; LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for; LEZ: the network's zone is 0x52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb: LEZ's public testnet v0.4.1 (Ferrata's bridge of 18 December 2026, vault on Sepolia) (compiled into this module); every signature of this session is bound to this zone (LEZ #1168); Ethereum: https://rpc.sepolia.ethpandaops.io answers chain 11155111; the vault holds this configuration (block 12394903); LEZ (head 27360): the bridge program carries its image id 0xb6cafbf73b35…; its configuration is paired with this vault (as this host reports it)."}
+{"t":"2026-12-23T07:31:02.401Z","check":"the session opened (Open (Logos Core named this view as the caller: module:ferrata_bridge_ui). Deployment: compiled into this module. Ethereum: https://rpc.sepolia.ethpandaops.io. Private claim and burn: none: this machine names no bridge program binary (host.program_bin) for LEZ's wallet in lez_core to prove with. Checked: LEZ: https://testnet.lez.logos.co is a bare LEZ RPC address (no gateway, no /wallet/config.jso)"}
+{"t":"2026-12-23T07:31:02.419Z","check":"the deployment is the one compiled into the module (compiled into this module)"}
+{"t":"2026-12-23T07:31:02.419Z","open_check":"LEZ: https://testnet.lez.logos.co is a bare LEZ RPC address (no gateway, no /wallet/config.json): the deployment is found by the network's zone"}
+{"t":"2026-12-23T07:31:02.419Z","open_check":"LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for"}
+{"t":"2026-12-23T07:31:02.419Z","open_check":"LEZ: the network's zone is 0x52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb: LEZ's public testnet v0.4.1 (Ferrata's bridge of 18 December 2026, vault on Sepolia) (compiled into this module); every signature of this session is bound to this zone (LEZ #1168)"}
+{"t":"2026-12-23T07:31:02.419Z","open_check":"Ethereum: https://rpc.sepolia.ethpandaops.io answers chain 11155111; the vault holds this configuration (block 12394903)"}
+{"t":"2026-12-23T07:31:02.419Z","open_check":"LEZ (head 27360): the bridge program carries its image id 0xb6cafbf73b35…; its configuration is paired with this vault (as this host reports it)"}
+{"t":"2026-12-23T07:31:02.419Z","check":"the zone's id was checked"}
+{"t":"2026-12-23T07:31:02.482Z","shot":"d03-open-every-check-passes","width":1440,"height":1300}
+{"t":"2026-12-23T07:31:02.482Z","step":"open at the testnet's bare LEZ RPC address with a new phrase","ok":true,"ms":4998}
+{"t":"2026-12-23T07:31:02.641Z","click":"tab.registry"}
+{"t":"2026-12-23T07:31:02.793Z","click":"tab.registry"}
+{"t":"2026-12-23T07:31:03.214Z","click":"registry.refresh"}
+{"t":"2026-12-23T07:31:03.365Z","click":"registry.refresh"}
+{"t":"2026-12-23T07:31:07.095Z","registry_try":1,"last_error":"releaseDelayFor(address,uint256): HTTP 429 from https://rpc.sepolia.ethpandaops.io"}
+{"t":"2026-12-23T07:31:12.272Z","click":"registry.refresh"}
+{"t":"2026-12-23T07:31:12.422Z","click":"registry.refresh"}
+{"t":"2026-12-23T07:31:18.717Z","registry_read_after_tries":2}
+{"t":"2026-12-23T07:31:18.764Z","registry_shown":"registry.token.0","visible":true,"text":"ETH  registered · deposits open · escrowed 0.017038 ETH"}
+{"t":"2026-12-23T07:31:18.791Z","registry_shown":"registry.lez.0","visible":true,"text":"LEZ, mint cap: level 29942886000 of 30000000000 LEZ units (used 0.2 %); burn cap: level 29967000000 of 30000000000 (used 0.1 %);\nmints frozen until not frozen; burns frozen until not frozen"}
+{"t":"2026-12-23T07:31:18.819Z","registry_shown":"registry.vault","visible":true,"text":"Vault: 20 deposits, 1 checkpoints, retired false, deposits frozen until 0, releases frozen until 0"}
+{"t":"2026-12-23T07:31:18.881Z","shot":"d04-registry","width":1440,"height":1300}
+{"t":"2026-12-23T07:31:18.882Z","step":"the registry read through the module","ok":true,"ms":16399}
+{"t":"2026-12-23T07:31:19.628Z","click":"net.close"}
+{"t":"2026-12-23T07:31:19.779Z","click":"net.close"}
+{"t":"2026-12-23T07:31:19.852Z","host_call":"wallet calls","params":"{}","reply":"{\"ok\":true,\"result\":{\"since_ms\":1798011057480,\"targets\":{\"Ethereum JSON-RPC (direct)\":{\"calls\":103,\"methods\":{\"eth_blockNumber\":6,\"eth_call\":83,\"eth_chainId\":1,\"eth_getBlockByNumber\":3,\"eth_getCode\":1,\"eth_getLogs\":9}},\"LEZ JSON-RPC\":{\"calls\":23,\"methods\":{\"getAccount\":17,\"getLastBlockId\":3,\"getSequencerStatus\":1,\"getZoneId\":2}}},\"total\":126,\"what\":\"every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method\"}}"}
+{"t":"2026-12-23T07:31:19.852Z","check":"wallet calls: "}
+{"t":"2026-12-23T07:31:19.852Z","module_calls":"{\"since_ms\":1798011057480,\"targets\":{\"Ethereum JSON-RPC (direct)\":{\"calls\":103,\"methods\":{\"eth_blockNumber\":6,\"eth_call\":83,\"eth_chainId\":1,\"eth_getBlockByNumber\":3,\"eth_getCode\":1,\"eth_getLogs\":9}},\"LEZ JSON-RPC\":{\"calls\":23,\"methods\":{\"getAccount\":17,\"getLastBlockId\":3,\"getSequencerStatus\":1,\"getZoneId\":2}}},\"total\":126,\"what\":\"every call ferrata_bridge_module made outside itself since it was loaded (or since `calls` with reset), by target and method\"}"}
+{"t":"2026-12-23T07:31:19.853Z","check":"the module called only the LEZ RPC and the Sepolia RPC (Ethereum JSON-RPC (direct), LEZ JSON-RPC)"}
+{"t":"2026-12-23T07:31:19.853Z","check":"no chain service, nothing sent through tx_sender_module"}
+{"t":"2026-12-23T07:31:19.853Z","check":"no LEZ send method called (none)"}
+{"t":"2026-12-23T07:31:19.854Z","step":"the module's calls counted, then the session closed","ok":true,"ms":972}
