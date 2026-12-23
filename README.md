@@ -1,6 +1,7 @@
 # Ferrata
 
 [![ci](https://github.com/rainbowpuffpuff/ferrata/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rainbowpuffpuff/ferrata/actions/workflows/ci.yml)
+[![public-testnet](https://github.com/rainbowpuffpuff/ferrata/actions/workflows/public-testnet.yml/badge.svg?branch=main)](https://github.com/rainbowpuffpuff/ferrata/actions/workflows/public-testnet.yml)
 
 Ferrata lets programs on the Logos Execution Zone (LEZ) act on Ethereum facts without a trusted relayer
 (RFP-021), and moves ETH and ERC-20 tokens between Ethereum and LEZ without linking the two sides (RFP-022). It is
@@ -15,8 +16,10 @@ its results: [docs/testnet041.md](docs/testnet041.md).
 
 To see it now, run `python3 -I scripts/live-testnet041.py`: one page on 127.0.0.1 that reads both chains from
 public endpoints. It shows the light client's newest Sepolia slot against two beacon APIs, the deposits, claims,
-burns and releases, and the return leg. It needs no key and sends nothing. To move test funds across yourself,
-see [docs/guides/try-public-testnet.md](docs/guides/try-public-testnet.md).
+burns and releases, and the return leg. It needs no key and sends nothing. GitHub makes the same reading every six
+hours: the newest report is the summary of the last
+[public-testnet run](https://github.com/rainbowpuffpuff/ferrata/actions/workflows/public-testnet.yml). To move test
+funds across yourself, see [docs/guides/try-public-testnet.md](docs/guides/try-public-testnet.md).
 
 | What ran | Result | Record |
 |---|---|---|
