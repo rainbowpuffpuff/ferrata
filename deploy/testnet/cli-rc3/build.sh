@@ -7,11 +7,12 @@
 #
 # 1. lez/scripts/lez-select.sh v0.4.0-rc3 (lez/'s manifests, features and lockfiles);
 # 2. the LEZ paths of every other manifest on v0.4.0-rc3 (cli/, cli/wallet/ and the crates lez-select does not list);
-# 3. cli-rc3.patch: the vault's logs tried again while a load-balanced Ethereum endpoint's backend lags the head
-#    another reported; (the zone read in pages, each tried again after a pause, was the patch's first part; cli/src/lez.rs
-#    does it itself since 7c97b944, its pages halved on an error and grown back, span.rs, so the patch no longer has it)
-#    `release --input-out FILE` also writes FILE with extension .json: {"kind": "release", "journal": hex}, the journal
-#    the remote prover holds the proof to (ferrata-bridge-prover --meta);
+# 3. cli-rc3.patch: `release --input-out FILE` also writes FILE with extension .json: {"kind": "release", "journal": hex},
+#    the journal the remote prover holds the proof to (ferrata-bridge-prover --meta). Two earlier parts are gone, because
+#    cli/ does both itself: the zone read in pages, each tried again after a pause (cli/src/lez.rs since 7c97b944, its
+#    pages halved on an error and grown back, span.rs), and the vault's logs tried again while a load-balanced Ethereum
+#    endpoint's backend lags the head another reported (cli/src/eth.rs since cb631796, retry_rpc: 13 s in all). A cli/
+#    older than that is built with the cli-rc3/ of its own commit;
 # 4. cli/Cargo.lock replaced by Cargo.lock.v0.4.0-rc3 here (resolved for rc3's crates once, 23 Nov 2026), then
 #    cargo build --release --locked --features lez-rc3 (rc3's `ExecutionFailureKind::DryRun(report)`, in cli/ since)
 #    --bin ferrata --bin ferrata-relayer (the network's gas-drop relayer, host/systemd/ferrata-gasdrop.service)
