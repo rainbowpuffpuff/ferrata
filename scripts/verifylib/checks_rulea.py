@@ -104,10 +104,10 @@ def rulea_by_modules(ctx):
         view = _read(ctx, f"{RUN}/view-{name}.log").splitlines()
         odd = [line for line in view if not VIEW_LINE.match(line)]
         told.want(view and not odd, f"{name}: view.py answered something else: {odd[:2]}")
-        figures += [f"{ours['input']['inputBytes']:,} bytes", f"{round(ours['proveSecs']):,} s", f"{int(ours['gasUsed']):,} gas"]
+        figures += [f"{ours['input']['inputBytes']:,} bytes", f"{int(ours['proveSecs']):,} s", f"{int(ours['gasUsed']):,} gas"]
         what = "the public run's blocks, burns and signers" if name == "A" else "the public run's, byte for byte"
         out.append(f"{part}: input {job['inputSha256'][:10]}… ({job['inputBytes']:,} bytes, tip {job['tipId']:,}): {what}; proof "
-                   f"{round(ours['proveSecs']):,} s{f' after {len(again)} failed attempt' if again else ''}, seal verified, {len(view)} requests, all reads")
+                   f"{int(ours['proveSecs']):,} s{f' after {len(again)} failed attempt' if again else ''}, seal verified, {len(view)} requests, all reads")
     told.same("the beacon the finalisation answers", int.from_bytes(_call(ctx, f"{RUN}/finalize-calldata.hex", 1, 0)[0][0], "big"),
               facts["finalisation"]["beaconIndex"])
     # The releases: the public run's two, paid what the public vault paid.
