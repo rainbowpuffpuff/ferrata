@@ -1,0 +1,14 @@
+{
+ "artifact": "lez-v0.4.0-bundle",
+ "built": {
+  "attempt": "1",
+  "commit": "cb631796324f52834186ad7550104e27e6e9ba52",
+  "job": "sequencer-roundtrip-v040",
+  "ref": "refs/heads/testnet-041",
+  "run": "51653766483",
+  "time": "2026-12-24T21:34:43Z"
+ },
+ "bytes": 134649558,
+ "key": "lez-v0.4.0-bundle-169a49d87ff92ff874d68bee1ab0bbbe4152df10967df0309cd458c2d72bf3b9",
+ "sha256": "32c97c2f827bc48302677766eb0c2eaaa6511fd2c7d461ff0f1ac2b4c480f2e0"
+}
