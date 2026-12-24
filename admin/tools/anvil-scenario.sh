@@ -88,12 +88,13 @@ for _ in $(seq 1 50); do
 done
 ((ready)) || die "anvil did not answer on $RPC"
 
-# The scenario itself (admin/README.md). The keys are anvil's published development keys.
-echo "$PROG: forge script script/AdminScenario.s.sol --broadcast"
+# The scenario itself (admin/README.md). The keys are anvil's published development keys. One transaction at a time (--slow):
+# sent all at once, anvil now and then leaves one queued and forge waits for it without end.
+echo "$PROG: forge script script/AdminScenario.s.sol --broadcast --slow"
 (cd vault &&
   ADMIN_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
   FREEZE_KEY=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d \
-  forge script script/AdminScenario.s.sol --rpc-url "$RPC" --broadcast) > "$OUT_DIR/forge-script.log" 2>&1 \
+  forge script script/AdminScenario.s.sol --rpc-url "$RPC" --broadcast --slow) > "$OUT_DIR/forge-script.log" 2>&1 \
   || die "the scenario script failed (its output: $OUT_DIR/forge-script.log)"
 
 BROADCAST=vault/broadcast/AdminScenario.s.sol/31337/run-latest.json

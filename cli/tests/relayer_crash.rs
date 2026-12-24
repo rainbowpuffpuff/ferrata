@@ -511,7 +511,7 @@ async fn relayer_killed_and_cut_off_does_each_job_once() -> Result<()> {
     let out = Command::new("forge")
         .current_dir(&vault_dir)
         .args(["script", "script/MonitorFixture.s.sol:MonitorFixture", "--rpc-url", &url, "--broadcast", "--unlocked"])
-        .args(["--sender", &ANVIL[0].to_string()])
+        .args(["--slow", "--sender", &ANVIL[0].to_string()]) // one transaction at a time, as in e2e.rs
         .env("FIXTURE_GENESIS", genesis.to_string())
         .env("FIXTURE_ADMIN", ANVIL[0].to_string())
         .env("FIXTURE_FREEZER", ANVIL[1].to_string())

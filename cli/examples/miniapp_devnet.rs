@@ -408,6 +408,8 @@ impl Devnet {
         let vault = ANVIL0.create(3);
         let config = hb::config(vault.into_array(), hb::controls());
         let cid = config.id(program);
+        // One transaction at a time (--slow), as in tests/e2e.rs: sent all at once, anvil now and then leaves one queued
+        // and forge waits for it without end (4 of 60 starts on a laptop; devnet starts on GitHub's Macs).
         let out = Command::new("forge")
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../vault"))
             .args([
@@ -416,6 +418,7 @@ impl Devnet {
                 "--rpc-url",
                 &rpc,
                 "--broadcast",
+                "--slow",
                 "--unlocked",
                 "--sender",
             ])

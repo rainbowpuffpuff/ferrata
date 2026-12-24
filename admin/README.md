@@ -121,7 +121,7 @@ deposits frozen. Run on the Modal build box (11 November 2026):
 cd vault
 anvil --port 8545 --silent &
 ADMIN_KEY=<anvil account 0's published key> FREEZE_KEY=<any key> \
-  forge script script/AdminScenario.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+  forge script script/AdminScenario.s.sol --rpc-url http://127.0.0.1:8545 --broadcast --slow
 node ../admin/dump.mjs http://127.0.0.1:8545 <the vault> 0
 ```
 

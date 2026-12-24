@@ -89,8 +89,26 @@ async fn mallory_sends(p: &DynProvider, input: Vec<u8>) -> Result<(bool, String)
     Ok((receipt.status(), call_err))
 }
 
-/// Runs the honest daemon for `rounds` rounds; returns its JSON log lines.
+/// Runs the honest daemon for one round; returns its JSON log lines. The fork reads what it has not seen from a public
+/// endpoint, which now and then leaves a call open for longer than the daemon waits (macos-modules run 51472934610): the
+/// daemon then puts the job off, as it should, and its next round sends it. So another round follows such a one, twice at most.
 fn daemon(url: &str, state: &Path, inbox: &Path, from: Address, extra: &[&str]) -> Result<Vec<Value>> {
+    let mut lines = daemon_round(url, state, inbox, from, extra)?;
+    for _ in 0..2 {
+        let last = lines.iter().rposition(|l| l["event"] == "start").unwrap_or(0);
+        let endpoint_failed = |l: &Value| {
+            l["event"] == "job-deferred" && l["reason"].as_str().unwrap_or("").starts_with("the endpoint failed")
+        };
+        if !lines[last..].iter().any(endpoint_failed) {
+            break;
+        }
+        println!("the fork's endpoint did not answer in time: one more round");
+        lines.extend(daemon_round(url, state, inbox, from, extra)?);
+    }
+    Ok(lines)
+}
+
+fn daemon_round(url: &str, state: &Path, inbox: &Path, from: Address, extra: &[&str]) -> Result<Vec<Value>> {
     let from_block = (SUBMIT_BLOCK - 1).to_string();
     let from_s = from.to_string();
     let mut args = vec![
