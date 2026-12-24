@@ -1,0 +1,5 @@
+## 2026-12-24T05:52:30Z release-U-b07 start
+0xdc6dc0d716ff5049bfadf938a30c38551a20a15181b228798fc2d74e7243fcd6
+2026-12-24T05:52:31Z [release-U-b07] release-U-b07: sent 0xdc6dc0d716ff5049bfadf938a30c38551a20a15181b228798fc2d74e7243fcd6 (relayer nonce 23)
+2026-12-24T05:52:37Z [release-U-b07] release-U-b07: 0xdc6dc0d716ff5049bfadf938a30c38551a20a15181b228798fc2d74e7243fcd6 in block 12401106 (time 1798091556), status 1, 647412 gas
+2026-12-24T05:52:43Z [release-U-b07] release U-b07: recipient 0xb1f72e8a3caf581effa82ce9651c7f7e7118a91e 0 -> 99650000 of 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)

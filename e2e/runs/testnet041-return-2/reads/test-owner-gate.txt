@@ -1,0 +1,20 @@
+PASS case1 (exit 0)
+        raise JSONDecodeError("Expecting value", s, err.value) from None
+    json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    2026-12-22T17:15:11Z [owner-gate] no configuration change named in CONFIG_SEEN: no gate
+PASS case2 (exit 0)
+        raise JSONDecodeError("Expecting value", s, err.value) from None
+    json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    2026-12-22T17:15:12Z [owner-gate] the owner's answer is in $W/out/return2/tests/owner-gate/APPROVED (written 2026-12-22T17:15:11Z; sha256 7aa18e21ef4ff3a7; copied to RUN/owner-approval.txt): going on
+PASS case2: the answer is kept in RUN/owner-approval.txt
+PASS case3 (exit 1)
+        raise JSONDecodeError("Expecting value", s, err.value) from None
+    json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    2026-12-22T17:15:12Z [owner-gate] STOP: the owner refused to let the configuration change a3c816f5 through ($W/out/return2/tests/owner-gate/REFUSED): nothing sent
+PASS case4 (exit 0)
+        raise JSONDecodeError("Expecting value", s, err.value) from None
+    json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    2026-12-22T17:15:12Z [owner-gate] the owner's answer is in $W/out/return2/tests/owner-gate/APPROVED (written 2026-12-22T17:15:12Z; sha256 39b7f9254188d4b3; copied to RUN/owner-approval.txt): going on
+case4 polls before the answer: 2
+case4: the channel was watched while waiting (1 call)
+failures: 0

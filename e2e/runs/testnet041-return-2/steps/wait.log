@@ -1,0 +1,8 @@
+2026-12-22T11:46:37Z poller start (pid 2982331)
+2026-12-22T11:46:37Z no handoff.md yet
+2026-12-22T11:54:13Z poller start (pid 3062513)
+2026-12-22T11:54:13Z no handoff.md yet
+2026-12-22T15:54:14Z handoff.md converted: {"burns": 18, "final": true, "B": 26636, "maxLezBlock": 26636, "kinds": {"ETH/public/d0": 1, "ETH/private/d0": 8, "token/private/d0": 9}, "wallets": ["$W/keys/run022-recipient/lez-wallet", "$W/keys/run022-user/lez-wallet"], "out": "$W/out/return2/run/burns.tsv"}
+2026-12-22T15:54:14Z stopped my tmux t041-return2-anvil (the public run's CPU limit)
+started $W/out/return2/run/driver-20261222T155414Z.sh $W/out/return2/run/public.conf in tmux t041-return2-driver
+2026-12-22T15:54:14Z driver started (start.sh exit 0)

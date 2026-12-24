@@ -1,0 +1,5 @@
+2026-12-22T11:17:38Z blocks 21865..26398
+2026-12-22T11:17:45Z blocks: {"from": 21865, "to": 26398, "blocks": 4534, "bytes": 19541211, "sources": {"extra": 1783, "cache": 2349, "rpc": 402}, "statusBytes": {"2": 3764, "0": 770}, "rpcCalls": 2, "missing": 0, "firstMissing": []} (6.8 s)
+2026-12-22T11:17:59Z l1: 10287 node blocks (14.1 s)
+2026-12-22T11:18:02Z build exit 0 (2.9 s; max RSS 1138196 kB)
+2026-12-22T11:18:07Z exec exit 0 (4.3 s; max RSS 98328 kB): {"executor_wall_s":4.128653605,"image_id":"0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f","input_bytes":12825811,"journal_bytes":576,"journal_equals_native":true,"padded_cycles":75759616,"po2":[20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20

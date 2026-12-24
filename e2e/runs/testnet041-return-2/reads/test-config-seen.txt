@@ -1,0 +1,30 @@
+   Compiling ferrata-attestor v0.1.0 (checkpoint/attestor)
+    Finished `release` profile [optimized] target(s) in 3.89s
+     Running tests/rule_a.rs ($W/tmp/return2/target-cp/release/deps/rule_a-dc8e098e3d87e509)
+
+running 10 tests
+test block_ranges_halve_under_the_cap_and_every_block_is_rehashed_and_linked ... ok
+test three_of_the_four_support_keys_are_refused ... ok
+test block_ranges_grow_back_after_clean_calls ... ok
+test rule_a_accepts_the_public_span ... ok
+test an_explorer_transaction_reads_as_the_nodes ... ok
+test a_forged_block_in_the_span_is_refused ... ok
+test a_named_configuration_change_that_keeps_the_keys_is_recorded_not_applied ... ok
+test a_configuration_change_inside_the_span_is_refused ... ok
+test another_fork_digest_is_refused ... ok
+test every_inscription_of_the_span_verifies_under_the_fork_digest ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/rule_a_standin.rs ($W/tmp/return2/target-cp/release/deps/rule_a_standin-231e939455f4410a)
+
+running 5 tests
+test a_burn_file_whose_leaf_is_not_the_checkpoint_cores_is_refused ... ok
+test support_before_the_echo_does_not_count ... ok
+test the_candidate_counts_the_burns_of_block_2_as_the_bridge_core_does ... ok
+test an_echo_of_another_nonce_is_not_y ... ok
+test the_finalisation_finds_the_echo_after_t_and_keeps_the_candidates_state ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+TEST-EXIT 0

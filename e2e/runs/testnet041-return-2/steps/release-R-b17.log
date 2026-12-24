@@ -1,0 +1,5 @@
+## 2026-12-24T05:52:43Z release-R-b17 start
+0x0a851704e0c0af897cecd1afb36b1f8f169ab510465d0fd4234b6dc43af1f05f
+2026-12-24T05:52:45Z [release-R-b17] release-R-b17: sent 0x0a851704e0c0af897cecd1afb36b1f8f169ab510465d0fd4234b6dc43af1f05f (relayer nonce 24)
+2026-12-24T05:52:49Z [release-R-b17] release-R-b17: 0x0a851704e0c0af897cecd1afb36b1f8f169ab510465d0fd4234b6dc43af1f05f in block 12401107 (time 1798091568), status 1, 647388 gas
+2026-12-24T05:52:55Z [release-R-b17] release R-b17: recipient 0x0565029a752577546f7b657b42bc9664f61bbb53 0 -> 99650000 of 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)

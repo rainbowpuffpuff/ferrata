@@ -1,0 +1,5 @@
+## 2026-12-24T05:51:44Z release-U-b11 start
+0x40325d5a372ac63636b03157db0fb893fd130c6774d20df9cd0de15cebbc4319
+2026-12-24T05:51:46Z [release-U-b11] release-U-b11: sent 0x40325d5a372ac63636b03157db0fb893fd130c6774d20df9cd0de15cebbc4319 (relayer nonce 19)
+2026-12-24T05:51:50Z [release-U-b11] release-U-b11: 0x40325d5a372ac63636b03157db0fb893fd130c6774d20df9cd0de15cebbc4319 in block 12401102 (time 1798091508), status 1, 647400 gas
+2026-12-24T05:51:56Z [release-U-b11] release U-b11: recipient 0x1208972fc6a9018e2b82fbb0698fb9c011dd3947 0 -> 99650000 of 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)

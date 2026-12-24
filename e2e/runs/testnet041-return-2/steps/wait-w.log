@@ -1,0 +1,31 @@
+## 2026-12-23T11:03:38Z wait-w start
+done 6045000 6467494
+done 6045000 6469358
+done 6045000 6471207
+done 6045000 6473056
+done 6045000 6474898
+done 6045000 6476687
+done 6045000 6478528
+done 6045000 6480330
+done 6045000 6482124
+done 6045000 6483915
+done 6045000 6485711
+done 6045000 6487519
+done 6045000 6489334
+done 6045000 6491097
+done 6045000 6492899
+done 6045000 6494712
+done 6045000 6496543
+done 6045000 6498313
+done 6045000 6500141
+done 6045000 6501872
+done 6045000 6503743
+2026-12-23T21:06:55Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-23T21:06:59Z [wait-w] pre-sync failed (not fatal): Error: follow-head: the sequencer replaced blocks down to below the oldest state kept (block 23614; the follower was at 23614): it cannot go back
+done 6045000 6505552
+2026-12-23T21:37:02Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-23T21:37:13Z [wait-w] pre-sync done
+done 6045000 6507329
+done 6045000 6509017
+2026-12-23T22:34:50Z [wait-w] W has passed: chain time 1798065288
+2026-12-23T22:34:50Z [wait-w] done

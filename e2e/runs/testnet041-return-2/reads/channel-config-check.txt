@@ -1,0 +1,7 @@
+$ python3 (count of the channel's ops in run/sup/ops.jsonl, our node's scan of channel 04x32 from slot 6,045,000; run 2026-12-22T11:53:09Z)
+ops by opcode: {(17, 'ChannelInscribe'): 4577, (20, 'ChannelTransfer'): 35, (18, 'ChannelDeposit'): 58}
+ChannelConfig ops (opcode 16): 0
+slots of the ops: 6045009 .. 6381488
+LEZ ids inscribed: 21826 .. 26402 distinct 4577
+LEZ ids missing after 22448: 0 []
+scan windows: 107 first {'from': 6045000, 'to': 6049999, 'blocks': 181, 'bytes': 2328299, 'ops': 66, 'seconds': 0.02, 'tip': '614defd86bb9e489fcfbfcb571e1aa2728be7a2d035ded7825f24d227b0bdcac', 'lib_slot': 6103588} last {'from': 6378478, 'to': 6381500, 'blocks': 106, 'bytes': 1271265, 'ops': 40, 'seconds': 0.11, 'tip': '29b7da387f5d640bf2c426e4544921893f063d9efec1dc73e3a331e48706e235', 'lib_slot': 6354689}

@@ -1,0 +1,10 @@
+inscriptions on channel 0404..04: 4577 (distinct LEZ ids 4577), LEZ 21826..26402, last slot 6381488
+all signers since slot 6045000: {'6704e6c2': 1169, '491422db': 1137, '09f5c8bf': 1087, '84691d3d': 1184}
+since LEZ 22449: 09f5c8bf: 947, 491422db: 977, 6704e6c2: 1007, 84691d3d: 1023
+last 500 LEZ blocks: 09f5c8bf: 124, 491422db: 121, 6704e6c2: 118, 84691d3d: 138
+last 100 LEZ blocks: 09f5c8bf: 16, 491422db: 32, 6704e6c2: 25, 84691d3d: 28
+  09f5c8bf: last inscribed LEZ 26399 at slot 6380987 (501 slots before the scan's newest)
+  491422db: last inscribed LEZ 26402 at slot 6381488 (0 slots before the scan's newest)
+  6704e6c2: last inscribed LEZ 26382 at slot 6379664 (1824 slots before the scan's newest)
+  84691d3d: last inscribed LEZ 26397 at slot 6380691 (797 slots before the scan's newest)
+LEZ ids missing from the scan after 22449: 0 []

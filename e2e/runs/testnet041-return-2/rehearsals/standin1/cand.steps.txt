@@ -1,0 +1,9 @@
+prove START 2026-12-22T11:41:09Z checkpoint-a 4 threads of 20, load 38.40 54.55 60.38
+id exit 0 0.0 s 11:41:09 load 38.40 54.55 60.38
+exec exit 0 0.1 s 11:41:10 load 38.40 54.55 60.38
+prove exit 0 1819.6 s 12:11:29 load 57.36 60.93 57.66
+p254 exit 0 120.9 s 12:13:30 load 62.04 60.35 57.77
+wrap exit 0 45.8 s 12:14:16 load 68.68 62.24 58.53
+groth16 exit 0 0.1 s 12:14:16 load 68.68 62.24 58.53
+verify exit 0 0.0 s 12:14:16 load 68.68 62.24 58.53
+prove DONE 2026-12-22T12:14:16Z

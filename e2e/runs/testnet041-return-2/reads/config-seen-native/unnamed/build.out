@@ -1,0 +1,3 @@
+ferrata_rule_a: a channel configuration change at slot 6398272 (tx a3c816f55b8a008f6c07e0e146fe98261feba2486ac52e994b8ff406c0fa3960) lies inside the span: not supported
+Command exited with non-zero status 1
+2.69 s 1201124 KiB

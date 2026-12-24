@@ -1,0 +1,29 @@
+# 2026-12-22T16:05:24Z: eth_call to the public vault's verifier on Sepolia (https://ethereum-sepolia-rpc.publicnode.com), read only
+stand-in candidate (checkpoint_lez040): GPU seal (260 B) for journal digest 0xaf670f0907bcf318fbac84346c063c8680d806cc77e4a2e2c2683d6952f9b52f: ACCEPTED by the public verifier
+stand-in candidate (checkpoint_lez040): the seal with its tail changed: refused (reverted)
+stand-in release r10 (release): GPU seal (260 B) for journal digest 0x2542a5f1580b3df9465245cc0bb644b286cfd9a110d3e060f2993461a85bddef: ACCEPTED by the public verifier
+stand-in release r10 (release): the seal with its tail changed: refused (reverted)
+journal of cand/checkpoint-a: the same as the CPU proof's (rehearse/standin1/cand/checkpoint-a)
+journal of rel/r10: the same as the CPU proof's (rehearse/standin1/release/r10)
+
+# the GPU proofs' steps
+prove START 2026-12-22T16:03:17Z checkpoint-a 14 threads of 20, load 58.05 63.72 57.61
+id exit 0 0.2 s 16:03:17 load 58.05 63.72 57.61
+exec exit 0 0.4 s 16:03:18 load 58.05 63.72 57.61
+prove exit 0 23.2 s 16:03:41 load 56.99 63.02 57.54
+made on the GPU (risc0-r0vm 3.1.0, 2^19-cycle segments)
+p254 exit 0 2.1 s 16:03:43 load 56.99 63.02 57.54
+wrap exit 0 37.1 s 16:04:20 load 60.75 63.12 57.80
+groth16 exit 0 0.1 s 16:04:21 load 60.75 63.12 57.80
+verify exit 0 0.0 s 16:04:21 load 60.75 63.12 57.80
+prove DONE 2026-12-22T16:04:21Z
+prove START 2026-12-22T16:04:26Z r10 14 threads of 20, load 60.61 63.05 57.81
+id exit 0 0.1 s 16:04:26 load 60.61 63.05 57.81
+exec exit 0 0.2 s 16:04:26 load 60.61 63.05 57.81
+prove exit 0 7.2 s 16:04:34 load 60.80 63.05 57.84
+made on the GPU (risc0-r0vm 3.1.0, 2^19-cycle segments)
+p254 exit 0 3.0 s 16:04:37 load 60.57 62.97 57.84
+wrap exit 0 36.4 s 16:05:13 load 65.97 64.13 58.42
+groth16 exit 0 0.0 s 16:05:13 load 65.97 64.13 58.42
+verify exit 0 0.0 s 16:05:13 load 65.97 64.13 58.42
+prove DONE 2026-12-22T16:05:13Z

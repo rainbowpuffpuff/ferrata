@@ -1,0 +1,7 @@
+## 2026-12-22T15:54:14Z preflight start
+2026-12-22T15:54:16Z [preflight] vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, finalState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7, checkpoints 1, beacons 2
+2026-12-22T15:54:21Z [preflight] burns: 18 in $W/out/return2/run/burns.tsv (9xETH/0 9xtoken/0)
+2026-12-22T15:54:22Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.020000493768073557 ETH, nonce 5; gas price 149172 wei; escrowed: ETH 17038000000000000 wei, token 1002500000
+2026-12-22T15:54:22Z [preflight] our node: tip slot 6398643, last irreversible slot 6369919
+2026-12-22T15:54:23Z [preflight] parent: the state at 22448 rebuilt from T0 = 21865 is the vault's finalState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7 (2 burns, imported 2)
+2026-12-22T15:54:23Z [preflight] done

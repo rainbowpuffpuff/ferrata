@@ -1,0 +1,5 @@
+## 2026-12-24T05:52:18Z release-R-b16 start
+0x726b8c9f699268dbf568ec38b66037fcbb14ee2ecd66122373aee591acd6bf05
+2026-12-24T05:52:20Z [release-R-b16] release-R-b16: sent 0x726b8c9f699268dbf568ec38b66037fcbb14ee2ecd66122373aee591acd6bf05 (relayer nonce 22)
+2026-12-24T05:52:25Z [release-R-b16] release-R-b16: 0x726b8c9f699268dbf568ec38b66037fcbb14ee2ecd66122373aee591acd6bf05 in block 12401105 (time 1798091544), status 1, 647412 gas
+2026-12-24T05:52:30Z [release-R-b16] release R-b16: recipient 0xed103f014ce7177246549da2110dea5684a3641b 0 -> 99650000 of 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)

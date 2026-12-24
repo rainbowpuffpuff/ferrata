@@ -1,0 +1,139 @@
+2026-12-22T11:38:33Z driver START $W/out/return2/rehearse/standin.conf (pid 2884091, ZONE standin, SEND impersonate, 18 burns)
+2026-12-22T11:38:34Z [preflight] vault 0xbC869F1Ff1079543525eab00D47206faa63C38BA: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x74aeff23c33fa07211c649c7420b7f11fbedd2f24cd0d100398a9d4013d99888, finalState 0x74aeff23c33fa07211c649c7420b7f11fbedd2f24cd0d100398a9d4013d99888, checkpoints 0, beacons 0
+2026-12-22T11:38:36Z [preflight] burns: 18 in $W/out/return2/rehearse/inputs/burns-standin.tsv (8xETH/0 1xETH/1 8xtoken/0 1xtoken/1)
+2026-12-22T11:38:37Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.020000493768073557 ETH, nonce 5; gas price 1000086689 wei; escrowed: ETH 0 wei, token 0
+2026-12-22T11:38:44Z [preflight] stand-in escrow: ETH 18036000000000000 wei, token 1804500000
+2026-12-22T11:38:44Z [preflight] done
+2026-12-22T11:38:44Z [support] T = 5, LAST = 8
+2026-12-22T11:38:44Z [support] done
+2026-12-22T11:38:44Z [cand-build] candidate: T 5, y 5, blocks 4..8, newState 0x51ea105b23569863a2d569f68126d0dbe918144f457d497529c2164519597a58, burnRoot 0xec163a86e6b3f1cd53dfd7298778281c2eea5f3a207226ffe5ac521917e54e42 (20 burns: 2 before, 18 new), input 16741 B
+2026-12-22T11:38:45Z [cand-build] done
+2026-12-22T11:41:09Z driver START $W/out/return2/rehearse/standin.conf (pid 2914294, ZONE standin, SEND impersonate, 18 burns)
+2026-12-22T12:14:16Z [cand-prove] proof $W/out/return2/rehearse/standin1/cand/checkpoint-a: exec 0.1 s prove 1819.6 s p254 120.9 s wrap 45.8 s
+2026-12-22T12:14:16Z [cand-prove] done
+2026-12-22T12:14:18Z [cand-check] done
+2026-12-22T12:14:19Z [submit] submit-candidate: sent 0xece544bd7a4acd02da7673bebaaf7ae6b2e2468f245ee1817caca0cb7156f7ea (impersonated, anvil)
+2026-12-22T12:14:19Z [submit] submit-candidate: 0xece544bd7a4acd02da7673bebaaf7ae6b2e2468f245ee1817caca0cb7156f7ea in block 12389419 (time 1797941647), status 1, 474821 gas
+2026-12-22T12:14:20Z [submit] candidate submitted at 1797941647 (2026-12-22T12:14:07Z); t 3; W 41460 s; a beacon from 2026-12-22T23:45:07Z on
+2026-12-22T12:14:20Z [submit] done
+2026-12-22T12:19:07Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r01: exec 0.1 s prove 84.2 s p254 162.1 s wrap 39.7 s
+2026-12-22T12:19:08Z [release-prep] release r01: 0x00000000 denom 0, recipient 0x6f980eb32f38edb5e1d8e8d288882798d06af734, relay fee 2000000000000, nullifier 0xc9d3023dfb59bcab…; the verifier accepts its seal
+2026-12-22T12:24:00Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r02: exec 0.2 s prove 103.6 s p254 150.6 s wrap 34.8 s
+2026-12-22T12:24:01Z [release-prep] release r02: 0x00000000 denom 0, recipient 0xfdebd00c47a173456c12ef57c709b13ebe5c8424, relay fee 2000000000000, nullifier 0x86c4ef1db37cd250…; the verifier accepts its seal
+2026-12-22T12:30:00Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r03: exec 0.1 s prove 80.7 s p254 233.7 s wrap 42.9 s
+2026-12-22T12:30:01Z [release-prep] release r03: 0x00000000 denom 0, recipient 0x73b612304010e318d1745829a64d7db804bb5203, relay fee 2000000000000, nullifier 0x9ffcd27566e374fb…; the verifier accepts its seal
+2026-12-22T12:34:07Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r04: exec 0.2 s prove 94.4 s p254 118.5 s wrap 31.1 s
+2026-12-22T12:34:08Z [release-prep] release r04: 0x00000000 denom 0, recipient 0x50841ac41998176cdaeac98d69a480c7c7653c82, relay fee 2000000000000, nullifier 0xd01a3d5dff5aedbe…; the verifier accepts its seal
+2026-12-22T12:38:29Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r05: exec 0.1 s prove 71.9 s p254 146.1 s wrap 40.6 s
+2026-12-22T12:38:30Z [release-prep] release r05: 0x00000000 denom 0, recipient 0x6f0638b520836c28dce234b80ab32915b8b4c71c, relay fee 2000000000000, nullifier 0xb609095b731f687d…; the verifier accepts its seal
+2026-12-22T12:43:12Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r06: exec 0.1 s prove 86.2 s p254 153.7 s wrap 40.6 s
+2026-12-22T12:43:14Z [release-prep] release r06: 0x00000000 denom 0, recipient 0x50fcbf73c69aabbb224d0c74df5ef73efc3ea099, relay fee 2000000000000, nullifier 0xea4ff75c5dd49593…; the verifier accepts its seal
+2026-12-22T12:47:43Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r07: exec 0.3 s prove 93.2 s p254 139.5 s wrap 33.6 s
+2026-12-22T12:47:44Z [release-prep] release r07: 0x00000000 denom 0, recipient 0xfd3c54164a76ef20aec40c3b9796d5fd9a2fb958, relay fee 2000000000000, nullifier 0xa8f53056bd804ef5…; the verifier accepts its seal
+2026-12-22T12:47:52Z driver START $W/out/return2/rehearse/standin.conf (pid 3410143, ZONE standin, SEND impersonate, 18 burns)
+2026-12-22T12:52:21Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r08: exec 0.1 s prove 90.4 s p254 144.2 s wrap 33.6 s
+2026-12-22T12:52:22Z [release-prep] release r08: 0x00000000 denom 0, recipient 0xf20745690f04d5619ea404f56235c6b947a7f4aa, relay fee 2000000000000, nullifier 0x9e50fc20da166e65…; the verifier accepts its seal
+2026-12-22T12:56:46Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r09: exec 0.2 s prove 79.9 s p254 153.3 s wrap 29.0 s
+2026-12-22T12:56:47Z [release-prep] release r09: 0x00000000 denom 1, recipient 0xf473c743fde73319e7c702604e24f8e9d71d6bcc, relay fee 20000000000000, nullifier 0x6eaf531d03bba438…; the verifier accepts its seal
+2026-12-22T13:00:30Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r10: exec 0.1 s prove 69.0 s p254 124.3 s wrap 28.7 s
+2026-12-22T13:00:31Z [release-prep] release r10: 0x61e5E992 denom 0, recipient 0x0bb752f4d83798f5031ebbe96c7be4b01bcbe9e1, relay fee 250000, nullifier 0x150628e963deea9a…; the verifier accepts its seal
+2026-12-22T13:05:15Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r11: exec 0.1 s prove 89.7 s p254 159.3 s wrap 34.7 s
+2026-12-22T13:05:17Z [release-prep] release r11: 0x61e5E992 denom 0, recipient 0x75353726b847f6662484fc0d2b27a50cc26ec177, relay fee 250000, nullifier 0xc888b858e8c23951…; the verifier accepts its seal
+2026-12-22T13:09:33Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r12: exec 0.3 s prove 90.5 s p254 133.8 s wrap 31.0 s
+2026-12-22T13:09:34Z [release-prep] release r12: 0x61e5E992 denom 0, recipient 0xa28a18ad1322918bdc4a7c3d8d9b170e24602241, relay fee 250000, nullifier 0x1928ff2fcf800cab…; the verifier accepts its seal
+2026-12-22T13:14:34Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r13: exec 0.1 s prove 82.7 s p254 174.7 s wrap 41.4 s
+2026-12-22T13:14:35Z [release-prep] release r13: 0x61e5E992 denom 0, recipient 0x5ce3eaa147282db2d897c9c74fc87c6f29d6dbc1, relay fee 250000, nullifier 0xe182de007da1048c…; the verifier accepts its seal
+2026-12-22T13:18:39Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r14: exec 0.1 s prove 79.5 s p254 131.7 s wrap 31.0 s
+2026-12-22T13:18:39Z [release-prep] release r14: 0x61e5E992 denom 0, recipient 0xf64f8e03c57b655695152a56d1f4dda4021502c1, relay fee 250000, nullifier 0xf0be2fb127b20fd3…; the verifier accepts its seal
+2026-12-22T13:22:19Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r15: exec 0.1 s prove 62.4 s p254 125.1 s wrap 30.9 s
+2026-12-22T13:22:19Z [release-prep] release r15: 0x61e5E992 denom 0, recipient 0x7fa385bb4ebd77efb83ff8493f260b68de7defd4, relay fee 250000, nullifier 0xdc5d3fa88d8c1cbf…; the verifier accepts its seal
+2026-12-22T13:25:45Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r16: exec 0.1 s prove 64.8 s p254 109.5 s wrap 30.2 s
+2026-12-22T13:25:46Z [release-prep] release r16: 0x61e5E992 denom 0, recipient 0xb6c070a004960560a69122a99b600be2e72b072e, relay fee 250000, nullifier 0x48e27ef6d1b46cfb…; the verifier accepts its seal
+2026-12-22T13:29:13Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r17: exec 0.1 s prove 60.6 s p254 115.2 s wrap 29.7 s
+2026-12-22T13:29:14Z [release-prep] release r17: 0x61e5E992 denom 0, recipient 0x81ff1b55a0ea623d36c9cd7fe93f1df0b3680f57, relay fee 250000, nullifier 0x4c1c1613f199f72c…; the verifier accepts its seal
+2026-12-22T13:32:08Z [release-prep] proof $W/out/return2/rehearse/standin1/release/r18: exec 0.1 s prove 55.3 s p254 92.9 s wrap 24.6 s
+2026-12-22T13:32:08Z [release-prep] release r18: 0x61e5E992 denom 1, recipient 0xffbf16ad669533f98683f81dd897bb80a2454f7d, relay fee 2500000, nullifier 0x84e5894d752797ee…; the verifier accepts its seal
+2026-12-22T13:32:09Z [release-prep] releases prepared: 18, not yet: 0
+2026-12-22T13:32:09Z [release-prep] done
+2026-12-22T13:32:09Z [wait-w] W has passed: chain time 1797983119
+2026-12-22T13:32:09Z [wait-w] done
+2026-12-22T13:32:09Z [beacon] record-beacon: sent 0x521ce490936780f4d6f222cfacc340efad3d67316ebae10d6767f96185aadbe9 (impersonated, anvil)
+2026-12-22T13:32:10Z [beacon] record-beacon: 0x521ce490936780f4d6f222cfacc340efad3d67316ebae10d6767f96185aadbe9 in block 12389421 (time 1797983119), status 1, 77828 gas
+2026-12-22T13:32:10Z [beacon] beacon 1 at 1797983119 (2026-12-22T23:45:19Z), nonce 0xfe71fda8a4262db27a8b9135b644ad7f10aae2e8c25c4fa10a418226fa9b413b
+2026-12-22T13:32:10Z [beacon] done
+2026-12-22T13:32:10Z [echo] Echo{0xfe71fda8a4262db27a8b9135b644ad7f10aae2e8c25c4fa10a418226fa9b413b} reported in LEZ block 12 (tx standin)
+2026-12-22T13:32:10Z [echo] done
+2026-12-22T13:32:10Z [echo-find] stand-in: Y = 12
+2026-12-22T13:32:10Z [echo-find] done
+2026-12-22T13:32:10Z [support-y] support after Y complete: LAST2 = 16
+2026-12-22T13:32:10Z [support-y] done
+2026-12-22T13:32:10Z [final-build] finalisation: Y 12, support 14 15 16, blocks 4..16, input 23007 B
+2026-12-22T13:32:10Z [final-build] done
+2026-12-22T13:54:04Z [final-prove] proof $W/out/return2/rehearse/standin1/final/checkpoint-a: exec 0.3 s prove 1225.4 s p254 68.3 s wrap 19.6 s
+2026-12-22T13:54:04Z [final-prove] done
+2026-12-22T13:54:05Z [final-check] done
+2026-12-22T13:54:05Z [finalize] finalize: sent 0xbfc0c6cda255d4b862a188e8d6b7ca7bc39ebaa8033cd59b8369efdcd6fdef15 (impersonated, anvil)
+2026-12-22T13:54:05Z [finalize] finalize: 0xbfc0c6cda255d4b862a188e8d6b7ca7bc39ebaa8033cd59b8369efdcd6fdef15 in block 12389422 (time 1797984435), status 1, 471062 gas
+2026-12-22T13:54:05Z [finalize] finalized: finalState 0x51ea105b23569863a2d569f68126d0dbe918144f457d497529c2164519597a58, checkpoint 0, burn root 0xec163a86e6b3f1cd53dfd7298778281c2eea5f3a207226ffe5ac521917e54e42 accepted at 1797984435
+2026-12-22T13:54:05Z [finalize] done
+2026-12-22T13:54:05Z [release-wait] token 0x0000000000000000000000000000000000000000: release delay 120 s: releases open at 1797984555 (2026-12-23T00:09:15Z)
+2026-12-22T13:54:05Z [release-wait] token 0x61e5e992af531d49dec77426151e2a99e79e6cee: release delay 120 s: releases open at 1797984555 (2026-12-23T00:09:15Z)
+2026-12-22T13:54:05Z [release-wait] done
+2026-12-22T13:54:05Z [release-r01] release-r01: sent 0x9645a2eeb520e44cdea90833bb72c39e523f7d34593f14262ee2607aead1ea68 (impersonated, anvil)
+2026-12-22T13:54:05Z [release-r01] release-r01: 0x9645a2eeb520e44cdea90833bb72c39e523f7d34593f14262ee2607aead1ea68 in block 12389424 (time 1797984557), status 1, 464142 gas
+2026-12-22T13:54:05Z [release-r01] release r01: recipient 0x6f980eb32f38edb5e1d8e8d288882798d06af734 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:05Z [release-r02] release-r02: sent 0x7922ab35706906d8d7fad80576dba901d2d3a198bc52bdcfc6e076d9384b6fe7 (impersonated, anvil)
+2026-12-22T13:54:05Z [release-r02] release-r02: 0x7922ab35706906d8d7fad80576dba901d2d3a198bc52bdcfc6e076d9384b6fe7 in block 12389425 (time 1797984557), status 1, 424906 gas
+2026-12-22T13:54:05Z [release-r02] release r02: recipient 0xfdebd00c47a173456c12ef57c709b13ebe5c8424 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:06Z [release-r03] release-r03: sent 0xa99fcbb365823f15752a7ae3eaf5e1d9cb2a9f9624fdeace7043979f26749a6c (impersonated, anvil)
+2026-12-22T13:54:06Z [release-r03] release-r03: 0xa99fcbb365823f15752a7ae3eaf5e1d9cb2a9f9624fdeace7043979f26749a6c in block 12389426 (time 1797984558), status 1, 430230 gas
+2026-12-22T13:54:06Z [release-r03] release r03: recipient 0x73b612304010e318d1745829a64d7db804bb5203 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:06Z [release-r04] release-r04: sent 0x77686e3e09ca36c4199dcd6bdaaac398199259827020ceac4c0cc74ae13ccbba (impersonated, anvil)
+2026-12-22T13:54:06Z [release-r04] release-r04: 0x77686e3e09ca36c4199dcd6bdaaac398199259827020ceac4c0cc74ae13ccbba in block 12389427 (time 1797984558), status 1, 424918 gas
+2026-12-22T13:54:06Z [release-r04] release r04: recipient 0x50841ac41998176cdaeac98d69a480c7c7653c82 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:06Z [release-r05] release-r05: sent 0x36ebe836ff249b5bd603631014affffd4663cbfd1020e6dfd6f6797107bfb89b (impersonated, anvil)
+2026-12-22T13:54:06Z [release-r05] release-r05: 0x36ebe836ff249b5bd603631014affffd4663cbfd1020e6dfd6f6797107bfb89b in block 12389428 (time 1797984558), status 1, 424906 gas
+2026-12-22T13:54:06Z [release-r05] release r05: recipient 0x6f0638b520836c28dce234b80ab32915b8b4c71c 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:06Z [release-r06] release-r06: sent 0xfbf1801904490dd6b1794b959c07929957764b0e1da030d073d2d43ff617da0d (impersonated, anvil)
+2026-12-22T13:54:06Z [release-r06] release-r06: 0xfbf1801904490dd6b1794b959c07929957764b0e1da030d073d2d43ff617da0d in block 12389429 (time 1797984558), status 1, 424918 gas
+2026-12-22T13:54:06Z [release-r06] release r06: recipient 0x50fcbf73c69aabbb224d0c74df5ef73efc3ea099 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:06Z [release-r07] release-r07: sent 0x896bedae09e0db5a664d07703bb9258d09b00340a897c1a41e74f7641d6e410e (impersonated, anvil)
+2026-12-22T13:54:06Z [release-r07] release-r07: 0x896bedae09e0db5a664d07703bb9258d09b00340a897c1a41e74f7641d6e410e in block 12389430 (time 1797984558), status 1, 424918 gas
+2026-12-22T13:54:07Z [release-r07] release r07: recipient 0xfd3c54164a76ef20aec40c3b9796d5fd9a2fb958 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:07Z [release-r08] release-r08: sent 0xefa5dcc5b4980729a7caa5f87327ef95b87207eeb95319a4204a3b9c3f31e991 (impersonated, anvil)
+2026-12-22T13:54:07Z [release-r08] release-r08: 0xefa5dcc5b4980729a7caa5f87327ef95b87207eeb95319a4204a3b9c3f31e991 in block 12389431 (time 1797984559), status 1, 430518 gas
+2026-12-22T13:54:07Z [release-r08] release r08: recipient 0xf20745690f04d5619ea404f56235c6b947a7f4aa 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-22T13:54:07Z [release-r09] release-r09: sent 0x9c4a65b1243f5b0a31b8c5dfe88da4d4c628e15f7213a1744180faca23c96e7f (impersonated, anvil)
+2026-12-22T13:54:07Z [release-r09] release-r09: 0x9c4a65b1243f5b0a31b8c5dfe88da4d4c628e15f7213a1744180faca23c96e7f in block 12389432 (time 1797984559), status 1, 424930 gas
+2026-12-22T13:54:07Z [release-r09] release r09: recipient 0xf473c743fde73319e7c702604e24f8e9d71d6bcc 0 -> 9970000000000000 of 0x0000000000000000000000000000000000000000 (+9970000000000000; expected +9970000000000000: amount less burn fee 0, checkpoint fee 10000000000000 and relay fee)
+2026-12-22T13:54:07Z [release-r10] release-r10: sent 0x953c1f2e3c1edbb0ce64e8f44508259a907015f22f3be10ed3597f84b1dfa06e (impersonated, anvil)
+2026-12-22T13:54:07Z [release-r10] release-r10: 0x953c1f2e3c1edbb0ce64e8f44508259a907015f22f3be10ed3597f84b1dfa06e in block 12389433 (time 1797984559), status 1, 479448 gas
+2026-12-22T13:54:07Z [release-r10] release r10: recipient 0x0bb752f4d83798f5031ebbe96c7be4b01bcbe9e1 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:07Z [release-r11] release-r11: sent 0x828a55b3913bb1e58ead75d0f249da3c1a910bb49b78bbf37716d49244c1ed54 (impersonated, anvil)
+2026-12-22T13:54:07Z [release-r11] release-r11: 0x828a55b3913bb1e58ead75d0f249da3c1a910bb49b78bbf37716d49244c1ed54 in block 12389434 (time 1797984559), status 1, 425648 gas
+2026-12-22T13:54:07Z [release-r11] release r11: recipient 0x75353726b847f6662484fc0d2b27a50cc26ec177 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:07Z [release-r12] release-r12: sent 0xe8d6b609cd2e1e9fc6e9b360fe2e243bcf105617f5e0984be5b2aab2a6c8b9da (impersonated, anvil)
+2026-12-22T13:54:07Z [release-r12] release-r12: 0xe8d6b609cd2e1e9fc6e9b360fe2e243bcf105617f5e0984be5b2aab2a6c8b9da in block 12389435 (time 1797984559), status 1, 425672 gas
+2026-12-22T13:54:07Z [release-r12] release r12: recipient 0xa28a18ad1322918bdc4a7c3d8d9b170e24602241 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:08Z [release-r13] release-r13: sent 0xbf87b8a282c535a9270c1de52018965a05274e009344728a34577f9a1bbee178 (impersonated, anvil)
+2026-12-22T13:54:08Z [release-r13] release-r13: 0xbf87b8a282c535a9270c1de52018965a05274e009344728a34577f9a1bbee178 in block 12389436 (time 1797984560), status 1, 431260 gas
+2026-12-22T13:54:08Z [release-r13] release r13: recipient 0x5ce3eaa147282db2d897c9c74fc87c6f29d6dbc1 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:08Z [release-r14] release-r14: sent 0x2c3fec09464a0a1ddbb18792b7083000fd752fdf370463fcaf4ed8e700970120 (impersonated, anvil)
+2026-12-22T13:54:08Z [release-r14] release-r14: 0x2c3fec09464a0a1ddbb18792b7083000fd752fdf370463fcaf4ed8e700970120 in block 12389437 (time 1797984560), status 1, 425660 gas
+2026-12-22T13:54:08Z [release-r14] release r14: recipient 0xf64f8e03c57b655695152a56d1f4dda4021502c1 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:08Z [release-r15] release-r15: sent 0x413904848539d1265f3b93b877c31d4fd4e3a2581f203c5a4a667935fb6f4100 (impersonated, anvil)
+2026-12-22T13:54:08Z [release-r15] release-r15: 0x413904848539d1265f3b93b877c31d4fd4e3a2581f203c5a4a667935fb6f4100 in block 12389438 (time 1797984560), status 1, 425636 gas
+2026-12-22T13:54:08Z [release-r15] release r15: recipient 0x7fa385bb4ebd77efb83ff8493f260b68de7defd4 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:08Z [release-r16] release-r16: sent 0x346c12317e78449da127dcc92b4697e941c3c2d7ae85e169a1eafd701a7680c1 (impersonated, anvil)
+2026-12-22T13:54:08Z [release-r16] release-r16: 0x346c12317e78449da127dcc92b4697e941c3c2d7ae85e169a1eafd701a7680c1 in block 12389439 (time 1797984560), status 1, 425672 gas
+2026-12-22T13:54:08Z [release-r16] release r16: recipient 0xb6c070a004960560a69122a99b600be2e72b072e 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:08Z [release-r17] release-r17: sent 0x3add4865792666b4686acd6d5d5e70545974ddf9f5e18c608bb5b40da577282e (impersonated, anvil)
+2026-12-22T13:54:08Z [release-r17] release-r17: 0x3add4865792666b4686acd6d5d5e70545974ddf9f5e18c608bb5b40da577282e in block 12389440 (time 1797984560), status 1, 425648 gas
+2026-12-22T13:54:08Z [release-r17] release r17: recipient 0x81ff1b55a0ea623d36c9cd7fe93f1df0b3680f57 0 -> 99650000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
+2026-12-22T13:54:08Z [release-r18] release-r18: sent 0x41969968835f847d9b17fae854f91db3e0ba5d0cea8ed3cd5562ab03a26da8dd (impersonated, anvil)
+2026-12-22T13:54:08Z [release-r18] release-r18: 0x41969968835f847d9b17fae854f91db3e0ba5d0cea8ed3cd5562ab03a26da8dd in block 12389441 (time 1797984560), status 1, 425672 gas
+2026-12-22T13:54:09Z [release-r18] release r18: recipient 0xffbf16ad669533f98683f81dd897bb80a2454f7d 0 -> 996500000 of 0x61e5E992Af531d49DEC77426151e2A99E79E6cee (+996500000; expected +996500000: amount less burn fee 0, checkpoint fee 1000000 and relay fee)
+2026-12-22T13:54:09Z [releases] done
+2026-12-22T13:54:12Z [replay] done
+2026-12-22T13:54:12Z [done] the return leg is done: 21 vault transactions, probes 66 PASS and 0 FAIL
+2026-12-22T13:54:12Z [done] done

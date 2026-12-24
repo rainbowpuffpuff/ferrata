@@ -1,0 +1,6 @@
+## 2026-12-23T11:03:22Z submit start
+0x01f9e9af76d7134acacefb8999c7d1f5f7879b4332c6beb2bfa5bffd3abcf454
+2026-12-23T11:03:24Z [submit] submit-candidate: sent 0x01f9e9af76d7134acacefb8999c7d1f5f7879b4332c6beb2bfa5bffd3abcf454 (relayer nonce 5)
+2026-12-23T11:03:37Z [submit] submit-candidate: 0x01f9e9af76d7134acacefb8999c7d1f5f7879b4332c6beb2bfa5bffd3abcf454 in block 12395855 (time 1798023816), status 1, 985463 gas
+2026-12-23T11:03:38Z [submit] candidate submitted at 1798023816 (2026-12-23T11:03:36Z); t 3; W 41460 s; a beacon from 2026-12-23T22:34:36Z on
+2026-12-23T11:03:38Z [submit] done

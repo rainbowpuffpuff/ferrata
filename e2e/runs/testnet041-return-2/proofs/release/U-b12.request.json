@@ -1,0 +1,10 @@
+{
+ "token": "0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f",
+ "denomIndex": 0,
+ "recipient": "0x4ef4e16a352594113cd67b869dbb6aa02b2ce952",
+ "relayer": "0x727d18759b2f120e228275d00a9690450e896cfd",
+ "relayFee": 250000,
+ "burnRoot": "0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219",
+ "nullifier": "0x96fdca264584e26a2ea85077493077a7298d91d89d5e379e2645173f3d325543",
+ "sealBytes": 260
+}

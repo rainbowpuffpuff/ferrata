@@ -1,0 +1,132 @@
+== 2026-12-22T17:25:33Z candidate: its burn root replaced, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== 2026-12-22T17:25:42Z candidate: another prover named, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== 2026-12-22T17:25:44Z candidate: an Echo nonce in a candidate
+Error: server returned an error response: error code 3: execution reverted, data: "0x986e96bb"
+== 2026-12-22T17:25:47Z candidate: the genesis state as its parent
+Error: server returned an error response: error code 3: execution reverted, data: "0x78e897c4"
+== 2026-12-22T17:25:49Z candidate: the real call
+0x
+== 2026-12-22T17:34:05Z release R-p09 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:36:21Z release U-b01 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:38:29Z release U-b02 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:40:30Z release U-b03 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:44:24Z release U-b04 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:50:02Z release U-b06 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:52:06Z release U-b08 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:55:22Z release U-b13 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:57:42Z release U-b10 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T17:59:52Z release R-b14 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:01:58Z release U-b11 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:04:14Z release R-b15 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:06:18Z release U-b12 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:09:33Z release R-b16 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:11:38Z release U-b07 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:13:49Z release R-b17 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:16:13Z release U-b18 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-22T18:22:33Z release U-b05 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-23T11:03:23Z submit-candidate (eth_call first)
+0x
+== 2026-12-23T11:03:38Z candidate: the same candidate again
+Error: server returned an error response: error code 3: execution reverted, data: "0x6e076395"
+== 2026-12-23T22:34:51Z record-beacon (eth_call first)
+0x0000000000000000000000000000000000000000000000000000000000000003
+== 2026-12-24T05:46:25Z finalize: the candidate's own beacon (recorded at S, before S + W)
+Error: server returned an error response: error code 3: execution reverted, data: "0xa3d09665"
+== 2026-12-24T05:46:26Z finalize: its burn root replaced, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0xf9573524"
+== 2026-12-24T05:46:27Z finalize: the real call
+0x
+== 2026-12-24T05:46:28Z finalize (eth_call first)
+0x
+== 2026-12-24T05:49:06Z release-R-p09 (eth_call first)
+0x
+== 2026-12-24T05:49:21Z release-U-b01 (eth_call first)
+0x
+== 2026-12-24T05:49:33Z release-U-b02 (eth_call first)
+0x
+== 2026-12-24T05:50:07Z release-U-b03 (eth_call first)
+0x
+== 2026-12-24T05:50:20Z release-U-b04 (eth_call first)
+0x
+== 2026-12-24T05:50:31Z release-U-b05 (eth_call first)
+0x
+== 2026-12-24T05:50:44Z release-U-b06 (eth_call first)
+0x
+== 2026-12-24T05:50:56Z release-U-b08 (eth_call first)
+0x
+== 2026-12-24T05:51:07Z release-U-b13 (eth_call first)
+0x
+== 2026-12-24T05:51:19Z release-U-b10 (eth_call first)
+0x
+== 2026-12-24T05:51:33Z release-R-b14 (eth_call first)
+0x
+== 2026-12-24T05:51:44Z release-U-b11 (eth_call first)
+0x
+== 2026-12-24T05:51:56Z release-R-b15 (eth_call first)
+0x
+== 2026-12-24T05:52:07Z release-U-b12 (eth_call first)
+0x
+== 2026-12-24T05:52:19Z release-R-b16 (eth_call first)
+0x
+== 2026-12-24T05:52:31Z release-U-b07 (eth_call first)
+0x
+== 2026-12-24T05:52:44Z release-R-b17 (eth_call first)
+0x
+== 2026-12-24T05:52:56Z release-U-b18 (eth_call first)
+0x
+== 2026-12-24T05:53:07Z release R-p09 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:08Z release U-b01 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:08Z release U-b02 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:10Z release U-b03 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:10Z release U-b04 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:11Z release U-b05 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:12Z release U-b06 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:13Z release U-b08 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:14Z release U-b13 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:15Z release U-b10 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:16Z release R-b14 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:18Z release U-b11 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:18Z release R-b15 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:19Z release U-b12 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:20Z release R-b16 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:20Z release U-b07 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:21Z release R-b17 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-24T05:53:22Z release U-b18 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"

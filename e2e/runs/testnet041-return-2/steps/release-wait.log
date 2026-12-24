@@ -1,0 +1,4 @@
+## 2026-12-24T05:49:04Z release-wait start
+2026-12-24T05:49:04Z [release-wait] token 0x0000000000000000000000000000000000000000: release delay 120 s: releases open at 1798091316 (2026-12-24T05:48:36Z)
+2026-12-24T05:49:05Z [release-wait] token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f: release delay 120 s: releases open at 1798091316 (2026-12-24T05:48:36Z)
+2026-12-24T05:49:06Z [release-wait] done
