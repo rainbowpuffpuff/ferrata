@@ -76,5 +76,5 @@ Option 5:
   `modules/ferrata_attestor_module/rust-lib/calls/src/collector.rs` (`collector_start`)
 - `checkpoint/attestor/tests/rule_a_collector.rs`, `modules/ferrata_attestor_module/rust-lib/calls/tests/collector.rs`
 - `docs/guides/operator-guide.md` §5.5
-- `e2e/runs/logoscore-rulea/README.md` (the run: EVIDENCE row 365)
+- `e2e/runs/logoscore-rulea-1/README.md` (the run: EVIDENCE row 365)
 - `e2e/runs/testnet041-return-1/README.md` (the same two checkpoints by hand, on the public testnet)

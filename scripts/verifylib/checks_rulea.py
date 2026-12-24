@@ -2,7 +2,7 @@
 (ferrata_attestor_module's collector and ferrata_relayer_module's prover, in one headless Logos Core), rebuilt from the raw
 records of one run and held to the public run's own files.
 
-  e2e/runs/logoscore-rulea/run-1      the two modules' run on private copies of Sepolia (EVIDENCE row 365)
+  e2e/runs/logoscore-rulea-1/run      the two modules' run on private copies of Sepolia (EVIDENCE row 365)
   e2e/runs/testnet041-return-1        the public run they repeat: its inputs' SHA-256, its journals, its releases
 
 What is compared: the input each side built (the finalisation's byte for byte; the candidate's blocks, burns and signers, its
@@ -20,7 +20,7 @@ from .checks_basecamp041 import EVIDENCE_DOC, STATUS_DOC, _Told
 from .checks_gasdrop import _json, _lines, _read, _row
 from .core import check, fail_if
 
-RUN, HERE = "e2e/runs/logoscore-rulea/run-1", "e2e/runs/logoscore-rulea"
+RUN, HERE = "e2e/runs/logoscore-rulea-1/run", "e2e/runs/logoscore-rulea-1"
 FIRST = "e2e/runs/testnet041-return-1/proofs"
 IMAGE = "250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f"  # checkpoint_lez040, docs/image-ids.md
 STEPS = 9
