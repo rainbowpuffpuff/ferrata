@@ -23,13 +23,14 @@ funds across yourself, see [docs/guides/try-public-testnet.md](docs/guides/try-p
 
 | What ran | Result | Record |
 |---|---|---|
-| The light client (RFP-021) | Deployed immutable at LEZ block 22,192 (18 December, 21:03Z). `Init` from a Sepolia checkpoint at block 22,195. Our updater keeps it current, one unattended session every 2 hours. At 17:28Z on 22 December it had applied 46 updates; the newest finalized Sepolia slot was 11,851,712. | [testnet041-1](e2e/runs/testnet041-1/README.md) |
+| The light client (RFP-021) | Deployed immutable at LEZ block 22,192 (18 December, 21:03Z). `Init` from a Sepolia checkpoint at block 22,195. Our updater keeps it current, one unattended session every 2 hours. At 06:50Z on 24 December it had applied 65 updates; the newest finalized Sepolia slot was 11,862,496. | [testnet041-1](e2e/runs/testnet041-1/README.md) |
 | An attestation | `Attest` at block 22,233 proves a vault's storage slots 0 and 1 against Sepolia block 12,365,129 | [testnet041-1](e2e/runs/testnet041-1/README.md) |
 | Ethereum to LEZ (RFP-022) | Two deposits on Sepolia (0.01 ETH, 100 TUSD). `ImportRoot` at block 22,359 calls the light client's `Attest` and acts on its reply in the same transaction. Two private claims, a private transfer, a private burn and a public burn, all applied. | [testnet041-bridge-1](e2e/runs/testnet041-bridge-1/README.md) |
 | LEZ to Ethereum, rule (A) | A checkpoint candidate, the wait of 39,660 s, a beacon, the `Echo` on LEZ, the finalisation. Then both burns released on Sepolia, 0.001 ETH each (blocks 12,373,807 and 12,373,808). Each replay was refused. | [testnet041-return-1](e2e/runs/testnet041-return-1/README.md) |
 | Attack probes | Two bad `Attest` calls sent to the public program. Both were refused in their blocks, with codes 213 and 120. | [testnet041-probes-1](e2e/runs/testnet041-probes-1/README.md) |
 | Freezes | Every freeze on both chains set, shown refusing, and lifted. One LEZ burn was refused inside block 25,288 (code 242, `FROZEN`). Nothing is left frozen. | [testnet041-freezes-1](e2e/runs/testnet041-freezes-1/README.md), [testnet041-freezes-2](e2e/runs/testnet041-freezes-2/README.md) |
-| The crossings of 22 December | 18 more deposits on Sepolia (9 of 0.001 ETH, 9 of 100 TUSD), one `ImportRoot`, 18 private claims and 18 burns (17 private): 20 deposits, 20 claims and 20 burns in all. The releases of the 18 have not run yet. | [testnet041-volume-1](e2e/runs/testnet041-volume-1/README.md) |
+| The crossings of 22 December | 18 more deposits on Sepolia (9 of 0.001 ETH, 9 of 100 TUSD), one `ImportRoot`, 18 private claims and 18 burns (17 private): 20 deposits, 20 claims and 20 burns in all. | [testnet041-volume-1](e2e/runs/testnet041-volume-1/README.md) |
+| Their 18 releases | One rule (A) checkpoint over the 18 burns: the candidate, the wait, a beacon, the `Echo` on LEZ, the finalisation (24 December). Then all 18 released on Sepolia, each to its own address (blocks 12,401,091 to 12,401,108). All 20 burns are paid out. | [testnet041-return-2](e2e/runs/testnet041-return-2/README.md) |
 <!-- One row per later record, in the same form. -->
 
 Where it is:
@@ -58,7 +59,7 @@ and all 6 checks passed ([results](docs/testnet041.md#results-2026-12-22-the-two
 
 ![The live view's top part: the light client's newest slot, equal at two beacon APIs; 20 deposits and 20 burns](docs/guides/live-testnet041-wide.png)
 
-Taken at 17:38:54Z, 22 December 2026.
+Taken at 06:55:24Z, 24 December 2026; the releases are further down the page.
 
 Limits:
 
@@ -67,7 +68,7 @@ Limits:
   3.1.0 and earlier, a prover can forge receipts of every kind. The vault checks proofs with verifier 3.1.0. LEZ
   v0.4.1 checks private transactions with risc0-zkvm 3.1.0. The fix is RISC Zero 3.2.0, and no LEZ release has it
   (the newest is v0.4.1, of 30 November). Until both sides move, a forged proof could release what the vault holds:
-  test tokens only, 0.01704 Sepolia ETH and 1,002.5 TUSD at Sepolia block 12,389,381. The move of the Ethereum side
+  test tokens only, 0.008049 Sepolia ETH and 103.4 TUSD after the last release (Sepolia block 12,401,108). The move of the Ethereum side
   to 3.2.0 is in progress. What is affected and what is not:
   [docs/security/risc0-advisory-2026-12-15/](docs/security/risc0-advisory-2026-12-15/README.md).
 - **The return leg's committee** is the zone's 4 founding channel keys, with t = 3. The proposal asks for six keys in

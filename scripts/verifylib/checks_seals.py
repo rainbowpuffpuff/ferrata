@@ -82,21 +82,19 @@ def _privacy_real040_proofs(root: Path) -> list:
     return out
 
 
-RETURN041 = "e2e/runs/testnet041-return-1/proofs"  # the public LEZ v0.4.1 testnet's return leg (rule A)
+# the public LEZ v0.4.1 testnet's two return legs (rule A)
+RETURN041 = ("e2e/runs/testnet041-return-1/proofs", "e2e/runs/testnet041-return-2/proofs")
 
 
 def _testnet041_return_proofs(root: Path) -> list:
-    """The return leg on the public LEZ v0.4.1 testnet: each proof's seal and journal (proofs/<name>/seal.hex and
+    """The return legs on the public LEZ v0.4.1 testnet: each proof's seal and journal (proofs/<name>/seal.hex and
     journal.hex for the two checkpoints, proofs/release/<burn>.seal.hex and .journal.hex for the releases), its image id
     from the executor's report beside them (exec.out). scripts/verify-testnet041.py's `seals` check holds the same seals
     to the vault's verifier and to the calldata of their Sepolia transactions."""
     import hashlib
     import re
-    d = root / RETURN041
     out = []
-    if not d.is_dir():
-        return out
-    for sp in sorted(d.rglob("*seal.hex")):
+    for sp in (p for d in RETURN041 for p in sorted((root / d).rglob("*seal.hex"))):
         pre = sp.name[:-len("seal.hex")]
         jp, xp = sp.with_name(pre + "journal.hex"), sp.with_name(pre + "exec.out")
         if not (jp.is_file() and xp.is_file()):

@@ -4,7 +4,8 @@
 since 18 December ([`testnet041-1`](../e2e/runs/testnet041-1/README.md)), the bridge with it and Sepolia
 ([`testnet041-bridge-1`](../e2e/runs/testnet041-bridge-1/README.md), 18 more deposits, claims and burns in
 [`testnet041-volume-1`](../e2e/runs/testnet041-volume-1/README.md)), the return leg
-([`testnet041-return-1`](../e2e/runs/testnet041-return-1/README.md)). For each change of v0.4.1 the Status column says
+([`testnet041-return-1`](../e2e/runs/testnet041-return-1/README.md); the 18 burns' releases:
+[`testnet041-return-2`](../e2e/runs/testnet041-return-2/README.md)). For each change of v0.4.1 the Status column says
 how it was shown, and every status names its evidence.** Of the 14 rows, 3 are tested on v0.4.1 (C3, C9, S1), 7 are
 recorded runs (C1, C2, C4, C6, C10, S2, S4), 2 are not ported (C7, C8) and 2 are building (C5, S3).
 

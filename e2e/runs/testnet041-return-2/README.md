@@ -4,11 +4,11 @@ Written by `driver/readme.py` at 2026-12-24T05:54:47Z from the files of this dir
 
 ## Summary
 
-- **What.** The lane volume burned 18 notes on LEZ's public testnet (9 of ETH, 9 of the test ERC-20 TUSD; 17 private, 1 public), each to its own fresh Sepolia address. This run released all 18 under rule (A) with **one** checkpoint: a candidate proof, the wait W, a beacon, the Echo on LEZ, the finalisation proof, then one release per burn. 18 of 18 releases are done; 21 vault transactions sent so far.
+- **What.** The lane volume burned 18 notes on LEZ's public testnet (9 of ETH, 9 of the test ERC-20 TUSD; 17 private, 1 public), each to its own fresh Sepolia address. This run released all 18 under rule (A) with **one** checkpoint: a candidate proof, the wait W, a beacon, the Echo on LEZ, the finalisation proof, then one release per burn. 18 of 18 releases are done; 21 vault transactions in all.
 - **Whose accounts.** Every account in this record is the owner's test account: the relayer `0x727d18759b2F120e228275D00a9690450E896cfD`, payer-022 (the Echo), the two LEZ wallets that burned (run022's user U and recipient R), and the 18 Sepolia recipients (`keys/volume-burn/burn-NN`). No outside user took part.
 - **Sends (approved; what was sent is in `transactions.tsv`).** Sepolia: from the relayer only, to the vault only (`FERRATA_SEPOLIA_SEND=yes`): submitCandidate, recordBeacon, finalize and 18 releases. LEZ: the Echo, once, from payer-022 (`FERRATA_TESTNET_SEND=yes`). The owner approved these on 22 Dec ("18 more round trips between Sepolia and the LEZ testnet from our test accounts, some with the test ERC-20"). Nothing went to mainnet; no freeze, admin or role transaction.
 - **The parent.** The vault's finalState before this run was the state at LEZ 22448 (`e2e/runs/testnet041-return-1/`). The guest takes that state whole; this checkpoint's blocks start at 22449. The driver rebuilt it from the vault's genesis tip T0 = 21865 by the rule's own extension and checked its digest against finalState before anything else (`ferrata_rule_a parent`, `steps/preflight.log`).
-- **How.** One unattended driver (`driver/driver.sh driver/public.conf`, tmux `t041-return2-driver`), started by a poller when volume's handoff appeared. It keeps a file per finished step and restarts from the last one. Every vault transaction was first made as an eth_call that had to be accepted; every expected refusal was checked the same way (`probes.tsv`). Anything else stops it. **This README is a snapshot while it runs: 19 steps done (`steps/steps-done.tsv`); the driver's last step rewrites it.**
+- **How.** One unattended driver (`driver/driver.sh driver/public.conf`, tmux `t041-return2-driver`), started by a poller when volume's handoff appeared. It keeps a file per finished step and restarts from the last one. Every vault transaction was first made as an eth_call that had to be accepted; every expected refusal was checked the same way (`probes.tsv`). Anything else stops it. **The run is finished**; its steps and their times are in `steps/steps-done.tsv`.
 
 | | |
 |---|---|
@@ -118,6 +118,25 @@ Each is an eth_call to the public vault with the expected error (`probes.tsv` in
 ## Rehearsed first
 
 - **End to end on the stand-in zone** (`rehearsals/standin1/`): `ferrata_rule_a standin` blocks inscribed by 4 test keys (t = 3), a parent with 2 burns, then 18 synthetic burns (9 ETH, 9 of a stand-in ERC-20; two denominations each), against a stand-in FerrataVaultV040 (mode A, delta 39,660 s) on my anvil fork of Sepolia, with real proofs (4 threads) and anvil's clock moved over the waits: 21 transactions, all status 1; 66 probes PASS, 0 not.
+
+## What went otherwise than planned
+
+- **The driver's copy of the zone's state was replaced by hand.** The `Echo` is made with a copy of the zone's state that follows LEZ block by
+  block. On 23 December at 21:06:59Z it reported that the testnet had replaced the blocks around the one it stood at (23,614), so it could not go on
+  (`steps/wait-w.log`; the driver took it as not fatal). At 21:14:30Z, 80 minutes before the beacon, it was replaced by the copy that the light client's
+  updater keeps, after a test beside the run. The `Echo` then went out 56 s after the beacon. The vault, the proofs and their inputs do not use that
+  copy: the inputs are built from the blocks LEZ's RPC and the channel's inscriptions give.
+- **The finalisation's proof ran on the CPU** and took 6 h 36 min; the candidate's took 8 min on the GPU. Other work was using the GPU when it
+  started, and the prover then goes to the CPU by itself.
+- **The driver stopped once after `finalize` and was started again.** It reads the vault's `finalState` right after the transaction. The public
+  endpoint's server that answered was a block behind, so the driver saw the old value and stopped at 05:46:37Z, as it does whenever something
+  is not as expected (`steps/driver.log`). The transaction had succeeded. Started again at 05:49:02Z, the driver found it by the hash it
+  had kept, sent nothing twice and went on. Its copy now reads each recipient's balance at the release's own block. By then the 120 s release
+  delay was over, so this run does not show a release refused inside it; the first return leg does
+  ([`testnet041-return-1`](../testnet041-return-1/README.md)).
+- **The last step, this record, stopped once at 05:53:29Z.** By then all 18 releases were paid and their replays refused. One of the checks for
+  private data had lost its word list (BIP-39's English words): the copy it read had been cleaned off the machine. With the same list put
+  back (sha256 `2f5eed53…dbda`) the check passed.
 
 ## Re-check, with no explorer
 
