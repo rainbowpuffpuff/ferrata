@@ -82,7 +82,15 @@ fn span() -> (Vec<u8>, Value) {
     let events = load_node_events(&d.join("l1")).unwrap();
     let (ins, seen) = channel_inscriptions(&events, &c.channel_id, &c.bedrock_genesis_id).unwrap();
     let parent = parent_state(T0, &blocks[&T0], five.keys, 900, five.id).unwrap();
-    let ask = Ask { t0: T0, tip: TIP, echo_nonce: [0; 32], prover: [7; 20], allow_short: false, max_support: None };
+    let ask = Ask {
+        t0: T0,
+        tip: TIP,
+        echo_nonce: [0; 32],
+        prover: [7; 20],
+        allow_short: false,
+        max_support: None,
+        config_seen: Vec::new(),
+    };
     build(&c, parent, &blocks, &ins, &seen, &ask).unwrap()
 }
 
