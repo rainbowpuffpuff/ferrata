@@ -1,0 +1,36 @@
+[hook 21:35:29] == fork
+[hook 21:35:31] ok: fork: Sepolia block 12405446 (2026-12-24T21:21:24Z, 846 s old), hash 0xbb2acc9c2e1f363c1b490a9cfdffe0a134bea2dc9a742ac36704bba6154f70f7, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 21:35:31] == zone: programs and the stand-in instance
+[hook 21:36:27] ok: zone: programs and the stand-in instance: attestation program 0x95a93abfe4… and bridge program 0x7e39359d8d… deployed through LEZ's loader; stand-in instance 0x8df7bbef95… (bootstrap slot 11862080); zone tip 20
+[hook 21:36:27] == vault deployed on the fork
+[hook 21:36:42] ok: vault deployed on the fork: vault 0xDc28aA978E3ef24aEd0358e8a313bd13E6FBa9f1 (rule B), configId 0xb0ccb2dcb5dbe259eccb3eec2f6d7b875d003cc5e0a95e133ace25c8e6f0f97a, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f (ci_zone's test committee); RISC Zero's Groth16 verifier 0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3 (code hash 0xececb40f39ccc142a3c462146c65a592be21736aa7730c5da04c0b00ca3d8f25) checked by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 21:36:42] == deposit
+[hook 21:36:42] ok: deposit: 0.001 ETH to the user's public /0, Ethereum tx 0x81eaecaf4ad80a376f7365132d5028c855cf90bcd215741068e666a77796bc56; the vault's tree holds 1 leaf
+[hook 21:36:42] == operator import
+[hook 21:37:00] ok: operator import: the stand-in committee finalized the fork's block 12405454; bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 12405454): 3 of 3 applied
+[hook 21:37:00] == fees
+[hook 21:37:02] ok: fees: native LEZ to the user's public /0 (0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363): 3000000000000
+[hook 21:37:02] == claim (plaintext)
+[hook 21:37:03] the claim's delay let pass on the fork's clock: 3001 blocks
+[hook 21:37:10] ok: claim (plaintext): LEZ tx 0dc7ed13e4b97b2d1cb05c0cd1f0f500f5963acc90e4c3d8d5314392b8be999f applied; the user's public /0 holds 1000000000000000 (0.001 ETH)
+[hook 21:37:10] == claim again refused
+[hook 21:37:14] ok: claim again refused: refused: error: refused: LEZ bridge program exit code 250 ALREADY_CLAIMED (checked before sending: the zone's history shows it claimed): the deposit's nullifier is spent; the holding unchanged
+[hook 21:37:14] == burn
+[hook 21:37:21] ok: burn: LEZ tx d9cdc9d780d254c0e063b26a06413b7d1c86d79f56b11cc7bc83a5741abbf71f applied: 0.001 ETH burnt to 0x2D3269F7C9a5460CfB62a1dB7b3d81DbE42bb458; the holding is 0
+[hook 21:37:21] == checkpoint journal
+[hook 21:37:23] ok: checkpoint journal: 35 applied zone transactions in 29 blocks; the guest's journal equals the native one ({"executor_wall_s":0.272757105,"image_id":"0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b","input_by); 1 burn, root 0x631234ecead4ab1090fd9085eea67b15eb2e44dce0e0c5806affea2d9d0685b2
+[hook 21:37:23] == checkpoint accepted
+[hook 21:37:23] the fork's clock moved on 3601 s: the candidate's wait (Delta 3600 s)
+[hook 21:37:23] ok: checkpoint accepted: submitCandidate, Delta let pass, finalizeAttested by ferrata-relayer; finalState 0x8e45d0ccca0e84f36a5141c8565c8744b40399320593c9ff4e40100a87ff96fe; burn root accepted
+[hook 21:37:23] == release journal
+[hook 21:37:24] the release was held (its delay after the checkpoint)
+[hook 21:37:24] the fork's clock moved on 121 s: the release delay (120 s after finalizeAttested)
+[hook 21:37:25] ok: release journal: release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd: journal equal to the native one (RISC0_DEV_MODE: executed, receipt fake)
+[hook 21:37:25] == release paid
+[hook 21:37:25] ok: release paid: Ethereum tx 0x48a906d4e053caca964c3e3df6a94cf327d51efd449e63763c0d4b3fba51593b: the Release event pays out the burnt 1000000000000000 wei: 997000000000000 to the fresh address, 2000000000000 relay fee to the relayer, 1000000000000 credited (OwedCredited: the checkpoint fee)
+[hook 21:37:25] == release again refused
+[hook 21:37:25] ok: release again refused: eth_call of the same release reverts with NullifierAlreadyUsed (0xcad2ae02); nullifierUsed(0xd90f3f7fc65f1220135372fad8fcc7d40852578904476b44ea3cab37488df71d) = true
+[hook 21:37:26] ethtxs.py failed:   File "<repo>/e2e/seqnet/ethtxs.py", line 23, in rpc
+    raise RuntimeError(f"{method}: {out['error']}")
+RuntimeError: eth_getBlockTransactionCountByNumber: {'code': -32603, 'message': 'Fork Error: Transport(HttpError(HttpError { status: 403, body: "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32602,\\"message\\":\\"Archive requests require a personal token. Get one at: https://www.allnodes.com/publicnode\\"},\\"id\\":106}\\n" }))'}
+[hook 21:37:26] the round trip: every step ok (14 steps)

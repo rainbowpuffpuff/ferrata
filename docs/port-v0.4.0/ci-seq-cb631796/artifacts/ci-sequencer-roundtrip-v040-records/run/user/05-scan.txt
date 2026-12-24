@@ -1,0 +1,5 @@
+$ ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18547 --chain-id 11155111 --vault 0xDc28aA978E3ef24aEd0358e8a313bd13E6FBa9f1 --from-block 12405446 scan
+
+vault 0xDc28aA978E3ef24aEd0358e8a313bd13E6FBa9f1: 1 deposits at block 12405454, root 0xad5623d7ff6dd1df0803797fa77509d6d268cc95b3df857b71b3b205d7c5ba5c (equal to depositRoot: checked)
+deposits of this seed: 1
+  leaf      0  j    0  0.001 ETH (1000000000000000 base units, 18 decimals)  to public /0  N 0xe23b5df2687868cd  claim state unknown (no --sequencer)
