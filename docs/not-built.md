@@ -58,8 +58,10 @@ The design notes specify these; there is no code for them here:
   The earlier runs through that service: rows 102, 103, 113, 114, 125, 126, 199 and 356. In all of them the light
   client's committee is a stand-in. Basecamp cuts a view's call to a core module at 20 s, so the module runs long calls
   as jobs the view polls (an upstream fix in logos-view-module-runtime would make that unnecessary);
-- the checkpoint's prover and rule (A)'s tools for the public testnet as Logos modules: both are command-line programs
-  (`checkpoint/host`, `gpu-prover/`; `ferrata_rule_a` in `checkpoint/attestor`);
+- the relayer's module on LEZ's public testnet: it reaches a zone through `lez_core`, which cannot follow that one (its
+  sequencer configuration is not published), so there the relayer runs as a program with a LEZ wallet. The checkpoint's
+  prover and rule (A)'s collector are in the modules since 23 December 2026 (EVIDENCE row 365, ADR 0080); on a rule (B)
+  vault the operator still passes `collect`'s output to the relayer by hand;
 - in the attestation program: consumers bound to the root id (the bridge, `ferrata_holdings` and the
   reference consumer still pin an instance). The F.8 full-diff test (`docs/design/attestation.md` §6.5) is built
   (EVIDENCE row 152). Chains of

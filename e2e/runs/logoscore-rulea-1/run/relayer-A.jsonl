@@ -1,0 +1,320 @@
+{"chainId":11155111,"checkpointProver":{"image":"0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f","nice":0,"r0vm":"risc0-r0vm 3.1.0","threads":4},"configId":"0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5","confirmations":1,"ethVia":{"path":"rpc","url":"http://127.0.0.1:19811"},"event":"start","finalState":"0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0","gasDrops":false,"importEvery":3600,"importRoots":false,"lezVia":{"path":"devnet","url":"http://127.0.0.1:19801/devnet"},"maxGas":1000000,"profitMarginBps":null,"relayer":"0x727d18759b2f120e228275d00a9690450e896cfd","sendVia":"plain","t":1798071695,"tokenWeiPerUnit":{},"vault":"0x1f4ee38caec1e59427137ee36d47540cb8be7112","zone":"devnet"}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071703}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071708}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071713}
+{"event":"checkpoint-proving","inputBytes":6784849,"job":"checkpoint-22452.json","t":1798071719}
+{"ageSecs":0,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving, just started","t":1798071719}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071719}
+{"ageSecs":5,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 5 s","t":1798071724}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071724}
+{"ageSecs":10,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 10 s","t":1798071729}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071729}
+{"ageSecs":16,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 15 s","t":1798071734}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071734}
+{"ageSecs":21,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 21 s","t":1798071740}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071740}
+{"ageSecs":27,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 26 s","t":1798071745}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071745}
+{"ageSecs":32,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 31 s","t":1798071750}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071750}
+{"ageSecs":37,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 37 s","t":1798071756}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071756}
+{"ageSecs":42,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 42 s","t":1798071761}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071761}
+{"ageSecs":47,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 47 s","t":1798071766}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071766}
+{"ageSecs":53,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 52 s","t":1798071771}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071772}
+{"ageSecs":58,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 58 s","t":1798071777}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071777}
+{"ageSecs":63,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 63 s","t":1798071782}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071782}
+{"ageSecs":68,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 68 s","t":1798071787}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071787}
+{"ageSecs":74,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 73 s","t":1798071792}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071792}
+{"ageSecs":79,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 79 s","t":1798071798}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071798}
+{"ageSecs":84,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 84 s","t":1798071803}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071803}
+{"ageSecs":89,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 89 s","t":1798071808}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071808}
+{"ageSecs":95,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 94 s","t":1798071813}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071814}
+{"ageSecs":100,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 100 s","t":1798071819}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071819}
+{"ageSecs":105,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 105 s","t":1798071824}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071824}
+{"ageSecs":111,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 110 s","t":1798071829}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071829}
+{"ageSecs":116,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 116 s","t":1798071835}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071835}
+{"ageSecs":121,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 121 s","t":1798071840}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071840}
+{"ageSecs":127,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 126 s","t":1798071845}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071846}
+{"ageSecs":132,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 132 s","t":1798071851}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071851}
+{"ageSecs":137,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 137 s","t":1798071856}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071856}
+{"ageSecs":143,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 142 s","t":1798071861}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071861}
+{"ageSecs":148,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 148 s","t":1798071867}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071867}
+{"ageSecs":153,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 153 s","t":1798071872}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071872}
+{"ageSecs":158,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 158 s","t":1798071877}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071877}
+{"ageSecs":164,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 163 s","t":1798071882}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071882}
+{"ageSecs":169,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 169 s","t":1798071888}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071888}
+{"ageSecs":174,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 174 s","t":1798071893}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071893}
+{"ageSecs":179,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 179 s","t":1798071898}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071898}
+{"ageSecs":185,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 184 s","t":1798071903}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071903}
+{"ageSecs":190,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 190 s","t":1798071909}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071909}
+{"ageSecs":195,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 195 s","t":1798071914}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071914}
+{"ageSecs":200,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 200 s","t":1798071919}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071919}
+{"ageSecs":206,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 205 s","t":1798071924}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071924}
+{"ageSecs":211,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 210 s","t":1798071929}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071929}
+{"ageSecs":216,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 216 s","t":1798071935}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071935}
+{"ageSecs":221,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 221 s","t":1798071940}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071940}
+{"ageSecs":227,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 226 s","t":1798071945}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071945}
+{"ageSecs":232,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 232 s","t":1798071951}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071951}
+{"ageSecs":237,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 237 s","t":1798071956}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071956}
+{"ageSecs":243,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 242 s","t":1798071961}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071962}
+{"ageSecs":248,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 248 s","t":1798071967}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071967}
+{"ageSecs":254,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 253 s","t":1798071972}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071972}
+{"ageSecs":259,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 259 s","t":1798071978}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071978}
+{"ageSecs":264,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 264 s","t":1798071983}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071983}
+{"ageSecs":270,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 269 s","t":1798071988}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071988}
+{"ageSecs":275,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 274 s","t":1798071993}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071993}
+{"ageSecs":280,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 280 s","t":1798071999}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798071999}
+{"ageSecs":286,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 285 s","t":1798072004}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072005}
+{"ageSecs":291,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 291 s","t":1798072010}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072010}
+{"ageSecs":297,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 296 s","t":1798072015}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072015}
+{"ageSecs":302,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 301 s","t":1798072020}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072020}
+{"ageSecs":307,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 307 s","t":1798072026}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072026}
+{"ageSecs":313,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 312 s","t":1798072031}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072031}
+{"ageSecs":318,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 317 s","t":1798072036}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072036}
+{"ageSecs":323,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 323 s","t":1798072042}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072042}
+{"ageSecs":328,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 328 s","t":1798072047}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072047}
+{"ageSecs":334,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 333 s","t":1798072052}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072052}
+{"ageSecs":339,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 339 s","t":1798072058}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072058}
+{"ageSecs":344,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 344 s","t":1798072063}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072063}
+{"ageSecs":350,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 349 s","t":1798072068}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072068}
+{"ageSecs":355,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 355 s","t":1798072074}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072074}
+{"ageSecs":360,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 360 s","t":1798072079}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072079}
+{"ageSecs":366,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 365 s","t":1798072084}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072084}
+{"ageSecs":371,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 371 s","t":1798072090}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072090}
+{"ageSecs":376,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 376 s","t":1798072095}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072095}
+{"ageSecs":382,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 381 s","t":1798072100}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072100}
+{"ageSecs":387,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 387 s","t":1798072106}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072106}
+{"ageSecs":392,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 392 s","t":1798072111}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072111}
+{"ageSecs":398,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 397 s","t":1798072116}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072116}
+{"ageSecs":403,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 402 s","t":1798072121}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072121}
+{"ageSecs":408,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 408 s","t":1798072127}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072127}
+{"ageSecs":413,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 413 s","t":1798072132}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072132}
+{"ageSecs":418,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 418 s","t":1798072137}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072137}
+{"ageSecs":424,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 423 s","t":1798072142}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072142}
+{"ageSecs":429,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 429 s","t":1798072148}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072148}
+{"ageSecs":434,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 434 s","t":1798072153}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072153}
+{"ageSecs":440,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 439 s","t":1798072158}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072159}
+{"ageSecs":445,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 445 s","t":1798072164}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072164}
+{"ageSecs":451,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 450 s","t":1798072169}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072169}
+{"ageSecs":456,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 456 s","t":1798072175}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072175}
+{"ageSecs":461,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 461 s","t":1798072180}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072180}
+{"ageSecs":466,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 466 s","t":1798072185}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072185}
+{"ageSecs":472,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 471 s","t":1798072190}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072191}
+{"ageSecs":477,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 477 s","t":1798072196}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072196}
+{"ageSecs":483,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 482 s","t":1798072201}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072201}
+{"ageSecs":488,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 488 s","t":1798072207}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072207}
+{"ageSecs":493,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 493 s","t":1798072212}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072212}
+{"ageSecs":498,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 498 s","t":1798072217}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072217}
+{"ageSecs":504,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 504 s","t":1798072223}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072223}
+{"ageSecs":510,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 509 s","t":1798072228}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072228}
+{"ageSecs":515,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 514 s","t":1798072233}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072233}
+{"ageSecs":520,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 520 s","t":1798072239}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072239}
+{"ageSecs":525,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 525 s","t":1798072244}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072244}
+{"ageSecs":530,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 530 s","t":1798072249}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072249}
+{"ageSecs":536,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 535 s","t":1798072254}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072255}
+{"ageSecs":542,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 541 s","t":1798072260}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072261}
+{"ageSecs":548,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 547 s","t":1798072266}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072267}
+{"ageSecs":553,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 553 s","t":1798072272}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072272}
+{"ageSecs":559,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 558 s","t":1798072277}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072277}
+{"ageSecs":564,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 564 s","t":1798072283}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072283}
+{"ageSecs":569,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 569 s","t":1798072288}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072288}
+{"ageSecs":575,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 575 s","t":1798072294}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072294}
+{"ageSecs":581,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 581 s","t":1798072300}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072300}
+{"ageSecs":587,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 587 s","t":1798072306}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072306}
+{"ageSecs":593,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 592 s","t":1798072311}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072311}
+{"ageSecs":598,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 598 s","t":1798072317}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072317}
+{"ageSecs":604,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 603 s","t":1798072322}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072323}
+{"ageSecs":609,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 609 s","t":1798072328}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072328}
+{"ageSecs":615,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 615 s","t":1798072334}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072334}
+{"ageSecs":620,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 620 s","t":1798072339}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072339}
+{"ageSecs":626,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 625 s","t":1798072344}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072345}
+{"ageSecs":631,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 631 s","t":1798072350}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072350}
+{"ageSecs":637,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 637 s","t":1798072356}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072357}
+{"ageSecs":644,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 643 s","t":1798072362}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072363}
+{"ageSecs":649,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 649 s","t":1798072368}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072368}
+{"ageSecs":656,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 655 s","t":1798072374}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072375}
+{"ageSecs":661,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 661 s","t":1798072380}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072380}
+{"ageSecs":667,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 666 s","t":1798072385}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072386}
+{"ageSecs":672,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 672 s","t":1798072391}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072391}
+{"ageSecs":678,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 677 s","t":1798072396}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072397}
+{"ageSecs":683,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 683 s","t":1798072402}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072402}
+{"ageSecs":688,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 688 s","t":1798072407}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072407}
+{"ageSecs":694,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 694 s","t":1798072413}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072413}
+{"ageSecs":700,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 699 s","t":1798072418}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072418}
+{"ageSecs":705,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 705 s","t":1798072424}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072424}
+{"ageSecs":711,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 710 s","t":1798072429}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072430}
+{"ageSecs":717,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 716 s","t":1798072435}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072436}
+{"ageSecs":722,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 722 s","t":1798072441}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072441}
+{"ageSecs":728,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 728 s","t":1798072447}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072447}
+{"ageSecs":734,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 733 s","t":1798072452}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072453}
+{"ageSecs":739,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 739 s","t":1798072458}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072458}
+{"ageSecs":745,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 744 s","t":1798072463}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072463}
+{"ageSecs":750,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 750 s","t":1798072469}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072469}
+{"ageSecs":756,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 755 s","t":1798072474}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072475}
+{"ageSecs":761,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 761 s","t":1798072480}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072480}
+{"ageSecs":767,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 767 s","t":1798072486}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072486}
+{"ageSecs":773,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 772 s","t":1798072491}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072491}
+{"ageSecs":778,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 778 s","t":1798072497}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072497}
+{"ageSecs":783,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 783 s","t":1798072502}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072502}
+{"ageSecs":789,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 789 s","t":1798072508}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072508}
+{"ageSecs":795,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 794 s","t":1798072513}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072513}
+{"ageSecs":800,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 800 s","t":1798072519}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072519}
+{"ageSecs":806,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 806 s","t":1798072525}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072525}
+{"ageSecs":811,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 811 s","t":1798072530}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072530}
+{"ageSecs":817,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 816 s","t":1798072535}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072535}
+{"ageSecs":822,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 822 s","t":1798072541}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072541}
+{"ageSecs":828,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 828 s","t":1798072547}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072547}
+{"ageSecs":834,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 834 s","t":1798072553}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072553}
+{"ageSecs":840,"event":"job-deferred","job":"checkpoint-22452.json","reason":"in flight: proving for 839 s","t":1798072558}
+{"accepted":0,"burns":2,"event":"checkpoint-needed","t":1798072559}
+{"event":"job-done","job":"checkpoint-22452.json","result":{"beaconIndex":null,"burnCount":2,"burnRoot":"0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183","gasUsed":474869,"kind":"candidate","newState":"0xe616fefe50363e5c788dc7a06b1e55baeb4d10238deee7844914495ed3c20883","proveSecs":845.704642796,"proven":true,"tx":"0x2b4f0c0c916b9b6a7ddb5f1fcad8545c4f62fd35b1a92266ab46b0bf34ecea9b","via":{"path":"plain"},"wrapSecs":172.63532066},"t":1798072739}
+{"event":"candidate-waiting","newState":"0xe616fefe50363e5c788dc7a06b1e55baeb4d10238deee7844914495ed3c20883","now":1797691596,"readyAt":1797733056,"t":1798072739}
+{"ethRpcCalls":{},"event":"stop","inFlight":{"ethereum":false,"proofStopped":null,"rootImport":false},"lezVia":{"path":"devnet","url":"http://127.0.0.1:19801/devnet"},"moduleCalls":{},"reason":"SIGTERM","rounds":160,"t":1798072741}

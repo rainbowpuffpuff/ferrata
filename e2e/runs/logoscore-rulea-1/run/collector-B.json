@@ -1,0 +1,102 @@
+{
+  "built": 1,
+  "config": {
+    "config_seen": [],
+    "genesisState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+    "lez": "http://127.0.0.1:19802/lez",
+    "lezConfigId": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    "max_rounds": null,
+    "node": "http://127.0.0.1:19802/node",
+    "poll_ms": 5000,
+    "prover": "0x727d18759b2f120e228275d00a9690450e896cfd",
+    "relayer_state": "$WORK/relayer-B",
+    "t0": 21865,
+    "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112",
+    "work_dir": "$WORK/collector"
+  },
+  "errors": 0,
+  "history": [
+    {
+      "at": 1798072743,
+      "outcome": "idle",
+      "round": 1,
+      "seconds": 0
+    },
+    {
+      "at": 1798072748,
+      "outcome": "idle",
+      "round": 2,
+      "seconds": 0
+    },
+    {
+      "at": 1798072753,
+      "outcome": "idle",
+      "round": 3,
+      "seconds": 0
+    },
+    {
+      "at": 1798072758,
+      "outcome": "idle",
+      "round": 4,
+      "seconds": 0
+    },
+    {
+      "at": 1798072763,
+      "outcome": "idle",
+      "round": 5,
+      "seconds": 0
+    },
+    {
+      "at": 1798072769,
+      "job": "finalize-22448-1.json",
+      "outcome": "built",
+      "round": 6,
+      "seconds": 18
+    }
+  ],
+  "last_job": {
+    "beaconIndex": 1,
+    "blocks": {
+      "bytes": 9630249,
+      "count": 1782,
+      "from": 21866,
+      "to": 23647
+    },
+    "burnCount": 2,
+    "finality": {
+      "inscriptions": [
+        {
+          "finalOnL1": true,
+          "l1Block": "0d000352dd7bf9a7f7697f5196e989fc420feca6f4a4376f7edacdf79e20f507",
+          "signer": "0x6704e6c2a87c9eb1fc2a5af9af9df2850564d780a47e89141358f487e51c2489",
+          "slot": 6089881,
+          "slotsBelowTip": 88790,
+          "tx": "0x0dbe229a211e1fa2d260154df69e3d09661736fc8ab8311466e2b2a1c4e73846"
+        }
+      ],
+      "lezBlock": 22448,
+      "lezStatus": "Finalized",
+      "nodeLibSlot": 6148645,
+      "nodeState": "Online",
+      "nodeTipSlot": 6178671
+    },
+    "inputBytes": 9640086,
+    "inputSha256": "0x2f7cffdc409b2f3c90c48fb8a0977decbf23843430ce1b104bc4b2ea0227629a",
+    "job": "finalize-22448-1.json",
+    "newState": "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7",
+    "tipId": 22448
+  },
+  "last_round": {
+    "at": 1798072769,
+    "job": "finalize-22448-1.json",
+    "outcome": "built",
+    "round": 6,
+    "seconds": 18
+  },
+  "rounds": 6,
+  "running": true,
+  "started_at": 1798072743,
+  "stopped_at": null,
+  "stopping": false,
+  "verdict": "ok"
+}

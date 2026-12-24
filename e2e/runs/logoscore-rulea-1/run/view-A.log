@@ -1,0 +1,206 @@
+00:21:34Z start 127.0.0.1:19801: node tip slot 6130997, LEZ blocks 21866..22484, pending from 22485
+00:21:35Z node /chain/fork: kept that day
+00:21:36Z lez getBlockRange 21866..21929: 64 blocks from the public RPC
+00:21:36Z lez getBlockRange 21930..21993: 64 blocks from the public RPC
+00:21:37Z lez getBlockRange 21994..22057: 64 blocks from the public RPC
+00:21:38Z lez getBlockRange 22058..22121: 64 blocks from the public RPC
+00:21:39Z lez getBlockRange 22122..22185: 64 blocks from the public RPC
+00:21:40Z lez getBlockRange 22186..22249: 64 blocks from the public RPC
+00:21:40Z lez getBlockRange 22250..22313: 64 blocks from the public RPC
+00:21:41Z lez getBlockRange 22314..22377: 64 blocks from the public RPC
+00:21:42Z lez getBlockRange 22378..22441: 64 blocks from the public RPC
+00:21:43Z lez getBlockRange 22442..22484: 43 blocks from the public RPC
+00:21:43Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:21:46Z lez getBlockRange 21865..21865: 1 blocks from the public RPC
+00:21:46Z node /chain/fork: kept that day
+00:21:46Z node /cryptarchia/info: kept that day
+00:21:46Z node /time/info: kept that day
+00:21:46Z node /channel/04040404040: kept that day
+00:21:46Z lez getLastBlockId: 22484
+00:21:46Z lez getBlockRange 21866..21929: from memory
+00:21:47Z lez getBlockRange 21930..21993: from memory
+00:21:47Z lez getBlockRange 21994..22057: from memory
+00:21:48Z lez getBlockRange 22058..22121: from memory
+00:21:48Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:21:48Z lez getBlockRange 22122..22185: from memory
+00:21:49Z lez getBlockRange 22186..22249: from memory
+00:21:49Z lez getBlockRange 22250..22313: from memory
+00:21:50Z lez getBlockRange 22314..22377: from memory
+00:21:50Z lez getBlockRange 22378..22441: from memory
+00:21:51Z lez getBlockRange 22442..22484: from memory
+00:21:52Z node blocks_range 6045000..6049999: 2328299 bytes from our node
+00:21:52Z node blocks_range 6050000..6054999: 3163337 bytes from our node
+00:21:53Z node blocks_range 6055000..6059999: 3310754 bytes from our node
+00:21:53Z node blocks_range 6060000..6064999: 3046194 bytes from our node
+00:21:53Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:21:53Z node blocks_range 6065000..6069999: 2539873 bytes from our node
+00:21:54Z node blocks_range 6070000..6074999: 4655033 bytes from our node
+00:21:54Z node blocks_range 6075000..6079999: 5513359 bytes from our node
+00:21:54Z node blocks_range 6080000..6084999: 4265508 bytes from our node
+00:21:55Z node blocks_range 6085000..6089999: 4054724 bytes from our node
+00:21:55Z node blocks_range 6090000..6094999: 2374173 bytes from our node
+00:21:55Z node blocks_range 6095000..6099999: 2152674 bytes from our node
+00:21:56Z node blocks_range 6100000..6104999: 2006977 bytes from our node
+00:21:56Z node blocks_range 6105000..6109999: 2295199 bytes from our node
+00:21:56Z node blocks_range 6110000..6114999: 3686795 bytes from our node
+00:21:57Z node blocks_range 6115000..6119999: 2265522 bytes from our node
+00:21:57Z node blocks_range 6120000..6124999: 2473103 bytes from our node
+00:21:57Z node blocks_range 6125000..6129999: 2666419 bytes from our node
+00:21:57Z node blocks_range 6130000..6130997: 497392 bytes from our node
+00:21:59Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:04Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:09Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:14Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:20Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:25Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:30Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:36Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:41Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:46Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:51Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:22:57Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:02Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:07Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:12Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:18Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:23Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:28Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:33Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:39Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:44Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:49Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:23:55Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:00Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:05Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:11Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:16Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:21Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:27Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:32Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:37Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:42Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:48Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:53Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:24:58Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:03Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:09Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:14Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:19Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:24Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:29Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:35Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:40Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:45Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:51Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:25:56Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:01Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:07Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:12Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:18Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:23Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:28Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:33Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:39Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:44Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:50Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:26:55Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:00Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:06Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:11Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:16Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:22Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:27Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:32Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:38Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:43Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:48Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:54Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:27:59Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:04Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:10Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:15Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:20Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:26Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:31Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:36Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:41Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:47Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:52Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:28:57Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:02Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:08Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:13Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:19Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:24Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:29Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:35Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:40Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:45Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:50Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:29:56Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:01Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:07Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:12Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:17Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:23Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:28Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:33Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:39Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:44Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:49Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:30:55Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:01Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:07Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:12Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:17Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:23Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:28Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:34Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:40Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:46Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:51Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:31:57Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:03Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:08Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:14Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:19Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:24Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:30Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:36Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:43Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:48Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:32:54Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:00Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:06Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:11Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:17Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:22Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:27Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:33Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:38Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:44Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:50Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:33:56Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:01Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:07Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:12Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:18Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:23Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:29Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:35Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:40Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:46Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:51Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:34:57Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:02Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:08Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:13Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:19Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:25Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:30Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:35Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:41Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:47Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:53Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:35:59Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484
+00:38:59Z devnet zone.applied: 11 calls of the bridge, 0 refused, blocks 21866..22484

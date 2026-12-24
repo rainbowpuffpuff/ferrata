@@ -80,9 +80,9 @@ Limits:
 
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
    requirements of RFP-021 and the 68 of RFP-022, **54 and 59 are shown** under our strict rule; 4 and 8 in part,
-   1 and 1 not yet, 0 and 0 wait on Logos (23 December 2026). Each row gives its reason, tests and evidence.
+   1 and 1 not yet, 0 and 0 wait on Logos (24 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
-   the 169 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
+   the 170 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
    3.11, and Node or Foundry for a few, which skip without them); then `python3 -I scripts/verify.py --all --online`
    runs the 24 online checks, read-only.
 3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records, the one command that reads them
@@ -240,9 +240,9 @@ The design notes specify these; there is no code for them here. In short; in ful
   unpatched `lez_core` for the bridge and attestation modules (the bridge module's wallet session and, patched, the
   attestation module's reads and sends go through it; the three daemons' modules use it unpatched, row 355), verified reads beyond the attestation module's.
 - **All off-chain software as Logos modules:** the user's and the admin's side needs Logos modules only
-  ([row 364](docs/EVIDENCE.md)). The checkpoint's prover and rule (A)'s tools are still command-line programs, and a
-  claim or burn whose LEZ fee the network's relayer pays still goes through a stand-in service
-  ([row 360](docs/EVIDENCE.md)).
+  ([row 364](docs/EVIDENCE.md)), and so do the checkpoint's prover and rule (A)'s collector
+  ([row 365](docs/EVIDENCE.md)). A claim or burn whose LEZ fee the network's relayer pays still goes through a stand-in
+  service ([row 360](docs/EVIDENCE.md)).
 - **Logos Blockchain 0.3.5-rc.1:** the bridge and a t-of-n checkpoint over a zone of several sequencers on it, Logos's
   devnet itself, and a Bedrock era change ([rows 129, 130, 206](docs/EVIDENCE.md)).
 - **From the v3 specification:** rule (A)'s Δ_g of 3 h when participation is partial.

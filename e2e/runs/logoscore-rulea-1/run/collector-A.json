@@ -1,0 +1,84 @@
+{
+  "built": 1,
+  "config": {
+    "config_seen": [],
+    "genesisState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+    "lez": "http://127.0.0.1:19801/lez",
+    "lezConfigId": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    "max_rounds": null,
+    "node": "http://127.0.0.1:19801/node",
+    "poll_ms": 5000,
+    "prover": "0x727d18759b2f120e228275d00a9690450e896cfd",
+    "relayer_state": "$WORK/relayer-A",
+    "t0": 21865,
+    "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112",
+    "work_dir": "$WORK/collector"
+  },
+  "errors": 0,
+  "history": [
+    {
+      "at": 1798071695,
+      "outcome": "idle",
+      "round": 1,
+      "seconds": 0
+    },
+    {
+      "at": 1798071700,
+      "outcome": "idle",
+      "round": 2,
+      "seconds": 0
+    },
+    {
+      "at": 1798071705,
+      "job": "checkpoint-22452.json",
+      "outcome": "built",
+      "round": 3,
+      "seconds": 13
+    }
+  ],
+  "last_job": {
+    "beaconIndex": null,
+    "blocks": {
+      "bytes": 6779664,
+      "count": 619,
+      "from": 21866,
+      "to": 22484
+    },
+    "burnCount": 2,
+    "finality": {
+      "inscriptions": [
+        {
+          "finalOnL1": true,
+          "l1Block": "7e79c708c63b00fe859642855c195a46ee8ce59ab855acd56a7bbae7516d3b0f",
+          "signer": "0x6704e6c2a87c9eb1fc2a5af9af9df2850564d780a47e89141358f487e51c2489",
+          "slot": 6090114,
+          "slotsBelowTip": 40883,
+          "tx": "0xc75247cc7f794034273cb7fb6c3497f2c57967bec9e92a4d06dd67b4cf21c86e"
+        }
+      ],
+      "lezBlock": 22452,
+      "lezStatus": "Finalized",
+      "nodeLibSlot": 6103652,
+      "nodeState": "Online",
+      "nodeTipSlot": 6130997
+    },
+    "inputBytes": 6784849,
+    "inputSha256": "0xc7212651a4eb4c1b770c631b511c5b8eb27a32223261773a34d497ac8edf63ec",
+    "job": "checkpoint-22452.json",
+    "newState": "0xe616fefe50363e5c788dc7a06b1e55baeb4d10238deee7844914495ed3c20883",
+    "tipId": 22452
+  },
+  "last_round": {
+    "at": 1798071705,
+    "job": "checkpoint-22452.json",
+    "outcome": "built",
+    "round": 3,
+    "seconds": 13
+  },
+  "rounds": 3,
+  "running": true,
+  "started_at": 1798071695,
+  "stopped_at": null,
+  "stopping": false,
+  "verdict": "ok"
+}

@@ -1,0 +1,9 @@
+Logos Core: ferrata_attestor_module and ferrata_relayer_module	ok	5	["ferrata_relayer_module","ferrata_attestor_module","package_manager","storage_module","package_downloader","modules_state","capability_module"]
+A: a private copy of Sepolia at block 12370067; the two daemons	ok	13	the vault's final state is its genesis state; the relayer: {"burns":2,"accepted":0} (needs-checkpoint.json)
+A: the collector builds the checkpoint's input	ok	15	checkpoint-22452.json: 619 blocks, 2 burns, 6784849 bytes, sha256 0xc7212651a4eb4c1b770c631b511c5b8eb27a32223261773a34d497ac8edf63ec: the public run's blocks, burns and signers; tip 22452, the public run's 22448
+A: the relayer proves it, wraps it and submits the candidate	ok	1019	proof 845 s, wrap 172 s, gas 474869; the vault holds the candidate 0xe616fefe50363e5c788dc7a06b1e55baeb4d10238deee7844914495ed3c20883
+B: a private copy of Sepolia at block 12373793; the two daemons again	ok	23	the public candidate's wait is over, beacon 1 recorded, its Echo on LEZ (needs-finalization.json)
+B: the collector builds the second input	ok	26	finalize-22448-1.json: 9640086 bytes, sha256 0x2f7cffdc409b2f3c90c48fb8a0977decbf23843430ce1b104bc4b2ea0227629a: the public run's input, byte for byte
+B: the relayer proves it, wraps it and finalises	ok	2014	proof 1427 s, wrap 212 s, gas 471086; the vault's final state is 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7
+B: that day's two releases, paid by the vault under this checkpoint	ok	6	997000000000000 wei to 0x2e7c6bdd9d5f77dddba0ed1263d6c39687b5d301, 997000000000000 wei to 0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75
+nothing was sent to a public chain	ok	0	607 requests through view.py, all reads

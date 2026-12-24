@@ -1,0 +1,46 @@
+{
+  "vault": "0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112",
+  "genesisState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+  "candidate": {
+    "forkBlock": 12370067,
+    "input": {
+      "job": "checkpoint-22452.json",
+      "tipId": 22452,
+      "inputBytes": 6784849,
+      "inputSha256": "0xc7212651a4eb4c1b770c631b511c5b8eb27a32223261773a34d497ac8edf63ec"
+    },
+    "newState": "0xe616fefe50363e5c788dc7a06b1e55baeb4d10238deee7844914495ed3c20883",
+    "burnRoot": "0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183",
+    "burnCount": 2,
+    "proveSecs": 845.704642796,
+    "wrapSecs": 172.63532066,
+    "gasUsed": 474869,
+    "tx": "0x2b4f0c0c916b9b6a7ddb5f1fcad8545c4f62fd35b1a92266ab46b0bf34ecea9b"
+  },
+  "finalisation": {
+    "forkBlock": 12373793,
+    "input": {
+      "job": "finalize-22448-1.json",
+      "tipId": 22448,
+      "beaconIndex": 1,
+      "inputBytes": 9640086,
+      "inputSha256": "0x2f7cffdc409b2f3c90c48fb8a0977decbf23843430ce1b104bc4b2ea0227629a"
+    },
+    "newState": "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7",
+    "beaconIndex": 1,
+    "proveSecs": 1427.397991056,
+    "wrapSecs": 212.61539043,
+    "gasUsed": 471086,
+    "tx": "0x4385f4e29fa17b9b9ac55badfe096428104f764911b3dbbe2ad6902f5bdeedc5"
+  },
+  "releases": [
+    {
+      "recipient": "0x2e7c6bdd9d5f77dddba0ed1263d6c39687b5d301",
+      "wei": "997000000000000"
+    },
+    {
+      "recipient": "0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75",
+      "wei": "997000000000000"
+    }
+  ]
+}

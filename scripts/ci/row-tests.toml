@@ -869,6 +869,10 @@ tests = [
   { path = "e2e/runs/bc041-12/README.md", kind = "record" },
   { path = "e2e/basecamp041/own/run.sh", kind = "test", ci = "box", run = "bash e2e/basecamp041/own/run.sh NAME TOOLS BUNDLE" },
   { path = "e2e/runs/bc041-own-1/README.md", kind = "record" },
+  { path = "e2e/runs/logoscore-rulea/run.sh", kind = "test", ci = "box", run = "e2e/runs/logoscore-rulea/run.sh OUT WORK" },
+  { path = "e2e/runs/logoscore-rulea-1/README.md", kind = "record" },
+  { path = "checkpoint/attestor/tests/rule_a_collector.rs", kind = "test", ci = "roundtrip" },
+  { path = "modules/ferrata_attestor_module/rust-lib/calls/tests/collector.rs", kind = "test", ci = "modules-resolve" },
 ]
 note = "the user functions as the ferrata tool (deposit, claim, burn, release, recover, status; rows 84, 85) and in ferrata_bridge_module (row 59), its LEZ reads and private claim and burn through lez_core (rows 113, 114); since, the module's Ethereum reads through eth_rpc_module and its user and admin sends through Logos's send stack, only to the pinned deployment (EVIDENCE rows 198, 199); admin functions in the mini-app and a read-only view; all of it clicked in one headless Logos Basecamp with real proofs, the release sent by ferrata_relayer_module (row 356), then with Logos modules only, no chain service (row 364)"
 
