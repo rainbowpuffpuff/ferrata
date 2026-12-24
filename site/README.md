@@ -94,7 +94,7 @@ API (`api.github.com`, five calls, cached five minutes per tab; the page also lo
 - `GET /faucet` (its terms) and `POST /faucet` with `{"account": ID, "public_key": HEX}` (one transfer; the public
   key, 64 hex digits, is needed when the account has never been used), from the faucet's form.
 
-The page shows what it could not read, as such. The test network is one we run for the bid, not LEZ testnet 0.4.
+The page shows what it could not read, as such. The test network is our own of November, not LEZ's public testnet.
 
 ## Serving it
 

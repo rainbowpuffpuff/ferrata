@@ -1,7 +1,7 @@
 # ADR 0070: New vaults verify with RISC Zero's own deployed verifier 3.2.0; the Ethereum side proves with zkVM 3.2.0
 
 - **Date:** 22 December 2026
-- **Status:** accepted; built, rehearsed on local forks of Sepolia, and run as a whole round trip on a local network; the first vault on it deployed on Sepolia on 24 December 2026 (EVIDENCE row 366)
+- **Status:** accepted; built, rehearsed on local forks of Sepolia, and run as a whole round trip on a local network; the first vault on it deployed on Sepolia on 24 December 2026
 - **Requirements:** RFP-022 R.8, Sec.2, Sec.8, Sec.9
 
 ## Context

@@ -15,9 +15,9 @@ issue = "https://github.com/logos-co/rfp/issues/257"
 issue_api = "https://api.github.com/repos/logos-co/rfp/issues/257"
 api_repo = "https://api.github.com/repos/rainbowpuffpuff/ferrata"
 workflows = ["ci.yml", "macos.yml", "lez-full.yml", "sequencer.yml"]
-platform = "LEZ v0.4.0-rc1 to rc3 on zones we run (LEZ v0.4.0, released 27 November 2026: the port is in progress, run so far only on zones we ran ourselves); no LEZ testnet 0.4 is announced"
+platform = "LEZ's public testnet (LEZ v0.4.1, run by Logos) since 18 December 2026; before that, zones we ran ourselves (LEZ v0.4.0-rc1 to v0.4.1) and the public testnet's LEZ v0.3.1"
 
-# The test network served beside this page (same host). Paths are relative so the page works on any host name.
+# Our own test network of November (LEZ v0.4.0-rc3), served beside this page (same host). Paths are relative so the page works on any host name.
 [testnet]
 rpc = "/rpc"                                            # LEZ JSON-RPC through the host's gateway
 status = "/status"                                      # the human status page
@@ -35,6 +35,42 @@ faucet = "/faucet"                                      # GET: its terms and bal
 # label too: a label here may not speak of proofs, build.py refuses it); `txs`
 # names a record whose Sepolia transactions are listed (manifest.json of a crown run), `stages` a README whose
 # "| Stage | Result | Time |" table is shown, `lez_txs` a TSV of LEZ transactions (hash, block, label).
+[[run]]
+id = "testnet041-return"
+title = "Both ways on LEZ's public testnet and Sepolia: 20 deposits, claims, burns and releases"
+date = "2026-12-24"
+evidence = [342, 336, 341]
+labels = ["LEZ's public testnet (v0.4.1)", "Sepolia: real transactions"]
+record = "e2e/runs/testnet041-return-2/README.md"
+recheck = "python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 e2e/runs/testnet041-volume-1 e2e/runs/testnet041-return-2 --expect-delta 39660 --only vault,deposits,seals,releases"
+
+[[run]]
+id = "testnet041-bridge-1"
+title = "The bridge and its first private claims on LEZ's public testnet, with the vault on Sepolia"
+date = "2026-12-19"
+evidence = [335]
+labels = ["LEZ's public testnet (v0.4.1)", "Sepolia: real transactions"]
+record = "e2e/runs/testnet041-bridge-1/README.md"
+recheck = "python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 e2e/runs/testnet041-return-1 --expect-delta 39660 --only vault,deposits,bridge-lez"
+
+[[run]]
+id = "testnet041-1"
+title = "The light client on LEZ's public testnet, following Sepolia"
+date = "2026-12-18"
+evidence = [334, 337]
+labels = ["LEZ's public testnet (v0.4.1)", "real Ethereum data"]
+record = "e2e/runs/testnet041-1/README.md"
+recheck = "python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 e2e/runs/testnet041-return-1 --expect-delta 39660 --only config,updates"
+
+[[run]]
+id = "testnet041-bridge-2"
+title = "A second vault on Sepolia, on RISC Zero's verifier 3.2.0"
+date = "2026-12-24"
+evidence = [366]
+labels = ["Sepolia: real transactions"]
+record = "e2e/runs/testnet041-bridge-2/README.md"
+recheck = "python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 --expect-delta 39660 --only vault,deposits"
+
 [[run]]
 id = "crown-live-4"
 title = "The round trip, live on Sepolia, with the LEZ side on LEZ v0.4.0-rc3"
@@ -194,7 +230,13 @@ lines = [
 doc = "docs/guides/quickstart.md"
 
 [[try]]
-title = "Re-check the live Sepolia round trips from any RPC (read-only)"
+title = "Watch the deployment on LEZ's public testnet (read-only)"
+lines = ["python3 -I scripts/live-testnet041.py"]
+doc = "docs/guides/try-public-testnet.md"
+note = "It reads both chains and serves a page on 127.0.0.1; --text prints the facts once. The guide also takes you through a crossing of your own."
+
+[[try]]
+title = "Re-check the November round trips on Sepolia from any RPC (read-only)"
 lines = ["python3 -I scripts/verify-sepolia.py e2e/runs/crown-live-4"]
 doc = "docs/sepolia.md"
 
@@ -209,19 +251,13 @@ lines = ["just m0"]
 doc = "justfile"
 
 [[try]]
-title = "Ask the test network's light client for its state"
+title = "Ask our own test network's light client for its state, when its chain answers"
 lines = [
   "cd cli && cargo build --release",
   "./target/release/ferrata attest --lez-rpc {rpc} --program 0x<program> status --instance 0x<instance>",
 ]
 doc = "lez/ATTEST-CLI.md"
 note = "The program and the Sepolia instance are filled in from the test network's programs list when it serves one."
-
-[[try]]
-title = "The bid's day-one deployment on LEZ testnet 0.4, for when it exists (it sends transactions)"
-lines = ["FERRATA_TESTNET_SEND=yes lez/testnet04/day1.sh go URL"]
-doc = "lez/testnet04/README.md"
-note = "Without FERRATA_TESTNET_SEND=yes it sends nothing; the README says what it deploys and in which order."
 
 # Each milestone's current reading where an evidence row measures its gate (shown under the gate as filed).
 [milestone_evidence]

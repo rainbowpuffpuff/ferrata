@@ -791,9 +791,10 @@ def render_index(site, model):
     parts.append('<ul class="chips" aria-label="Status at a glance">')
     parts.append(f'<li><a class="chip" id="chip-proposal" href="{h(p["url"])}"><span class="dot dot-open" aria-hidden="true"></span>'
                  f'Proposal <b data-live="issue-state">{h(p["state"].lower())}</b> · logos-co/rfp #257</a></li>')
-    parts.append('<li><span class="chip"><span class="dot dot-rc" aria-hidden="true"></span>Runs on LEZ v0.4.0-rc3 · zones we run</span></li>')
+    parts.append(f'<li><a class="chip" href="{h(site.src("docs/testnet041.md"))}"><span class="dot dot-open" aria-hidden="true"></span>'
+                 'Runs on LEZ’s public testnet (v0.4.1)</a></li>')
     parts.append('<li><a class="chip" href="#live-net"><span class="dot" data-live="net-dot" aria-hidden="true"></span>'
-                 'Test network <b data-live="net-chip">status loads with JavaScript</b></a></li>')
+                 'Our own test network <b data-live="net-chip">status loads with JavaScript</b></a></li>')
     parts.append('<li><a class="chip" href="#live-ci"><span class="dot" data-live="ci-dot" aria-hidden="true"></span>'
                  'CI on main <b data-live="ci-chip">see below</b></a></li>')
     parts.append('<li><a class="chip chip-warn" href="#security"><span class="dot dot-warn" aria-hidden="true"></span>Not audited</a></li>')
@@ -862,7 +863,7 @@ def render_index(site, model):
                          f'alt="{h(w)} on main" height="20" loading="lazy"></a></li>' for w in c["site"]["workflows"]) +
                  '</ul><p class="small" data-live="ci-note">Badges from GitHub; with JavaScript, each workflow’s latest run on main.</p>'
                  + model["r12_html"] + '</article>')
-    parts.append('<article class="card" id="live-net" aria-labelledby="h-net"><h3 id="h-net">The test network</h3>'
+    parts.append('<article class="card" id="live-net" aria-labelledby="h-net"><h3 id="h-net">Our own test network</h3>'
                  '<dl class="kv kv-tight" data-live="net">'
                  '<div><dt>Network</dt><dd data-live="net-name">read from the host</dd></div>'
                  '<div><dt>Status</dt><dd data-live="net-status">not read yet</dd></div>'
@@ -874,7 +875,8 @@ def render_index(site, model):
                  f'<a href="{h(t["explorer"])}">Explorer</a> · <a href="{h(t["wallet"])}">Wallet</a> · '
                  f'<a href="{h(t["agents"])}">For agents</a> (<a href="{h(t["agents_md"])}">AGENTS.md</a>) · '
                  f'<a href="{h(t["status"])}">Status page</a></p>'
-                 '<p class="small">A LEZ network we run for the bid, not LEZ testnet 0.4 (none is announced).</p></article>')
+                 '<p class="small">A LEZ v0.4.0-rc3 network of ours, from November; its chain did not answer on 22 and 24 December. The '
+                 f'deployment on LEZ’s public testnet is <a href="{h(site.src("docs/testnet041.md"))}">a separate one</a>.</p></article>')
     parts.append('<article class="card" id="live-facts" aria-labelledby="h-facts"><h3 id="h-facts">Latest attested Ethereum facts</h3>'
                  '<div data-live="facts"><p class="small">Read from the test network’s status when it lists them.</p></div></article>')
     parts.append("</div></section>")
@@ -893,9 +895,9 @@ def render_index(site, model):
 
     # Try it
     parts.append('<section class="wrap band" id="try" aria-labelledby="h-try"><h2 id="h-try">Try it</h2>'
-                 f'<p class="lede">In a browser, on our test network: <a href="{TESTERS_DIR}/">the testers’ page</a> (the faucet, '
-                 'the wallet, a deposit on Sepolia, a private claim, step by step). From a terminal: the commands below, as the '
-                 'guides give them. Building from source needs Rust and, for the LEZ side, '
+                 f'<p class="lede">On LEZ’s public testnet: <a href="{h(site.src("docs/guides/try-public-testnet.md"))}">your own '
+                 f'crossing</a>, step by step. In a browser, on our own test network when its chain answers: <a href="{TESTERS_DIR}/">the '
+                 'testers’ page</a>. From a terminal: the commands below, as the guides give them. Building from source needs Rust and, for the LEZ side, '
                  'RISC Zero’s toolchain (<a href="' + h(site.src("docs/guides/quickstart.md")) + '">quickstart</a>).</p><div class="try-grid">')
     for tr in c.get("try", []):
         lines = "\n".join(tr["lines"])
@@ -972,9 +974,9 @@ def render_paths(site, model, hard):
                    f'<b>{v["quick"]}</b> offline checks (about 20 minutes on a laptop; Python, a few also need Node '
                    f'or Foundry); '
                    f'<code>--online</code> adds <b>{v["online"]}</b> read-only ones.'),
-        "testers": (f"{TESTERS_DIR}/", "Try it on our test network",
-                    "The faucet, the wallet, a deposit on Sepolia and its claim: every step, and what it should show; a "
-                    "private claim from the command line too."),
+        "testers": (f"{TESTERS_DIR}/", "Try it yourself",
+                    "Your own crossing between Sepolia and LEZ’s public testnet, or the wallet and faucet of our own test "
+                    "network: every step, and what it should show."),
         "runs": ("#runs", "The run records",
                  "What ran where, its transactions, whether its proofs were real, and the command that re-checks it."),
     }
@@ -1132,7 +1134,7 @@ def render_requirements(site, model):
 def render_runs(site, model):
     out = ['<section class="wrap band" id="runs" aria-labelledby="h-runs"><h2 id="h-runs">What runs today</h2>'
            '<p class="lede">Recorded runs, each with where it ran and whether its proofs were real, as its evidence row says. '
-           'LEZ testnet 0.4 does not exist yet, so every LEZ v0.4 run is on a zone we ran. ' + model["risc0_html"] +
+           + model["risc0_html"] +
            ' (<a href="#security">security note</a>).</p>']
     shots = site.content.get("shot", [])
     for r in model["runs"]:
@@ -1366,7 +1368,7 @@ def render_not_done(site, model):
     blocked = [r for r in rows if r["status"] in ("not yet", "waits on Logos")]
     part = [r for r in rows if r["status"] == "in part"]
     out = ['<section class="wrap band" id="not-done" aria-labelledby="h-nd"><h2 id="h-nd">Not done yet</h2>'
-           '<p class="lede">The requirements that wait on Logos (an upstream release or LEZ testnet 0.4) or on an audit, '
+           '<p class="lede">The requirements that wait on Logos (an upstream release) or on an audit, '
            'with what each needs, as their rows say.</p><div class="scroll"><table class="nd stack"><thead><tr>'
            '<th scope="col">Requirement</th><th scope="col">Status</th><th scope="col">What it needs</th><th scope="col">Shown instead, today</th>'
            '</tr></thead><tbody>']
@@ -1502,8 +1504,9 @@ def llms_txt(site):
         "Source": [("Repository", site.gh, "the code, the documents and this site's sources, MIT OR Apache-2.0")],
     }
     out = ["# Ferrata LEZ test network", "",
-           "> A LEZ v0.4.0-rc3 network we run for Ferrata's bid for Logos RFP-021 and RFP-022, bridged to Sepolia; "
-           "not Logos's LEZ testnet 0.4. Prototype, unaudited: its tokens have no value, and it may be reset.", "",
+           "> A LEZ v0.4.0-rc3 network we ran for Ferrata's bid for Logos RFP-021 and RFP-022, bridged to Sepolia; its chain "
+           "did not answer on 22 and 24 December 2026. Ferrata itself runs on LEZ's public testnet (LEZ v0.4.1) since 18 "
+           "December 2026: the repository's docs/testnet041.md. Prototype, unaudited: tokens have no value.", "",
            "Reading needs no key and no account. Never give an agent a recovery phrase or a private key: no page or "
            "service here needs one sent to it."]
     for section, items in links.items():

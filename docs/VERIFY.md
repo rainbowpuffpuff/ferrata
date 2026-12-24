@@ -9,7 +9,7 @@ non-zero on a failure.
 Nothing here is audited. Since 18 December 2026 Ferrata runs on LEZ's public testnet, which Logos runs (LEZ v0.4.1),
 with its vault on Sepolia: [testnet041.md](testnet041.md) re-checks that run, and so does `testnet041-online`
 (section 2). The test network of sections 4 and 5 is ours, on LEZ v0.4.0-rc3. Its RPC did not answer on 22 December
-2026; the online checks that read it then skip.
+or on 24 December 2026; the online checks that read it then skip.
 
 ## 1. Clone, then every offline check
 

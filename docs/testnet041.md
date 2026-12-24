@@ -47,7 +47,7 @@ One record is of a second vault:
 
 <!-- Later records: one line each, in the same form. -->
 
-One command re-checks all four from public endpoints only. It needs no key and sends no transaction:
+One command re-checks the first four records from public endpoints only. It needs no key and sends no transaction:
 
 ```sh
 python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 \

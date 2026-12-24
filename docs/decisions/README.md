@@ -25,7 +25,7 @@ gates and the post-F-1 privacy-table regeneration with its original pre-F-1 comp
 At each milestone delivery the log is checked against the design notes and brought up to date in the same tagged
 commit.
 
-**Numbers held.** 0070–0074, by records on branches not merged yet; a number leaves this line when its record arrives.
+**Numbers held.** 0071–0074, by records on branches not merged yet; a number leaves this line when its record arrives.
 
 **Options.** The chosen option is the last; the decision it records is in the record's sources. Every other option
 says where the repository records it (*Recorded:*), or which RFP clause rules it out (*Ruled out:*), or that it is
