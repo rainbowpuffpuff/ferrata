@@ -1,0 +1,14 @@
+{
+  "bytes": 8767,
+  "gas_limit": 3000000,
+  "hash": "0e4d909cdffa91c21949d40ff86e1c994cde359969baa63cb2763e0c8af91bd5",
+  "label": "bridge Register ETH: registry entry, schedules 0 and 1, leaf count",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-24T16:04:44Z",
+  "signers": [
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "27"
+    }
+  ]
+}

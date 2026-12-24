@@ -1,0 +1,14 @@
+{
+  "bytes": 6875,
+  "gas_limit": 3000000,
+  "hash": "0e293ef2836061610e621c742984a5b1ec289a23146db721279e3171e62421d3",
+  "label": "bridge ImportRoot n=1: deposit root 0xabc346e8 under header(5a4db249, 11866112)",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-24T16:07:36Z",
+  "signers": [
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "28"
+    }
+  ]
+}

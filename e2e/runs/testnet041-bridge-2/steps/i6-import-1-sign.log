@@ -1,0 +1,5 @@
+## 2026-12-24T16:07:35Z import-sign
+$ d1 sign --keys $W/keys/rfp022 --state $W/tmp/vault2/d1 --store $W/out/vault2/state/import --stage bridge-import --identity $W/out/vault2/params/identity.json --bridge-config $W/out/vault2/params/config.json --fetch $W/out/vault2/fetch/import
+0e293ef2836061610e621c742984a5b1ec289a23146db721279e3171e62421d3     6875 B gas limit 3000000 max fee      100000000 bridge ImportRoot n=1: deposit root 0xabc346e8 under header(5a4db249, 11866112)
+stage bridge-import: 1 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 28; at the current base fees (8, 8) at most 24055000 if every one used its whole gas limit; the largest reserve 100000000
+## exit 0 at 2026-12-24T16:07:38Z

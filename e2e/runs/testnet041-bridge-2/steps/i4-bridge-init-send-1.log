@@ -1,0 +1,6 @@
+## 2026-12-24T16:04:46Z init-send-1
+$ d1 send --state $W/tmp/vault2/d1 --store $W/out/vault2/state/init --stage bridge-init
+[bridge-init] 00 bridge Init: config 0x0dd80303 paired with the vault's slot 2 under header(5a4db249, 11866112): "applied" in block 28861 (exec gas 372682, storage gas 6345, fee "3032216")
+[bridge-init] 01 bridge Register ETH: registry entry, schedules 0 and 1, leaf count: "applied" in block 28862 (exec gas 598525, storage gas 8767, fee "4858336")
+stage bridge-init: every transaction applied in 163.1 s
+## exit 0 at 2026-12-24T16:07:30Z

@@ -1,0 +1,5 @@
+## 2026-12-24T16:07:30Z init-status
+$ d1 status --state $W/tmp/vault2/d1 --store $W/out/vault2/state/init --stage bridge-init
+00 dcaa480112b5009bdbc21a3f1059b9710791fb4773916bca2b06031aae17449b in-block (block 28861) bridge Init: config 0x0dd80303 paired with the vault's slot 2 under header(5a4db249, 11866112)
+01 0e4d909cdffa91c21949d40ff86e1c994cde359969baa63cb2763e0c8af91bd5 in-block (block 28862) bridge Register ETH: registry entry, schedules 0 and 1, leaf count
+## exit 0 at 2026-12-24T16:07:32Z

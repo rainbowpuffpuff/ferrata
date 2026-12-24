@@ -1,0 +1,4 @@
+## 2026-12-24T16:10:01Z import-status
+$ d1 status --state $W/tmp/vault2/d1 --store $W/out/vault2/state/import --stage bridge-import
+00 0e293ef2836061610e621c742984a5b1ec289a23146db721279e3171e62421d3 in-block (block 28864) bridge ImportRoot n=1: deposit root 0xabc346e8 under header(5a4db249, 11866112)
+## exit 0 at 2026-12-24T16:10:04Z

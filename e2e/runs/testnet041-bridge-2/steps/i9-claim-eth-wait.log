@@ -1,0 +1,4 @@
+## 2026-12-24T16:31:14Z claim-wait
+$ python3 -I $W/out/volume/bin/recheck.py wait https://testnet.lez.logos.co cab8653df195925ed1e7f891f009fde3445c974f43f18087996e8c569fcc520a 3600
+{"tx": "cab8653df195925ed1e7f891f009fde3445c974f43f18087996e8c569fcc520a", "block": 28879, "success": true, "fee": {"gas_exec": 556757, "gas_stor": 238481, "fee_base": 6361904, "tip": 0, "refund": 2631087}, "block_hash": "0xad46f41032d13bc958fd5441ec5ccc96704bacfe91ba28a658046d148830e838", "block_time_ms": 1798129895974, "bedrock": "Pending"}
+## exit 0 at 2026-12-24T16:32:40Z

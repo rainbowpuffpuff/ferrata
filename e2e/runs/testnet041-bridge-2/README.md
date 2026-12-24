@@ -1,7 +1,7 @@
 # testnet041-bridge-2: a second vault on Sepolia, on RISC Zero's verifier 3.2.0, for the bridge on LEZ's public testnet
 
-**Status, 24 December 2026: the vault is deployed and holds its first deposit. Its first round trip with the LEZ testnet is
-running; this record grows with it.**
+**Status, 24 December 2026: the vault is deployed; its first deposit is claimed and burned on LEZ. The way back runs: the checkpoint
+candidate is on Sepolia, and its wait ends on 25 December at 05:44:24Z.**
 
 RISC Zero's advisory of 15 December 2026 says that versions up to 3.1.0 accept forged proofs
 ([our note](../../../docs/security/risc0-advisory-2026-12-15/README.md)). A vault cannot change its verifier, so the vault of
@@ -26,8 +26,17 @@ RISC Zero's advisory of 15 December 2026 says that versions up to 3.1.0 accept f
    (`reads/check-verifier.txt`).
 4. A deposit of 0.001 ETH from our test depositor (block 12,403,506, leaf 0).
 
-Next: the deposit imported and claimed on LEZ, a private burn, one rule (A) checkpoint and the release on Sepolia, with proofs of
-RISC Zero 3.2.0.
+5. On LEZ, once its light client had a finalized header after the deposit (slot 11,866,112): `Init` pairs this vault with the bridge
+   program (block 28,861), `Register` adds ETH (28,862), `ImportRoot` brings the deposit root in (28,864). Their inputs and
+   receipts are in `lez/`.
+6. The deposit claimed privately, proven on this PC by LEZ's own wallet (block 28,879). It was the only deposit under its root, so its
+   amount alone links this claim to it, as our tool says before it sends (`steps/i9-claim-eth.log`).
+7. The same 0.001 ETH burned from the private account to a fresh Sepolia address. The first attempt stopped before proving anything:
+   the public Sepolia node was one block behind the block it had just named (`steps/b1-burn.log`); our tool now asks again by itself.
+   The second attempt was sent. LEZ reported it in block 28,897, then replaced its newest blocks, as it does before they are final:
+   the burn is in **block 28,899**.
+
+Next: the beacon, its `Echo` on LEZ, the finalisation and the release on Sepolia, with proofs of RISC Zero 3.2.0.
 
 ## Limits
 
@@ -41,8 +50,9 @@ RISC Zero 3.2.0.
 From public endpoints, with no key; nothing is sent:
 
 ```sh
-python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 --expect-delta 39660 --only vault,deposits
+python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 --expect-delta 39660
 bash vault/script/check-verifier.sh 0xD29857FbC05f5F928015219C3dD4E2CA1c485d89 https://rpc.sepolia.ethpandaops.io
 ```
 
-On 24 December 2026 at 15:14Z both checks of the first command passed, and the second printed `ok`.
+On 24 December 2026 at 20:23Z, 13 of the first command's 16 checks passed and none failed. Three were waiting: two for the way back, one
+for LEZ to mark the five blocks above final, which takes about eight hours. The second command printed `ok` at 15:14Z.

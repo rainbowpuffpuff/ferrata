@@ -1,0 +1,47 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "26",
+  "info": {
+    "block_hash": "0x9b8545b760be28f01564251a8bce39be903a7dab2e16d2bf6b2e1c5d5386bec5",
+    "config_id": "0x0dd80303e1699ad490531b5adeb1d58f643bb6acf72562453cddfe291d8a248f",
+    "eth_entry_hash": "0x898160360b5b4aab318e281b88c160e31bf1f284aba2a0c877c3033809b2ce30",
+    "eth_getProof": {
+      "address": "0xd29857fbc05f5f928015219c3dd4e2ca1c485d89",
+      "balance": "0x38f504e10a000",
+      "code_hash": "0x08dffe990c86c928ca067ab3599af9a371ee582ea9fe98c08bc8f60221b0f44d",
+      "nonce": "0x1",
+      "slots": [
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "value": "0xdd80303e1699ad490531b5adeb1d58f643bb6acf72562453cddfe291d8a248f"
+        },
+        {
+          "slot": "0x2f7d2fc425649f0a2184f57eb1355c97d45240e80cf9b2fa1972b849a0d0433c",
+          "value": "0x898160360b5b4aab318e281b88c160e31bf1f284aba2a0c877c3033809b2ce30"
+        },
+        {
+          "slot": "0x9aa0b42bfab58f5661a89501a520051162e6336036c5c42663bd4f8f1ac012ce",
+          "value": "0x53b5fd6bf634f5a4e8413d43afd3bdbb04499fd1a7c5ca1b20b61f926de49283"
+        },
+        {
+          "slot": "0x07dbb398239016a117a7e00064fdec5830d1a809cdc146e8228b3d0ed733d432",
+          "value": "0x0"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "0x1"
+        }
+      ],
+      "storage_hash": "0x32c757b780013716f2e088af0a09c60bf1a211a28234bdd475663dce14b5b960"
+    },
+    "eth_schedule0_at": 1798122456,
+    "record_slot": 11866112,
+    "register_only": false,
+    "vault": "0xd29857fbc05f5f928015219c3dd4e2ca1c485d89"
+  },
+  "payer": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+  "stage": "bridge-init"
+}

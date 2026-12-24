@@ -1,0 +1,14 @@
+{
+  "bytes": 6345,
+  "gas_limit": 3000000,
+  "hash": "dcaa480112b5009bdbc21a3f1059b9710791fb4773916bca2b06031aae17449b",
+  "label": "bridge Init: config 0x0dd80303 paired with the vault's slot 2 under header(5a4db249, 11866112)",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-24T16:04:44Z",
+  "signers": [
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "26"
+    }
+  ]
+}

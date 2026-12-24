@@ -1,0 +1,5 @@
+## 2026-12-24T16:07:38Z import-send-1
+$ d1 send --state $W/tmp/vault2/d1 --store $W/out/vault2/state/import --stage bridge-import
+[bridge-import] 00 bridge ImportRoot n=1: deposit root 0xabc346e8 under header(5a4db249, 11866112): "applied" in block 28864 (exec gas 448167, storage gas 6875, fee "3640336")
+stage bridge-import: every transaction applied in 141.7 s
+## exit 0 at 2026-12-24T16:10:01Z

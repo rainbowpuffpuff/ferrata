@@ -1,0 +1,4 @@
+## 2026-12-24T17:00:16Z burn-wait
+$ python3 -I $W/out/volume/bin/recheck.py wait https://testnet.lez.logos.co 7299cbee42412d71500f11aa998e7b3ccfa7c60f6e223c6f58c8c9043c129bd4 3600
+{"tx": "7299cbee42412d71500f11aa998e7b3ccfa7c60f6e223c6f58c8c9043c129bd4", "block": 28897, "success": true, "fee": {"gas_exec": 514852, "gas_stor": 237954, "fee_base": 6022448, "tip": 0, "refund": 4001984}, "block_hash": "0xc301859b28aabf6c7580d998150a35b41c3a784bfb6f028ef7e0b75791479c9b", "block_time_ms": 1798131761991, "bedrock": "Pending"}
+## exit 0 at 2026-12-24T17:02:45Z

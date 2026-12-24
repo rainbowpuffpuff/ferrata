@@ -1,0 +1,104 @@
+## 2026-12-24T16:10:04Z claim
+$ fer --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass claim --bridge-program $W/out/builder/programs/ferrata_bridge.bin --no-delay --no-gas-drop --leaf 0 --send --yes
+get_block_range 3073..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 3585..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 8705..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 9217..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 12289..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 12801..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 13057..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 13185..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 13185..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13217..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13296: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 13505..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13537..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14113..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 14177..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 14241..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14257..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 19345..20368: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 20369..20880: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 28561..28864: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 28561..28864: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 28561..28816: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 28689..28816: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 28753..28816: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 28785..28816: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+claim on LEZ (configuration 0x0dd80303e1699ad490531b5adeb1d58f643bb6acf72562453cddfe291d8a248f):
+  deposit      0.001 ETH (1000000000000000 base units, 18 decimals) to your private account /0, under root(cid, 1)
+  would send   ClaimPrivately, proven locally by LEZ's wallet (the witness stays in the proof) to the bridge program 0x2de1cc058aaf9c5c4383463284fb0e53d07fd9246803c6406bcb910e44eef531
+  nullifier N  0x23a61ebe18eb04dd93941dd4e36632579c4a50465dde04b944f0dbfcca2ae36d
+  anonymity    1 deposit of 0.001 ETH (1000000000000000 base units, 18 decimals) under root(cid, 1): the only one, so its amount alone links this claim to it; a later root with more deposits of the amount widens the set
+  relay fee    0.000002 ETH (2000000000000 base units, 18 decimals) minted here (paid with the deposit on Ethereum); the LEZ fee is paid inside the proof, by the private account that proves
+  delay        7 h after the deposit: from Ethereum block 12405606 (now 12403983), not reached
+what becomes public (Claim (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the nullifier N (fresh randomness); the denomination; which imported root was read; a public destination and its balance, if you chose one
+  stays private:      which deposit is claimed (no leaf index, no depositor); a private destination and its balance
+privacy of these choices: Elevated: a timing or fee-payer correlation
+  ok Private claim: proven without saying which deposit it spends (no leaf index, no depositor).
+  ok Private destination: the account and its balance stay private.
+  !  Claiming before your random delay ends: the claim's time narrows which deposits it could be.
+  ok The LEZ fee is paid inside the proof (or by a relayer): no public fee payment ties the claim to you.
+fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a relayer's gas drop avoids that (on by default when the network publishes a relayer; --gas-drop-inbox names one)
+public: private claim: N, the token, the denomination, the root read, the relayer, when (its block); not the deposit, the path, s, the private destination or a fee schedule range
+Syncing to block 26760. Blocks to sync: 100
+Synced to block 26760 in 13.894366637s
+Syncing to block 26860. Blocks to sync: 100
+Synced to block 26860 in 6.627201374s
+Syncing to block 26960. Blocks to sync: 100
+Synced to block 26960 in 4.921664502s
+Syncing to block 27060. Blocks to sync: 100
+Synced to block 27060 in 24.892909853s
+Syncing to block 27160. Blocks to sync: 100
+Synced to block 27160 in 3.493060078s
+Syncing to block 27260. Blocks to sync: 100
+Synced to block 27260 in 3.383032393s
+Syncing to block 27360. Blocks to sync: 100
+Synced to block 27360 in 4.183941552s
+Syncing to block 27460. Blocks to sync: 100
+Synced to block 27460 in 3.679150236s
+Syncing to block 27560. Blocks to sync: 100
+Synced to block 27560 in 4.128140208s
+Syncing to block 27660. Blocks to sync: 100
+Synced to block 27660 in 6.988922943s
+Syncing to block 27760. Blocks to sync: 100
+Synced to block 27760 in 3.437956621s
+Syncing to block 27860. Blocks to sync: 100
+Synced to block 27860 in 3.933572878s
+Syncing to block 27960. Blocks to sync: 100
+Synced to block 27960 in 3.88008607s
+Syncing to block 28060. Blocks to sync: 100
+Synced to block 28060 in 3.746966864s
+Syncing to block 28160. Blocks to sync: 100
+Synced to block 28160 in 5.510866492s
+Syncing to block 28260. Blocks to sync: 100
+Synced to block 28260 in 4.444091952s
+Syncing to block 28360. Blocks to sync: 100
+Synced to block 28360 in 7.361265339s
+Syncing to block 28460. Blocks to sync: 100
+Synced to block 28460 in 6.900697342s
+Syncing to block 28560. Blocks to sync: 100
+Synced to block 28560 in 3.436141404s
+Syncing to block 28660. Blocks to sync: 100
+Synced to block 28660 in 5.67352764s
+Syncing to block 28760. Blocks to sync: 100
+Synced to block 28760 in 4.211871071s
+Syncing to block 28860. Blocks to sync: 100
+LEZ wallet sync, 100 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 50
+Syncing to block 28810. Blocks to sync: 50
+LEZ wallet sync, 50 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 25
+Syncing to block 28785. Blocks to sync: 25
+Synced to block 28785 in 2.614108997s
+Syncing to block 28810. Blocks to sync: 25
+Synced to block 28810 in 2.194377779s
+Syncing to block 28835. Blocks to sync: 25
+Synced to block 28835 in 2.69984262s
+Syncing to block 28860. Blocks to sync: 25
+Synced to block 28860 in 1.172759802s
+Syncing to block 28864. Blocks to sync: 4
+Synced to block 28864 in 390.852361ms
+sent: cab8653df195925ed1e7f891f009fde3445c974f43f18087996e8c569fcc520a
+## exit 0 at 2026-12-24T16:31:14Z
