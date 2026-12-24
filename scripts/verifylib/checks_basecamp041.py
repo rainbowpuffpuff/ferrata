@@ -401,7 +401,7 @@ def basecamp041_logos_modules_only(ctx):
     told.stated("EVIDENCE row 364", _row(ctx, EVIDENCE_DOC, "| 364 | "), figures)
     told.stated(f"{OWN}/README.md", _read(ctx, f"{OWN}/README.md"), figures)
     for name in ("U.1", "U.2"):
-        told.stated(f"RFP-022 {name}", _row(ctx, STATUS_DOC, f"| {name} | ", "RFP-022"), ["row 364", "Pause", ", 364;"])
+        told.stated(f"RFP-022 {name}", _row(ctx, STATUS_DOC, f"| {name} | ", "RFP-022"), ["row 364", "Pause", ", 364"])
     told.close()
     blocks = [str(setcap["block"]), *(str(admin[n]["result"]["block"]) for n in ("freeze", "lift", "tick"))]
     return [f"{n}: {_short(tx)} in LEZ block {b}, {ms / 1000:,.0f} s" for n, tx, b, ms in lines] + [

@@ -119,6 +119,6 @@ def rulea_by_modules(ctx):
     figures += [f"{int(facts['releases'][0]['wei']):,} wei"]
     told.stated("EVIDENCE row 365", _row(ctx, EVIDENCE_DOC, "| 365 | "), figures)
     told.stated(f"{HERE}/README.md", _read(ctx, f"{HERE}/README.md"), figures)
-    told.stated("RFP-022 U.1", _row(ctx, STATUS_DOC, "| U.1 | ", "RFP-022"), ["row 365", ", 365;"])
+    told.stated("RFP-022 U.1", _row(ctx, STATUS_DOC, "| U.1 | ", "RFP-022"), ["row 365", ", 365"])
     fail_if(told.bad, "the two modules' run differs from the public run or from what is stated")
     return out + [f"both releases of that day paid under the new checkpoint: {figures[-1]} each"]
