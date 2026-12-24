@@ -250,6 +250,20 @@ def _site_manifest(ctx):
     raise Skipped(f"{len(fails)} file(s) could not be fetched from the host, twice: " + fails[0].strip()[:160])
 
 
+def _unanswered(path):
+    """What the host said to the probe's first five questions when it answered none of them: no connection, or HTTP
+    408, 429 or 5xx each time (its gateway, when the sequencer behind it is down). None when any answer was definite."""
+    methods = ("checkHealth", "getLastBlockId", "getFeeState", "getProgramIds", "getChannelId")
+    try:
+        said = [json.loads(path.read_text())[m] for m in methods]
+    except (OSError, ValueError, KeyError):
+        return None
+    def lost(answer):
+        code = answer.get("http_error", 0)
+        return "transport_error" in answer or code in (408, 429) or 500 <= code < 600
+    return f"{len(methods)} calls, the first answered by {said[0]}" if all(map(lost, said)) else None
+
+
 @check(id="day1-discover-online", family="lez-network", mode="online", evidence=(248,),
        title="The day-one kit's read-only probe of the test network: what the endpoint is",
        what="lez/testnet04/day1.sh discover: health, the head and fee state, the program ids the endpoint holds, "
@@ -262,9 +276,14 @@ def _day1_discover(ctx):
     # The state the probe writes goes to .scratch: the script's default is beside the repository.
     state = ctx.root / ".scratch" / "day1-discover"
     state.mkdir(parents=True, exist_ok=True)
+    (state / "discover.json").unlink(missing_ok=True)
     rc, out = _run(ctx, ["bash", "lez/testnet04/day1.sh", "discover", ctx.lez_url.rstrip("/") + "/rpc"],
                    env={"FERRATA_DAY1_STATE": str(state)})
     if rc != 0:
+        # The probe ends with 3 both for a network that is no v0.4 one and for one it could not read.
+        lost = _unanswered(state / "discover.json") if rc == 3 else None
+        if lost:
+            raise Skipped(f"the endpoint could not be read: {lost}")
         raise CheckFailed("\n".join([f"exit status {rc}"] + out[-10:]))
     try:
         d = json.loads((state / "discover.json").read_text())

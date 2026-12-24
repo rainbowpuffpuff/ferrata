@@ -1282,6 +1282,28 @@ class OnlineWrappers(unittest.TestCase):
         finally:
             rpc.close()
 
+    def test_day1_discover_when_the_sequencer_is_down(self):
+        """A gateway that answers every call with 503 could not be read: a skip. A definite refusal (403) is judged."""
+        for code, want in ((503, "SKIP"), (403, "FAIL")):
+            class Gateway(http.server.BaseHTTPRequestHandler):
+                def do_POST(self, code=code):
+                    self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                    self.send_response(code)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+
+                def log_message(self, *args):
+                    pass
+
+            host = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Gateway)
+            threading.Thread(target=host.serve_forever, daemon=True).start()
+            try:
+                r = run("day1-discover-online", ROOT, lez_url=f"http://127.0.0.1:{host.server_address[1]}")
+                self.assertEqual(r.status, want, "\n".join(r.lines))
+            finally:
+                host.shutdown()
+                host.server_close()
+
     def test_sourcify_rows_from_the_scripts_output(self):
         """What `sourcify.sh status` prints, one row per contract: the match word, or none when unreadable."""
         from verifylib import checks_online
