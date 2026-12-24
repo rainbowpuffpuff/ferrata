@@ -11,7 +11,7 @@ are long hex words, /status/programs.json and /faucet). Checks:
     milestone), sets #req-RFP-…, and Escape closes it, returning focus to the tile;
   - a deep link #req-RFP-021-F.12 opens its sheet on load; the sheet's previous/next buttons and arrow keys step;
   - "Show the full table" shows the table with its filters (?view=table) and "Back to the overview" returns;
-    ?status=waits opens the table filtered (on a phone too); #rfp-021-s-8 opens the table at that row;
+    ?status=part opens the table filtered (on a phone too); #rfp-021-s-8 opens the table at that row;
   - the legend highlights one status; without JavaScript the full table shows (assets/nojs.css) and the controls that
     need JavaScript (copy buttons, the filters, the faucet's form) stay hidden;
   - at 320, 375, 768, 1024, 1450 and 1920 px, light and dark, with the live readings in (one fact's statement a long
@@ -243,9 +243,12 @@ def main():
         pg2.wait_for_timeout(300)
         check(pg2.locator("#req-dialog").is_visible() and pg2.locator("#rq-title").inner_text() == "RFP-021 F.12",
               "the deep link #req-RFP-021-F.12 opens no sheet")
-        pg2.goto(base + "?status=waits", wait_until="load")
+        counts = json.loads((BUNDLE / "build.json").read_text())   # the bundle's own number of rows "in part"
+        part = sum(counts[k][rfp]["in part"] for k in ("hard", "soft") for rfp in counts[k])
+        check(part > 0, "no row is in part: filter by another status here")
+        pg2.goto(base + "?status=part", wait_until="load")
         pg2.wait_for_timeout(200)
-        check(pg2.locator("#req-count").inner_text() == "5 of 137 requirements", "?status=waits does not filter the table")
+        check(pg2.locator("#req-count").inner_text() == f"{part} of 137 requirements", "?status=part does not filter the table")
         pg2.goto(base + "#rfp-021-s-8", wait_until="load")
         pg2.wait_for_timeout(300)
         check(pg2.locator("#rfp-021-s-8").is_visible(), "#rfp-021-s-8 does not open the table at its row")
@@ -267,10 +270,10 @@ def main():
         mob.wait_for_timeout(300)
         sb = mob.locator("#req-dialog").bounding_box()
         check(sb and sb["width"] >= 380, "on a phone the sheet is not full width")
-        mob.goto(base + "?status=waits", wait_until="load")
+        mob.goto(base + "?status=part", wait_until="load")
         mob.wait_for_timeout(200)
         n = mob.locator("#req-table tbody tr:visible").count()
-        check(n == 5, f"on a phone ?status=waits shows {n} rows of the table, not 5")
+        check(n == part, f"on a phone ?status=part shows {n} rows of the table, not {part}")
 
         # A reviewer's four links, at the top of the hero at every width: in order, each one click to its target (the
         # requirements with their counts, docs/VERIFY.md on GitHub, the testers' page, the run records); without
@@ -341,7 +344,9 @@ def main():
         check(tp.locator("#step-bridge #step-private a[href*='/docs/VERIFY.md#5-']").count() == 1,
               "testers/: the private claim does not link docs/VERIFY.md's section 5")
         check(tp.locator("#report a.btn").get_attribute("href") == report, "testers/: the report link is not the tester-report form")
-        check(tp.locator("#safety").is_visible() and tp.locator(".t-alert").is_visible(), "testers/: the safety notes do not show")
+        alerts = tp.locator(".t-alert")   # the network's own state, and the recovery-phrase warning
+        check(tp.locator("#safety").is_visible() and alerts.count() == 2 and all(alerts.nth(i).is_visible() for i in range(2)),
+              "testers/: the network's notice or the safety notes do not show")
         for where in ("#agents", "#report"):
             check(tp.locator(f"{where} a[href='/AGENTS.md']").count() == 1 and tp.locator(f"{where} a[href='/agents/']").count() == 1,
                   f"testers/: {where} does not link /AGENTS.md and /agents/")
