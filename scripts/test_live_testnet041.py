@@ -176,6 +176,46 @@ class TestRecordedAnswers(unittest.TestCase):
         claims, burns = live.state["lez"]["claims"]["v"], live.state["lez"]["burns"]["v"]
         self.assertEqual([(c["token"], c["amount"], c["public"]) for c in claims], [(LIVE.ETH, 10 ** 16, False)])
         self.assertEqual([(b["token"], b["amount"]) for b in burns], [(LIVE.ETH, 10 ** 15)])
+        self.assertEqual(live.state["lez"]["others"]["v"], {})
+
+
+class TestAnotherVault(unittest.TestCase):
+    """One bridge program on LEZ serves every vault: this view counts the claims, burns and imports of its own
+    configuration only (24 December 2026: a second vault's claim made the first one's claims exceed its deposits)."""
+
+    def test_its_claims_and_burns_are_counted_apart(self):
+        live, _ = refreshed()
+        own, live.cid = live.cid.hex(), bytes(32)  # as if this view were of a vault that has none yet
+        live.classify({CLAIM_ACCOUNT: (22380, 0.0, "2f7790e6", "private"),
+                       BURN_ACCOUNT: (22443, 0.0, "89457105", "private")})
+        lez = live.state["lez"]
+        self.assertEqual((lez["claims"]["v"], lez["burns"]["v"]), ([], []))
+        self.assertEqual(lez["others"]["v"], {own: {"claim": 1, "burn": 1}})
+        m = model_of(live)
+        self.assertEqual(m["disagree"], [])
+        said = f"configuration 0x{own[:8]}…: 1 claim, 1 burn"
+        self.assertIn(f"not counted above: {said}  [read ", LIVE.render_text(m, live.ix))
+        self.assertIn(f"not counted here: {said}.", LIVE.render_fragment(m, live.ix))
+
+    def test_records_kept_without_their_configuration_are_read_again(self):
+        live = LIVE.Live(args(), LIVE.Net(transport=Replay(recorded())), LIVE.Index())
+        live.accounts = {CLAIM_ACCOUNT: {"role": "claim", "token": LIVE.ETH, "leaf_count": 0, "amount": 1}}
+        live.classify({CLAIM_ACCOUNT: (22380, 0.0, "2f7790e6", "private"),
+                       BURN_ACCOUNT: (22443, 0.0, "89457105", "private")})
+        self.assertEqual([c["amount"] for c in live.state["lez"]["claims"]["v"]], [10 ** 16])
+
+    def test_its_imports_are_not_this_vaults(self):
+        live = LIVE.Live(args(lez_from=1), LIVE.Net(transport=Replay(recorded())), LIVE.Index())
+        cids = {1: live.cid.hex(), 2: "0d" * 32}
+        live.summary = lambda bid, raw: {
+            "hash": bid, "prev": bid - 1, "hash_ok": True, "ts": 0.0, "final": False,
+            "txs": [{"hash": f"tx{bid}", "outcome": "applied", "kind": "ImportRoot", "instance": False, "bridge": True,
+                     "accounts": [], "config": cids[bid], "leaf_count": 20 * bid}]}
+        live.lez.scan = live.lez.forget_unfinal = lambda *a: None
+        live.lez.blocks = {1: b"1", 2: b"2"}
+        live.read_gates = lambda: None
+        live.scan(2, b"")
+        self.assertEqual(live.state["lez"]["imports"]["v"], [(1, 20, "tx1")])
 
 
 class TestChangedAnswers(unittest.TestCase):

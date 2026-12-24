@@ -311,15 +311,16 @@ def bridge_state(data: bytes) -> dict:
     if tag == 1:
         return {"role": "root"}
     if tag == 2:  # Nullifier { config_id, token, leaf_count, amount: u128 }
-        r.take(32)
+        config = r.take(32).hex()
         token = "0x" + r.take(20).hex()
-        return {"role": "claim", "token": token, "leaf_count": r.u64(), "amount": r.u128()}
+        return {"role": "claim", "config": config, "token": token, "leaf_count": r.u64(), "amount": r.u128()}
     if tag == 3:
         return {"role": "holder"}
     if tag == 4:  # Burn { config_id, note { r, memo, mac, token, amount: big-endian word, c_out } }
-        r.take(32 + 32 + 20 + 16)
+        config = r.take(32).hex()
+        r.take(32 + 20 + 16)
         token = "0x" + r.take(20).hex()
-        return {"role": "burn", "token": token, "amount": int.from_bytes(r.take(32), "big")}
+        return {"role": "burn", "config": config, "token": token, "amount": int.from_bytes(r.take(32), "big")}
     if tag == 5:  # Token { config_id, chain, vault, attestation, instance, entry, schedules, known_until, controls, gate }
         r.take(32)
         r.u64()
@@ -511,7 +512,7 @@ class Live:
                     last_update = (bid, s["ts"], t["hash"])
                 if t["bridge"]:
                     kinds[(t["kind"], t["outcome"])] = kinds.get((t["kind"], t["outcome"]), 0) + 1
-                    if t["kind"] == "ImportRoot" and t["outcome"] == "applied":
+                    if t["kind"] == "ImportRoot" and t["outcome"] == "applied" and t.get("config") == self.cid.hex():
                         imports.append((bid, t["leaf_count"], t["hash"]))
                     if t["outcome"] == "applied":
                         for a in t["accounts"]:
@@ -549,6 +550,7 @@ class Live:
                 if msg:
                     t["kind"] = MSG[msg[0]] if msg[0] < len(MSG) else f"variant {msg[0]}"
                     if t["kind"] == "ImportRoot" and len(msg) >= 81:
+                        t["config"] = bytes(msg[1:33]).hex()
                         t["leaf_count"] = int.from_bytes(msg[73:81], "little")
                 elif tx["kind"] == "PrivacyPreserving":
                     t["kind"] = "private"
@@ -560,8 +562,10 @@ class Live:
 
     def classify(self, seen: dict):
         """Each bridge account an applied transaction touched, by its role: a claim's nullifier record or a burn
-        record (each written once, so read once and kept), or the configuration, a token, a root, a holder."""
-        todo = [a for a in seen if a not in self.accounts]
+        record (each written once, so read once and kept), or the configuration, a token, a root, a holder. One bridge
+        program serves every vault: a claim or burn names its configuration, and another's is counted apart."""
+        todo = [a for a in seen if a not in self.accounts
+                or self.accounts[a]["role"] in ("claim", "burn") and "config" not in self.accounts[a]]
         url = self.a.lez
         for i in range(0, len(todo), 25):
             part = todo[i:i + 25]
@@ -577,10 +581,13 @@ class Live:
                     self.accounts[a] = {"role": role["role"]}
         if todo:
             self._save("accounts.json", self.accounts)
-        claims, burns = [], []
+        claims, burns, others = [], [], {}
         for a, (bid, ts, txh, kind) in seen.items():
             r = self.accounts.get(a, {})
-            if r.get("role") == "claim":
+            if r.get("role") in ("claim", "burn") and r["config"] != self.cid.hex():
+                n = others.setdefault(r["config"], {"claim": 0, "burn": 0})
+                n[r["role"]] += 1
+            elif r.get("role") == "claim":
                 claims.append({"block": bid, "ts": ts, "tx": txh, "token": r["token"], "amount": r["amount"],
                                "public": kind == "Claim"})
             elif r.get("role") == "burn":
@@ -589,6 +596,7 @@ class Live:
         key = lambda x: (x["block"], x["tx"])  # noqa: E731
         self.put("lez", "claims", fact(sorted(claims, key=key), via=host(url)))
         self.put("lez", "burns", fact(sorted(burns, key=key), via=host(url)))
+        self.put("lez", "others", fact(dict(sorted(others.items())), via=host(url)))
 
     def read_gates(self):
         url = self.a.lez
@@ -884,6 +892,8 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
         br[side] = got if got else rec(r_val, "e2e/runs/testnet041-bridge-1")
         if got and partial:
             br[side] = {**got, "note": f"only LEZ blocks from {s['lez_from']:,} (--lez-from)"}
+    if lz.get("others") and lz["others"]["v"]:
+        br["others"] = lz["others"]
     rel = sp.get("releases")
     br["releases"] = rel if rel else rec([r[1] for r in ix.r_releases], "e2e/runs/testnet041-return-1")
     if vault:
@@ -996,6 +1006,13 @@ def src_text(f: dict) -> str:
             + (", not read again since" if stale(f) else ""))
 
 
+def others_text(others: dict) -> str:
+    """The claims and burns of the bridge program's other configurations, one vault each: {configuration: {role: number}}."""
+    def n(k, word):
+        return f"{k} {word}" + ("" if k == 1 else "s")
+    return "; ".join(f"configuration 0x{c[:8]}…: {n(x['claim'], 'claim')}, {n(x['burn'], 'burn')}" for c, x in others.items())
+
+
 def amounts(model, items) -> str:
     pt = per_token(items, model["tokens"])
     if not pt:
@@ -1042,6 +1059,9 @@ def render_text(m: dict, ix: Index) -> str:
     if "imported" in B:
         out.append(f"   deposits imported on LEZ (the newest ImportRoot's leaf count): {B['imported']['v']}  "
                    f"[{src_text(B['imported'])}]")
+    if "others" in B:
+        out.append(f"   another vault's, on the same bridge program and not counted above: {others_text(B['others']['v'])}  "
+                   f"[{src_text(B['others'])}]")
     if "balances" in B:
         f = B["balances"]
         out.append("   the vault holds: " + "; ".join(
@@ -1209,6 +1229,10 @@ def render_fragment(m: dict, ix: Index) -> str:
                f"<code>ImportRoot</code>). {src_html(f)}</p>")
         if "leaves" in B:
             imp += f"<p>Deposits the vault counts (<code>nextLeafIndex</code>): {B['leaves']['v']}. {src_html(B['leaves'])}</p>"
+    oth = ""
+    if "others" in B:
+        oth = (f"<p>Another vault's, on the same bridge program and not counted here: {E(others_text(B['others']['v']))}. "
+               f"{src_html(B['others'])}</p>")
     out.append('<section aria-labelledby="h-br"><h2 id="h-br">2. The bridge</h2>'
                '<p class="design">Deposits and claims are listed apart, and so are burns and releases. Nothing public '
                "links a deposit to its claim, or a burn to its release: that is what the design is for. Only the "
@@ -1218,7 +1242,7 @@ def render_fragment(m: dict, ix: Index) -> str:
                + side_html(m, "Claims on LEZ", B["claims"], "lez")
                + '</div><div class="col"><h3>Back to Ethereum</h3>'
                + side_html(m, "Burns on LEZ", B["burns"], "lez")
-               + side_html(m, "Releases on Sepolia", B["releases"], "sepolia") + "</div></div></section>")
+               + side_html(m, "Releases on Sepolia", B["releases"], "sepolia") + "</div></div>" + oth + "</section>")
 
     # 3
     rows = []
