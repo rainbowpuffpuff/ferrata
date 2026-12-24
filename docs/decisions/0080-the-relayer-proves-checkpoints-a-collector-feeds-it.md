@@ -38,9 +38,9 @@ vault recorded in between. Both start from the same blocks, so the collector mus
 
 Option 5:
 
-1. **The relayer asks in files.** `needs-checkpoint.json` when the zone holds burns the vault has not counted;
-   `needs-finalization.json` when a candidate's wait is over, with the beacon's index and nonce. Each is removed when it
-   no longer holds.
+1. **The relayer asks in files** of its state directory (JSON): `needs-checkpoint` when the zone holds burns the vault
+   has not counted; `needs-finalization` when a candidate's wait is over, with the beacon's index and nonce. Each is
+   removed when it no longer holds.
 2. **The collector answers with a job.** `collector_start` runs a loop that looks for those files, reads what is new on
    the channel (from the operator's Logos Blockchain node) and in the zone (LEZ's JSON-RPC), checks each block against
    the hash its inscription names, builds the checkpoint program's input, runs the rule on it natively and writes a
@@ -70,7 +70,7 @@ Option 5:
 
 ## Sources
 
-- `cli/src/prover.rs` (`Program::load`, `MAX_FAILURES`), `cli/src/relayerd.rs` (`needs-finalization.json`,
+- `cli/src/prover.rs` (`Program::load`, `MAX_FAILURES`), `cli/src/relayerd.rs` (`finalization-needed`,
   `checkpoint-proving`), `cli/src/relayer.rs` (`CheckpointInput`)
 - `checkpoint/attestor/src/rule_a.rs` (the collector's reads and checks),
   `modules/ferrata_attestor_module/rust-lib/calls/src/collector.rs` (`collector_start`)

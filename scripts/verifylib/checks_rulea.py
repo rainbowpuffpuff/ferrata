@@ -73,9 +73,9 @@ def rulea_by_modules(ctx):
         events = [e["event"] for e in lines]
         asked = "checkpoint-needed" if name == "A" else "finalization-needed"
         done = [e for e in lines if e["event"] == "job-done" and e["result"].get("kind") == kind]
-        told.want(len(done) == 1 and [e for e in events if e in (asked, "checkpoint-proving", "job-done", "stop")][:3] ==
-                  [asked, "checkpoint-proving", "job-done"] and events[-1] == "stop" and "job-refused" not in events,
-                  f"{name}: the relayer's lines: {events}")
+        order = [events.index(e) if e in events else -1 for e in (asked, "checkpoint-proving", "job-done")]  # it asks every round
+        told.want(len(done) == 1 and -1 not in order and order == sorted(order) and events.count("checkpoint-proving") == 1
+                  and events[-1] == "stop" and "job-refused" not in events, f"{name}: the relayer's lines: {sorted(set(events))}")
         result = done[0]["result"] if done else {}
         told.same(f"{name}: what it proved", (done[0]["job"] if done else None, result.get("proven"), result.get("newState"), result.get("burnRoot")),
                   (job["job"], True, made["newState"], theirs["burnRoot"]))
