@@ -53,7 +53,7 @@ def _tampers() -> dict[str, tuple[str, str, str]]:
     cand, seal = _seal_byte(f"{RUN}/candidate-calldata.hex")
     final = _text(f"{RUN}/finalize-calldata.hex").strip()
     view = _text(f"{RUN}/view-A.log").splitlines()
-    new_seal = checks_rulea._call(Ctx(root=ROOT), f"{RUN}/finalize-calldata.hex", 1)[1]
+    new_seal = checks_rulea._call(Ctx(root=ROOT), f"{RUN}/finalize-calldata.hex", 1, 0)[1]
     public = _text(f"{FIRST}/final/seal.hex").strip()
     gas = f"{int(b['gasUsed']):,} gas"
     return {

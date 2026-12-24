@@ -35,11 +35,12 @@ VIEW_LINE = re.compile(r"^\d\d:\d\d:\d\dZ (start 127\.0\.0\.1:\d+: .*|node (/cha
                        r"|devnet zone\.applied: \d+ calls of the bridge, 0 refused, blocks \d+\.\.\d+)$")
 
 
-def _call(ctx, rel: str, before: int) -> tuple[list[bytes], bytes]:
-    """The words of a vault call's arguments and its seal (its last argument, `bytes`), `before` words ahead of the tuple."""
+def _call(ctx, rel: str, before: int, after: int) -> tuple[list[bytes], bytes]:
+    """The words of a vault call's arguments and its seal (its last argument, `bytes`): `before` words ahead of the tuple
+    (finalize's beacon), `after` words behind it (submitCandidate's prover)."""
     raw = bytes.fromhex(_read(ctx, rel).strip().removeprefix("0x"))[4:]
-    words = [raw[i:i + 32] for i in range(0, 32 * (before + WORDS + 1), 32)]
-    at = int.from_bytes(words[before + WORDS], "big")
+    words = [raw[i:i + 32] for i in range(0, 32 * (before + WORDS + after + 1), 32)]
+    at = int.from_bytes(words[-1], "big")
     return words, raw[at + 32:at + 32 + int.from_bytes(raw[at:at + 32], "big")]
 
 
@@ -57,7 +58,7 @@ def rulea_by_modules(ctx):
     told.same("the steps, all passed", [s[1] for s in steps], ["ok"] * STEPS)
     facts = _json(ctx, f"{RUN}/facts.json")
     out, figures = [], []
-    for name, public, part, before, kind in (("A", "cand", "candidate", 0, "candidate"), ("B", "final", "finalisation", 1, "finalized")):
+    for name, public, part, before, after, kind in (("A", "cand", "candidate", 0, 1, "candidate"), ("B", "final", "finalisation", 1, 0, "finalized")):
         theirs = _json(ctx, f"{FIRST}/{public}/checkpoint-a.json")
         status, ours = _json(ctx, f"{RUN}/collector-{name}.json"), facts[part]
         job, made = status["last_job"], _json(ctx, f"{RUN}/{'candidate' if name == 'A' else 'finalize'}-input.json")
@@ -86,9 +87,11 @@ def rulea_by_modules(ctx):
         receipt = _json(ctx, f"{RUN}/{stem}-receipt.json")
         told.same(f"{name}: the transaction", (receipt["status"], receipt["transactionHash"], receipt["to"].lower()),
                   ("0x1", result.get("tx"), facts["vault"].lower()))
-        words, seal = _call(ctx, f"{RUN}/{stem}-calldata.hex", before)
+        words, seal = _call(ctx, f"{RUN}/{stem}-calldata.hex", before, after)
         told.same(f"{name}: the checkpoint sent", (words[before + 2].hex(), words[before + 3].hex(), words[before + 4].hex(), words[before + 8].hex()),
                   tuple(made[k].removeprefix("0x") for k in ("parentState", "newState", "burnRoot", "echoNonce")))
+        if after:
+            told.same(f"{name}: the prover it names", words[WORDS][12:].hex(), made["prover"].lower().removeprefix("0x"))
         journal = bytes.fromhex(made["journal"].removeprefix("0x"))
         good, release, why = groth16.verify_seal(seal, bytes.fromhex(IMAGE), hashlib.sha256(journal).digest())
         told.want(good and release == "3.1.0", f"{name}: the seal does not verify for its journal: {why or release}")
@@ -101,7 +104,7 @@ def rulea_by_modules(ctx):
         what = "the public run's blocks, burns and signers" if name == "A" else "the public run's, byte for byte"
         out.append(f"{part}: input {job['inputSha256'][:10]}… ({job['inputBytes']:,} bytes, tip {job['tipId']:,}): {what}; proof "
                    f"{round(ours['proveSecs']):,} s, seal verified, {len(view)} requests, all reads")
-    told.same("the beacon the finalisation answers", int.from_bytes(_call(ctx, f"{RUN}/finalize-calldata.hex", 1)[0][0], "big"),
+    told.same("the beacon the finalisation answers", int.from_bytes(_call(ctx, f"{RUN}/finalize-calldata.hex", 1, 0)[0][0], "big"),
               facts["finalisation"]["beaconIndex"])
     # The releases: the public run's two, paid what the public vault paid.
     paid = [e["result"] for e in _lines(ctx, f"{RUN}/relayer-B.jsonl") if e["event"] == "job-done" and e["result"].get("kind") == "release"]
