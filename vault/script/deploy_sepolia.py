@@ -1,5 +1,5 @@
-"""One command for the owner: a new FerrataVault on Sepolia against RISC Zero's Groth16 verifier 3.1.0 (RISC Zero 3.1
-migration, phase 1, docs/design/risc0-3.1-migration.md), from a Modal container that holds the deployer key.
+"""One command for the owner: a new FerrataVault on Sepolia against RISC Zero's Groth16 verifier 3.2.0
+(docs/decisions/0070-risc-zero-3-2-verifier.md), from a Modal container that holds the deployer key.
 
     MODAL_PROFILE=<profile> modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0x... \
         --watchers 0x... --expect-vault 0x... --dry          # first: checks, then the whole deployment on a fork
@@ -12,15 +12,15 @@ mode-700 directory for the signing run (deleted after), never printed and never 
 environment; --dry and the preflight do not write the key anywhere. The container runs script/deploy.sh (one transaction
 per forge run, every signed transaction journaled before it leaves, scripts/pubnet.sh) with:
   - rule (B), gas rule eip8037 (Sepolia since Glamsterdam), capped defaults (script/DeployVault.s.sol);
-  - decision D1 (a) of the migration plan: our own RiscZeroGroth16Verifier 3.1.0 (risc0-ethereum v3.1.0, vault/lib.lock;
-    DeployVault refuses another one's code, VERSION() or SELECTOR()) behind RISC Zero's RiscZeroVerifierEmergencyStop,
-    its owner renounced before the token registrations; a freeze authority and one to three watchers that have keys;
-    no RISC Zero router;
+  - RISC Zero's own deployed RiscZeroGroth16Verifier 3.2.0 (0x1C41…d7d3; DeployVault refuses another one's code, VERSION()
+    or SELECTOR()) behind our own RiscZeroVerifierEmergencyStop, its owner renounced before the token registrations
+    (decision D1 (a) of docs/design/risc0-3.1-migration.md: nobody can stop the vault's exits); a freeze authority and
+    one to three watchers that have keys; no RISC Zero router;
   - FERRATA_EXPECT_VAULT = --expect-vault: the address the LEZ configuration names (its configId commits to it; P.json
     carries that configuration as `lezConfig`, and the tool refuses unless its hash is lezConfigId and it names
     Sepolia and --expect-vault: vault/script/params/sepolia-31.template.json). The
-    vault is the deployer's fourth creation from its current nonce N (verifier N, stop N+1, library N+2, vault N+3, test
-    token N+4); if anything else is sent from the deployer before the vault, its creation is refused, nothing sent.
+    vault is the deployer's third creation from its current nonce N (stop N, library N+1, vault N+2, test token N+3); if
+    anything else is sent from the deployer before the vault, its creation is refused, nothing sent.
 Every check and refusal is vault/script/deploy_core.py's (its docstring lists them; scripts/test_deploy_sepolia.py runs
 them, the signed path included, on a local anvil with a throwaway key). Explicit nonces: every sent transaction is held
 to the next nonce of its start. Idempotent: run it again after a stop and it continues from the record, which lives in

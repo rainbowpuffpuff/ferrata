@@ -19,6 +19,12 @@ name = "ferrata_rule_a"
 path = "src/bin/rule_a.rs"
 required-features = ["lez-0-4-0"]
 
+# A rule (A) input that starts from an older key set and follows the channel's key changes (src/key_changes.rs).
+[[bin]]
+name = "ferrata_key_changes"
+path = "src/bin/key_changes.rs"
+required-features = ["lez-0-4-0"]
+
 [dependencies]
 checkpoint-core = { path = "../crates/checkpoint-core", features = ["std", "bedrock-0-3-5"] }
 attestor-core = { path = "../crates/attestor-core" }

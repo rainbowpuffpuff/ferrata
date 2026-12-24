@@ -3,6 +3,7 @@
 
 - `scripts/release.sh commit`: "+dirty" for a modified tracked file and for an untracked one (cargo and the build box
   use both), not for an ignored one; FERRATA_COMMIT wins; "unknown" outside git, with nothing on stderr.
+- `scripts/guest-cargo.sh`: the cargo version a recorded guest build names, from PATH or rustup, or a refusal;
 - `scripts/reproduce-image-ids.sh build`: refuses an upstream LEZ tree that is missing, not a clone, or at another commit
   than v0.4.0-rc1's, before anything is built.
 - `scripts/release.sh build`: a corrupted cached native archive stops it before anything is built (run with a PATH
@@ -131,7 +132,8 @@ class ReproduceUpstream(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         t = self.t = self.tmp.name
         os.makedirs(os.path.join(t, "tree", "scripts"))
-        shutil.copy(os.path.join(HERE, "reproduce-image-ids.sh"), os.path.join(t, "tree", "scripts"))
+        for f in ("reproduce-image-ids.sh", "guest-cargo.sh"):
+            shutil.copy(os.path.join(HERE, f), os.path.join(t, "tree", "scripts"))
         os.makedirs(os.path.join(t, "risc0-home-lez"))
         self.path = minimal_path(t)
 
@@ -166,6 +168,53 @@ class ReproduceUpstream(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn(f"is at {git(u, 'rev-parse', 'HEAD')}, not {LEZ_COMMIT}", r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.t, "out", "logs", "lez-methods.log")))  # nothing was built
+
+
+class GuestCargo(unittest.TestCase):
+    """guest-cargo.sh: the cargo version a recorded guest build names, from PATH or from rustup, or a refusal."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.t = self.tmp.name
+        self.default("1.98.1")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def script(self, path, text):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("#!/bin/sh\n" + text)
+        os.chmod(path, 0o755)
+
+    def default(self, version):
+        self.script(os.path.join(self.t, "bin", "cargo"), f'echo "cargo {version} (0 2026-01-01)"\n')
+
+    def toolchain(self, version):
+        cargo = os.path.join(self.t, "toolchains", version, "bin", "cargo")
+        self.script(cargo, f'echo "cargo {version} (0 2026-01-01)"\n')
+        self.script(os.path.join(self.t, "bin", "rustup"),
+                    f'case "$1" in toolchain) echo "{version}-x86_64-unknown-linux-gnu" ;; which) echo "{cargo}" ;; esac\n')
+
+    def cargo(self, *wanted):
+        calls = "; ".join(f'guest_cargo {w} . || exit 1; cargo --version | cut -d" " -f2' for w in wanted)
+        return subprocess.run(["bash", "-uc", f". '{os.path.join(HERE, 'guest-cargo.sh')}'; {calls}"], cwd=self.t,
+                              capture_output=True, text=True,
+                              env={"PATH": os.path.join(self.t, "bin") + ":" + os.environ["PATH"], "HOME": self.t})
+
+    def test_the_default_is_the_recorded_version(self):
+        self.default("1.93.0")
+        self.assertEqual(self.cargo("1.93.0").stdout.split(), ["1.93.0"])
+
+    def test_rustup_has_the_recorded_version(self):
+        self.toolchain("1.93.0")
+        self.assertEqual(self.cargo("1.93.0", "1.98.1").stdout.split(), ["1.93.0", "1.98.1"])   # each call from the caller's PATH
+
+    def test_refused_without_it(self):
+        self.toolchain("1.94.0")                             # another version of rustup's is not taken for it
+        r = self.cargo("1.93.0")
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertIn("cargo 1.93.0's and this is cargo 1.98.1, which gives other ids: rustup toolchain install 1.93.0", r.stderr)
 
 
 class ReleaseBuildNative(unittest.TestCase):

@@ -98,7 +98,7 @@ for _tag in ("v0.4.0", "v0.4.1"):
         "paths": ("bench", "bridge", "checkpoint", "cli", "crates", "lez", "monitor", *BUILD_SCRIPTS,
                   "docs/image-ids.md", "idl/ferrata_attestation.idl.json"),
         "upstream": UPSTREAM,
-        "r0vm": ("3.0.5", "3.1.0"),
+        "r0vm": ("3.0.5", "3.1.0", "3.2.0"),
         "risc0": True,
         "node": None,
         "downloads": False,
@@ -111,7 +111,7 @@ ARTIFACTS["roundtrip-v0.4.0-rc1-build"] = {
     "paths": ("bench", "bridge", "checkpoint", "cli", "crates", "lez", *BUILD_SCRIPTS, "scripts/ci/sequencer-roundtrip.sh",
               "scripts/ci/sequencer-records.sh", "idl/ferrata_attestation.idl.json"),
     "upstream": UPSTREAM,
-    "r0vm": ("3.0.5", "3.1.0"),
+    "r0vm": ("3.0.5", "3.1.0", "3.2.0"),
     "risc0": True,
     "node": None,
     "downloads": False,  # its LEZ builds take the checked archives (fetch_native.py env; check-build)
@@ -125,7 +125,7 @@ for _tag in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
         "paths": ("bench", "bridge", "checkpoint", "crates", "lez", *BUILD_SCRIPTS, "scripts/ci/sequencer-attest.sh",
                   "scripts/ci/sequencer-records.sh"),
         "upstream": UPSTREAM,
-        "r0vm": ("3.0.5", "3.1.0"),
+        "r0vm": ("3.0.5", "3.1.0", "3.2.0"),
         "risc0": True,
         "node": None,
         "downloads": False,  # the checked archives (fetch_native.py env; check-build)

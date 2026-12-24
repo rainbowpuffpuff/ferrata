@@ -23,8 +23,11 @@
 #   FERRATA_VAULT_CONTRACT  FerrataVault (default; the release candidates' 17-word checkpoint programs) or
 #                       FerrataVaultV040 (LEZ v0.4.0's post-F-1 programs: 18-word journals naming the checkpoint-fee
 #                       recipient); vault/script/deploy_core.py sets it from the rule (B) program
-#   FERRATA_GROTH16_VERIFIER  an existing Groth16 verifier to put behind the stop instead of deploying one (it must be
-#                       RISC Zero's 3.1.0: VERSION() "3.1.0", SELECTOR() 0xe71e6620; DeployVault.s.sol refuses another)
+#   FERRATA_VERIFIER    3.2.0 (default): RISC Zero's own deployed Groth16 verifier behind our stop, held to its code hash,
+#                       nothing deployed for it (docs/decisions/0070-risc-zero-3-2-verifier.md); on a local chain (31337)
+#                       that does not hold it, 3.1.0 is deployed. 3.1.0: deploy that one, which accepts forged proofs
+#                       (GHSA-q269-jqj2-29mg): only to replay recorded 3.1.0 proofs on a fork
+#   FERRATA_GROTH16_VERIFIER  another address of one of those two verifiers (DeployVault.s.sol refuses any other code)
 #   FERRATA_EXPECT_VAULT  the vault address the LEZ configuration names (its configId commits to it): the vault's
 #                       creation is refused, nothing sent, unless the deployer's next nonce creates it there
 #   FERRATA_FREEZE_AUTHORITY, FERRATA_FEE_RECIPIENT, FERRATA_WATCHERS (comma-separated, at most 3), FERRATA_DELTA,

@@ -1,0 +1,4 @@
+{
+  "by": "laptop-checkpoint-110637f6",
+  "why": "the same three programs, same ids and binaries, built again at 110637f6 after the host build crates moved (risc0-build 3.0.8 and RISC Zero 3.2.0 in checkpoint/Cargo.lock, ADR 0070); the guests and their own lock files did not change"
+}

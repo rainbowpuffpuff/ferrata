@@ -28,7 +28,7 @@
 //! ferrata-e2e verify --receipt <bin> --image-id <0x…> --meta <file.json>
 //! ferrata-e2e p254 --receipt <succinct.bin> --image-id <0x…> --out-dir <dir>
 //!     first step of the Groth16 wrap: identity_p254 in r0vm, then <dir>/input.json for RISC Zero's
-//!     Groth16 prover image (`docker run --rm -v <dir>:/mnt risczero/risc0-groth16-prover:v2026-10-20.1`
+//!     Groth16 prover image (`docker run --rm -v <dir>:/mnt risczero/risc0-groth16-prover:v2026-12-01.1`
 //!     writes <dir>/proof.json)
 //! ferrata-e2e groth16 --receipt <succinct.bin> --image-id <0x…> --proof <proof.json> --out-dir <dir>
 //!     second step: the Groth16 receipt from proof.json, verified; writes receipt-groth16.bin,
@@ -544,6 +544,10 @@ impl Job {
             builder.write_slice(&u32::try_from(self.input.len())?.to_le_bytes());
         }
         builder.write_slice(self.input.as_slice());
+        // A smaller segment (19 instead of 20) halves the GPU memory a CUDA r0vm needs; the claim proven is the same.
+        if let Ok(p) = std::env::var("FERRATA_SEGMENT_PO2") {
+            builder.segment_limit_po2(p.parse()?);
+        }
         builder.build()
     }
 }

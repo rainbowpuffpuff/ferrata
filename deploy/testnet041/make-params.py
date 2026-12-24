@@ -83,7 +83,10 @@ def main() -> int:
         raise SystemExit("inputs.mode: this run's vault is rule (A)")
     i = Inputs(raw)
     s = raw["sepolia"]
-    nonce = int(s["deployerNonce"]) + 3
+    # The deployer's transactions before the vault: its own Groth16 verifier (none where the inputs name RISC Zero's
+    # deployed one, which vault/script/DeployVault.s.sol then uses), the emergency stop, the registry library.
+    first = int(s["deployerNonce"])
+    nonce = first + (2 if s.get("groth16Verifier") else 3)
     vault = subprocess.run([a.cast, "compute-address", s["deployer"], "--nonce", str(nonce)], capture_output=True,
                            text=True, check=True).stdout.split()[-1]
     ch = raw["channel"]
@@ -151,7 +154,9 @@ def main() -> int:
     params["tMin"] = int(ch["configurationThreshold"])
     params["postingTimeframe"] = int(ch["postingTimeframe"])
     params["_placeholders"] = i.placeholders
-    params["_vault"] = {"address": vault, "deployer": s["deployer"], "nonce": nonce}
+    params["_vault"] = {"address": vault, "deployer": s["deployer"], "nonce": nonce, "firstNonce": first}
+    if s.get("groth16Verifier"):
+        params["_vault"]["groth16Verifier"] = s["groth16Verifier"]
     sys.path.insert(0, os.path.join(ROOT, "vault", "script"))
     import deploy_core  # noqa: E402  (the owner's deploy tool's configId)
     if deploy_core.config_id(params["lezConfig"]).lower() != params["lezConfigId"].lower():

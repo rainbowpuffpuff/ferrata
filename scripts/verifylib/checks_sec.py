@@ -1,15 +1,17 @@
 """Checks of the internal security review of 27 November 2026 (docs/security/internal-review-2026-11-27.md), offline.
 
-`r8-risc0-selectors` re-derives the selector of RISC Zero's Groth16 verifier, releases 3.0.0 and 3.1.0, from the
+`r8-risc0-selectors` re-derives the selector of RISC Zero's Groth16 verifier, releases 3.0.0, 3.1.0 and 3.2.0, from the
 verifying key and control ids the pure-Python verifier (verifylib/groth16.py) uses: the selector is the first four
 bytes of the digest of `Groth16ReceiptVerifierParameters` (control root, BN254 control id, verifying-key digest), as
 risc0-ethereum's `RiscZeroGroth16Verifier` constructor computes it. A selector that comes out right ties every one of
-those numbers to the verifier the vault deploys (its `SELECTOR()` is checked on the contract by
-vault/test/Verifier31.t.sol and by the deployment script). Where vault/lib holds risc0-ethereum v3.1.0, the constants
+those numbers to the verifier the vault uses (its `SELECTOR()` is checked on the contract by vault/test/Verifier31.t.sol,
+vault/test/Verifier32.t.sol and the deployment script). Where vault/lib holds risc0-ethereum v3.1.0, the constants
 of its ControlID.sol and Groth16Verifier.sol are compared with the copied ones too.
 
-`r8-phase-split` reads the committed Cargo lockfiles: every workspace that makes a proof the vault takes (phase 1 of
-docs/design/risc0-3.1-migration.md) locks risc0-zkvm 3.1.0, risc0-groth16 3.0.6 and risc0-circuit-recursion 4.1.0;
+`r8-phase-split` reads the committed Cargo lockfiles: every host that makes a proof the vault takes locks risc0-zkvm
+3.2.0, risc0-groth16 3.0.7 and risc0-circuit-recursion 4.2.0, the first release without a known forgery
+(GHSA-q269-jqj2-29mg, docs/decisions/0070-risc-zero-3-2-verifier.md); the guests' own workspaces stay on 3.1.0, 3.0.6
+and 4.1.0 (phase 1 of docs/design/risc0-3.1-migration.md), so that their image ids stay;
 the LEZ-linked workspaces (phase 2, our port to LEZ v0.4.0 on risc0 3.1, not started) are listed with what they lock, and RFP-022
 R.8's row must say what they lock, in its phrase "LEZ verifies private transactions with risc0-zkvm X" (a row that
 still says 3.0.5 after LEZ moved, or the reverse, fails).
@@ -28,10 +30,14 @@ MIGRATION = "docs/design/risc0-3.1-migration.md"
 STATUS = "docs/requirements-status.md"
 RISC0_SRC = "vault/lib/risc0-ethereum/contracts/src/groth16"
 
-# Phase 1 (docs/design/risc0-3.1-migration.md, "Phase 1: Ethereum side"): the guests and hosts that make the proofs
-# the vault verifies. Each must lock exactly these versions.
-PHASE1 = ("bridge/Cargo.lock", "bridge/guests/Cargo.lock", "checkpoint/Cargo.lock", "checkpoint/guests/Cargo.lock",
-          "checkpoint/guests-plain/Cargo.lock", "checkpoint/guests-0-3-5/Cargo.lock", "gpu-prover/prover/Cargo.lock")
+# The hosts that make the proofs the vault verifies: RISC Zero 3.2.0 (docs/decisions/0070-risc-zero-3-2-verifier.md). A
+# proof's soundness is the host's and the verifier's version, not the guest's.
+HOSTS = ("bridge/Cargo.lock", "checkpoint/Cargo.lock", "gpu-prover/prover/Cargo.lock")
+HOST_VERSIONS = {"risc0-zkvm": "3.2.0", "risc0-groth16": "3.0.7", "risc0-circuit-recursion": "4.2.0"}
+# Phase 1 (docs/design/risc0-3.1-migration.md, "Phase 1: Ethereum side"): those hosts' guests. Each must lock exactly
+# these versions: a guest's image id depends on the crates it is built from.
+PHASE1 = ("bridge/guests/Cargo.lock", "checkpoint/guests/Cargo.lock", "checkpoint/guests-plain/Cargo.lock",
+          "checkpoint/guests-0-3-5/Cargo.lock")
 PHASE1_VERSIONS = {"risc0-zkvm": "3.1.0", "risc0-groth16": "3.0.6", "risc0-circuit-recursion": "4.1.0"}
 # Phase 2 (LEZ-linked: LEZ's own state machine, our LEZ programs, the CLI and the Logos modules, which link LEZ's
 # wallet): they lock LEZ's risc0 until our port to LEZ v0.4.0 (risc0 3.1). The first one decides what R.8's row must say.
@@ -118,17 +124,18 @@ def _expected_constants(p: dict) -> dict:
 
 @check(id="r8-risc0-selectors", family="hash", mode="offline", tier="quick", rows=("RFP-022 R.8",),
        evidence=(231, 232, 288),
-       title="RISC Zero's Groth16 selectors re-derived from the verifying keys and control ids (3.0.0 and 3.1.0)",
+       title="RISC Zero's Groth16 selectors re-derived from the verifying keys and control ids (3.0.0, 3.1.0 and 3.2.0)",
        what="each release's selector, computed as RiscZeroGroth16Verifier's constructor computes it (the digest of the "
             "control root, the BN254 control id and the verifying key's digest), and, where vault/lib holds "
             "risc0-ethereum v3.1.0, every constant of its ControlID.sol and Groth16Verifier.sol",
-       against="the selectors 0x73c457ba (3.0.0) and 0xe71e6620 (3.1.0) that verifylib/groth16.py, "
-               "vault/test/Verifier31.t.sol and the deployment script use; vault/lib.lock's risc0-ethereum@v3.1.0",
+       against="the selectors 0x73c457ba (3.0.0), 0xe71e6620 (3.1.0) and 0x2f34b762 (3.2.0) that verifylib/groth16.py, "
+               "vault/test/Verifier31.t.sol, Verifier32.t.sol and the deployment script use; vault/lib.lock's "
+               "risc0-ethereum@v3.1.0",
        inputs=("scripts/verifylib/groth16.py", LOCK, MIGRATION))
 def r8_selectors(ctx):
     problems, lines = [], []
     groth16 = _groth16(ctx.root)
-    for release, want in (("3.0.0", "73c457ba"), ("3.1.0", "e71e6620")):
+    for release, want in (("3.0.0", "73c457ba"), ("3.1.0", "e71e6620"), ("3.2.0", "2f34b762")):
         p = groth16.PARAMS[release]
         got = selector(p)
         if p["selector"] != want:
@@ -175,25 +182,26 @@ def _row_text(text: str, rfp: str, row: str) -> str:
 
 @check(id="r8-phase-split", family="hash", mode="offline", tier="quick", rows=("RFP-022 R.8",),
        evidence=(231, 288),
-       title="RISC Zero 3.1 phase 1 complete in every Ethereum-side prover; what phase 2 leaves, as R.8's row says",
+       title="RISC Zero 3.2.0 in every Ethereum-side prover, 3.1 in its guests; what phase 2 leaves, as R.8's row says",
        what="risc0-zkvm, risc0-groth16 and risc0-circuit-recursion in the lockfiles of every workspace that makes a "
             "proof the vault takes, and risc0-zkvm in the LEZ-linked ones",
-       against="3.1.0, 3.0.6 and 4.1.0 (docs/design/risc0-3.1-migration.md, phase 1); RFP-022 R.8's reason, which must "
+       against="3.2.0, 3.0.7 and 4.2.0 in the hosts (ADR 0070), 3.1.0, 3.0.6 and 4.1.0 in their guests "
+               "(docs/design/risc0-3.1-migration.md, phase 1); RFP-022 R.8's reason, which must "
                "name the version the LEZ-linked workspaces lock",
-       inputs=PHASE1 + PHASE2 + (MIGRATION, STATUS))
+       inputs=HOSTS + PHASE1 + PHASE2 + (MIGRATION, STATUS))
 def r8_phase_split(ctx):
     problems, lines = [], []
-    for rel in PHASE1:
-        text = ctx.path(rel).read_text()
-        got = {name: _locked(text, name) for name in PHASE1_VERSIONS}
-        off = {n: v for n, v in got.items() if v != [PHASE1_VERSIONS[n]]}
-        if off:
-            have = ", ".join(n + " " + (",".join(v) or "absent") for n, v in off.items())
-            want = ", ".join(n + " " + v for n, v in PHASE1_VERSIONS.items())
-            problems.append(f"{rel}: {have}; phase 1 wants {want}")
-    if not problems:
-        lines.append(f"phase 1: {len(PHASE1)} Ethereum-side lockfiles lock risc0-zkvm 3.1.0, risc0-groth16 3.0.6, "
-                     "risc0-circuit-recursion 4.1.0")
+    for kind, files, versions in (("hosts", HOSTS, HOST_VERSIONS), ("guests", PHASE1, PHASE1_VERSIONS)):
+        want, bad = ", ".join(n + " " + v for n, v in versions.items()), len(problems)
+        for rel in files:
+            text = ctx.path(rel).read_text()
+            got = {name: _locked(text, name) for name in versions}
+            off = {n: v for n, v in got.items() if v != [versions[n]]}
+            if off:
+                have = ", ".join(n + " " + (",".join(v) or "absent") for n, v in off.items())
+                problems.append(f"{rel}: {have}; the Ethereum side's {kind} want {want}")
+        if len(problems) == bad:
+            lines.append(f"Ethereum side, {kind}: {len(files)} lockfiles lock {want}")
     lez = {}
     for rel in PHASE2:
         v = _locked(ctx.path(rel).read_text(), "risc0-zkvm")

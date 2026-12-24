@@ -114,7 +114,7 @@ forge build --skip test --skip script > "$logs/forge-build.txt" 2>&1 || { tail -
 [ -s out/FerrataVaultV040.sol/FerrataVaultV040.json ] || die "no FerrataVaultV040 artifact after forge build"
 rm -f "deployments/$name-fork.json"
 s=$(date +%s)
-py script/fork_deploy.py --params "$logs/params.json" --freeze-authority "$freeze" --watchers "$watcher" \
+py script/fork_deploy.py --verifier 3.1.0 --params "$logs/params.json" --freeze-authority "$freeze" --watchers "$watcher" \
   --expect-vault "$vault_expected" --deployer "$deployer" --rpc "$fork_url" --port "$port" --name "$name" \
   --logs "$logs/deploy-logs" --record "deployments/$name-fork.json" --pid-file "$pidfile" \
   --fund-wei 1000000000000000000000 2>&1 | sed "s#$fork_url#<rpc>#g" > "$logs/deploy.txt" ||

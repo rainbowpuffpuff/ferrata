@@ -250,7 +250,7 @@ class ValidatedProgramsTest(unittest.TestCase):
 
 def offline_run(tmp: pathlib.Path, params: dict, vault: str, deployer: str) -> "core.Run":
     """A Run whose `cast` is a stand-in answering what check() asks (Sepolia's chain id, a fresh deployer with nonce 0
-    whose fourth contract lands at `vault`): check() runs offline, and nothing is sent."""
+    whose third contract lands at `vault`): check() runs offline, and nothing is sent."""
     run = core.Run({"params": params, "freeze_authority": "0x" + "11" * 20, "watchers": "0x" + "22" * 20,
                     "expect_vault": vault, "name": "validated-params", "delta": 0}, "http://127.0.0.1:0", deployer,
                    ("{}", "pw"), vault_dir=str(tmp), logs_root=str(tmp / "logs"), deployer=deployer)
@@ -262,7 +262,7 @@ def offline_run(tmp: pathlib.Path, params: dict, vault: str, deployer: str) -> "
             return answers[command]
         if command == "compute-address":
             nonce = int(args[-1])
-            return vault if nonce == 3 else "0x" + f"{nonce + 100:040x}"
+            return vault if nonce == 2 else "0x" + f"{nonce + 100:040x}"
         raise AssertionError(f"unexpected check cast call: {args}")
 
     run.cast = check_cast
@@ -321,7 +321,7 @@ class ValidatedParameterSetTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.deployer = "0x" + "33" * 20
         self.vault = "0x" + "44" * 20
-        self.verifier = "0x" + "55" * 20
+        self.verifier = core.RISC0_VERIFIER_3_2_0
         self.stop = "0x" + "66" * 20
 
     def checked_run(self) -> "core.Run":
@@ -344,11 +344,21 @@ class ValidatedParameterSetTest(unittest.TestCase):
 
     def test_the_roles_validated_beside_the_parameters_are_frozen_too(self):
         for change in (lambda r: setattr(r, "freeze", "0x" + "77" * 20), lambda r: r.watchers.append("0x" + "88" * 20),
-                       lambda r: setattr(r, "delta", 99_999), lambda r: setattr(r, "expect", "0x" + "99" * 20)):
+                       lambda r: setattr(r, "delta", 99_999), lambda r: setattr(r, "expect", "0x" + "99" * 20),
+                       lambda r: setattr(r, "verifier", "3.1.0")):
             run = self.checked_run()
             change(run)
             with self.assertRaisesRegex(core.Stop, "changed after validation"):
                 run.forge_params()
+
+    def test_verifier_3_1_0_is_never_sent(self):
+        """GHSA-q269-jqj2-29mg: 3.1.0 accepts forged proofs. A rehearsal may name it; a deployment may not."""
+        run = self.checked_run()
+        self.assertEqual(run.verifier, "3.2.0")
+        run.verifier = "3.1.0"
+        with mock.patch.object(core.subprocess, "run", side_effect=AssertionError("something ran")):
+            with self.assertRaisesRegex(core.Stop, "accepts forged proofs"):
+                run.attempt(False, "deployment")
 
     def test_attempt_refuses_parameters_changed_after_check_before_running_the_shell(self):
         run = self.checked_run()
@@ -385,7 +395,7 @@ class ValidatedParameterSetTest(unittest.TestCase):
             self.assertEqual(args[0], "call")
             address, sig = args[1:3]
             answers = {
-                "VERSION()(string)": '"3.1.0"', "SELECTOR()(bytes4)": "0xe71e6620", "owner()(address)": ZERO,
+                "VERSION()(string)": '"3.2.0"', "SELECTOR()(bytes4)": "0x2f34b762", "owner()(address)": ZERO,
                 "paused()(bool)": "false", "checkpointImageId()(bytes32)": params["checkpointImageIdB"],
                 "releaseImageId()(bytes32)": params["releaseImageId"],
                 "lezConfigId()(bytes32)": params["lezConfigId"],
@@ -444,6 +454,10 @@ class DeployToolTest(unittest.TestCase):
             raise unittest.SkipTest("vault is not built (cd vault && forge build)")
         cls.tmp = tempfile.mkdtemp(prefix="test-deploy-")
         cls.chain = Anvil(PORT, 11155111)
+        # RISC Zero's own verifier 3.2.0 where Sepolia holds it, by its deployed code (vault/test/Verifier32.t.sol's)
+        v32 = json.loads((VAULT / "test/real/fixtures/risc0-verifier-3.2.0.json").read_text())
+        assert v32["address"] == core.RISC0_VERIFIER_3_2_0
+        sh("cast", "rpc", "--rpc-url", RPC, "anvil_setCode", v32["address"], v32["runtime"])
         cls.keys = {k: cls.new_key(k) for k in ("main", "poor", "resume", "env")}
         for k in ("main", "resume", "env"):
             sh("cast", "rpc", "--rpc-url", RPC, "anvil_setBalance", cls.keys[k][0], hex(100 * 10**18))
@@ -473,7 +487,7 @@ class DeployToolTest(unittest.TestCase):
     def nonce(self, who: str) -> int:
         return int(sh("cast", "nonce", "--rpc-url", RPC, who))
 
-    def predicted(self, who: str, k: int = 3) -> str:
+    def predicted(self, who: str, k: int = 2) -> str:
         return sh("cast", "compute-address", who, "--nonce", str(self.nonce(who) + k)).split()[-1]
 
     def run_tool(self, who: str, dry: bool, name: str, **kw) -> list[str]:
@@ -603,10 +617,10 @@ class DeployToolTest(unittest.TestCase):
         self.assertIn("deployment: 9 of 9 checks hold", text)
         self.assertIn("script/sourcify.sh", text)  # the verification list, printed to the end
         steps = [line.split()[1] for line in out if line.strip().startswith("FERRATA_SENT")]
-        self.assertEqual(len(steps), 16, "eight on the preflight's fork, eight on the chain")
-        self.assertEqual(steps[-8:], ["groth16Verifier", "emergencyStop", "registry", "vault", "token", "renounceStopOwner",
+        self.assertEqual(len(steps), 14, "seven on the preflight's fork, seven on the chain")
+        self.assertEqual(steps[-7:], ["emergencyStop", "registry", "vault", "token", "renounceStopOwner",
                                       "registerETH", "registerToken"], "the stop renounced before any registration")
-        self.assertEqual(self.nonce(frm), n0 + 8)
+        self.assertEqual(self.nonce(frm), n0 + 7)
         self.assertNotEqual(sh("cast", "code", "--rpc-url", RPC, vault), "0x")
         rec = json.loads((VAULT / "deployments" / "fork-test-main.json").read_text())
         self.assertEqual(json.loads(pathlib.Path(self.state, "fork-test-main.json").read_text()), rec, "copied to the Volume")
@@ -619,20 +633,20 @@ class DeployToolTest(unittest.TestCase):
         self.chain.mine()
         out = self.run_tool("main", False, "fork-test-main", watchers=f"{self.W},{self.W2}", expect_vault=vault)
         self.assertIn("deployment: complete in", "\n".join(out))
-        self.assertEqual(self.nonce(frm), n0 + 8)
+        self.assertEqual(self.nonce(frm), n0 + 7)
         # The container's copy lost (a new container): restored from the Volume, nothing sent.
         (VAULT / "deployments" / "fork-test-main.json").unlink()
         self.chain.mine()
         out = self.run_tool("main", False, "fork-test-main", watchers=f"{self.W},{self.W2}", expect_vault=vault)
         self.assertIn("resuming the record fork-test-main: last step done, complete True", "\n".join(out))
-        self.assertEqual(self.nonce(frm), n0 + 8)
+        self.assertEqual(self.nonce(frm), n0 + 7)
         # The record lost everywhere: refused, nothing sent (a second vault would land elsewhere).
         (VAULT / "deployments" / "fork-test-main.json").unlink()
         pathlib.Path(self.state, "fork-test-main.json").unlink()
         with self.assertRaises(core.Stop) as ctx:
             self.run_tool("main", False, "fork-test-main", expect_vault=vault)
         self.assertIn("already at --expect-vault", str(ctx.exception))
-        self.assertEqual(self.nonce(frm), n0 + 8)
+        self.assertEqual(self.nonce(frm), n0 + 7)
 
     # ---- a stop part way (deploy.sh run directly with a gas cap under the library's estimate), then the tool resumes --
     def test_05_resume_after_a_stop(self):
@@ -651,20 +665,20 @@ class DeployToolTest(unittest.TestCase):
                    FERRATA_TX_GAS_CAP="2000000")
         p = subprocess.run(["bash", "script/deploy.sh"], cwd=VAULT, env=env, capture_output=True, text=True)
         self.assertNotEqual(p.returncode, 0, "stopped by the gas cap")
-        self.assertEqual(self.nonce(frm), n0 + 2, "the verifier and the stop sent, then the refusal")
+        self.assertEqual(self.nonce(frm), n0 + 1, "the stop sent, then the refusal")
         self.chain.mine()
         out = self.run_tool("resume", False, "fork-test-resume", expect_vault=vault)
         text = "\n".join(out)
         self.assertIn("resuming the record fork-test-resume: last step emergencyStop", text)
         self.assertIn("deployment: 9 of 9 checks hold", text)
-        self.assertEqual(self.nonce(frm), n0 + 8)
+        self.assertEqual(self.nonce(frm), n0 + 7)
         self.assertNotEqual(sh("cast", "code", "--rpc-url", RPC, vault), "0x")
 
     # ---- an inherited environment changes nothing (deploy.sh's environment is an allow-list) -----------------------
     def test_06_inherited_environment_is_ignored(self):
         frm = self.keys["env"][0]
         planted = {"FERRATA_UNCAPPED": "1", "FERRATA_GROTH16_VERIFIER": label("test: planted verifier"),
-                   "FERRATA_RELEASE_DELAY": "1", "PUBNET_SEPOLIA_RPC": "https://example.invalid"}
+                   "FERRATA_RELEASE_DELAY": "1", "FERRATA_VERIFIER": "3.1.0", "PUBNET_SEPOLIA_RPC": "https://example.invalid"}
         os.environ.update(planted)
         try:
             out = self.run_tool("env", True, "fork-test-env")
@@ -672,9 +686,8 @@ class DeployToolTest(unittest.TestCase):
             for k in planted:
                 os.environ.pop(k, None)
         text = "\n".join(out)
-        self.assertIn("--dry: 9 of 9 checks hold", text)  # capped, our own verifier 3.1.0
-        self.assertIn(f"groth16Verifier  {sh('cast', 'compute-address', frm, '--nonce', str(self.nonce(frm))).split()[-1]}",
-                      text)
+        self.assertIn("--dry: 9 of 9 checks hold", text)  # capped, RISC Zero's own verifier 3.2.0
+        self.assertIn(f"groth16Verifier  {core.RISC0_VERIFIER_3_2_0}", text)
 
     # ---- LEZ v0.4.0's programs: vault/script/params/sepolia-v040.template.json's ids deploy (--dry) and read back -----
     def test_07_lez040_programs(self):

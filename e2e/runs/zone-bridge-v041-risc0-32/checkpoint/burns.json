@@ -1,0 +1,48 @@
+{
+  "burn_count": 2,
+  "burn_root": "0xca03a4eb6709c5fb355c4884d55e79157c2bfd915705e2e6499c093024a333cc",
+  "burns": [
+    {
+      "amount": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+      "block": 134,
+      "burn_index": 0,
+      "c_out": "0xde3b96917adef30a1c47aca9351c4834c7d967b44b5bdb48835883a01b37f30a",
+      "leaf": "0x857b3166be75b5de56fbdd0679e43775e9906f08affa465c33ec3d8924daa4e8",
+      "mac": "0x515b38332ae25462528fd0f3e1930dbf",
+      "memo": "0x73907cabea28b28f732bd12681c66286bd06d780",
+      "origin": "PublicRoot",
+      "r": "0xac9402322e347f771779447f88daf84d199a1160aa7f349271154c71ce0a32e1",
+      "token": "0x0000000000000000000000000000000000000000",
+      "tx": 0
+    },
+    {
+      "amount": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+      "block": 173,
+      "burn_index": 1,
+      "c_out": "0x72afb0fe5e576797462430dfc7c4dd1eb2782cd21ad7f6ca262157cdf036c56f",
+      "leaf": "0xe042b9ce4a1cc3648d9f9bfe45084f0053aec74f1346e5b0f44e5e8c823d1e8e",
+      "mac": "0xfa8e6d29f311794ce04fe67d611df593",
+      "memo": "0xe13991b949a9486bad4e1f472c61ea677b916347",
+      "origin": "PrivateToPublic",
+      "r": "0x242c5efdb81a658c39934257bb3874d5538b28912185fa84a68647edbf7e81aa",
+      "token": "0x0000000000000000000000000000000000000000",
+      "tx": 0
+    }
+  ],
+  "config_id": "0xe57afcb0e7e9bd8adc870ec161c8b35f577351bbdb0518ff2532fc0275bb2ef1",
+  "imports": [
+    {
+      "block": 44,
+      "leaf_count": 1,
+      "tx": 0
+    },
+    {
+      "block": 56,
+      "leaf_count": 2,
+      "tx": 0
+    }
+  ],
+  "parent_tip": 27,
+  "sunset": false,
+  "tip": 173
+}

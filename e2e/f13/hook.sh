@@ -175,9 +175,12 @@ ok "attestation program $(jq -r .attestation.imageId "$SA" | cut -c1-12)… and 
 
 # ---- the vault on the fork -----------------------------------------------------------------------------------------
 begin "vault deployed on the fork"
-# DeployVault deploys RISC Zero's Groth16 verifier first, then the stop, the library and the vault: the fourth creation.
-N="$(cast nonce "$DEPLOYER" --rpc-url "$RPC")"
-VAULT="$(cast compute-address "$DEPLOYER" --nonce $(( N + 3 )) | awk '{print $NF}')"
+# RISC Zero's Groth16 verifier 3.2.0 is on Sepolia, so on its fork; DeployVault creates the stop, the library and the
+# vault: the third creation (vault/script/local-verifier.sh).
+. "$REPO/vault/script/local-verifier.sh"
+risc0_verifier_on_anvil "$RPC" || die "RISC Zero's verifier 3.2.0 on the fork"
+N="$(ferrata_vault_nonce "$RPC" "$DEPLOYER")" || die "the vault's nonce"
+VAULT="$(cast compute-address "$DEPLOYER" --nonce "$N" | awk '{print $NF}')"
 "$B/crown-driver" config-id --identity "$SA" --vault "$VAULT" > "$W/config.json" 2>"$W/config.err" || { cat "$W/config.err"; die "crown-driver config-id"; }
 CID="$(jq -r .configId "$W/config.json")"
 jq -n --arg v "$VAULT" --argjson s "$(cat "$SA")" --argjson c "$CHAIN" '{evm_chain_id: $c, vault: $v,
@@ -196,7 +199,7 @@ jq -n --arg c "$CID" --arg g "$GS" --arg a "$(docs_id checkpoint_31)" --arg b "$
     checkpointImageIdA: $a, checkpointImageIdB: $b, releaseImageId: $r, lezConfigId: $c, genesisState: $g, nMin: 3, tMin: 2,
     postingTimeframe: 0, ethLezDefinition: $z, tokenLezDefinition: $z}' > "$R/params.json"
 jq -n --arg v "$VAULT" --arg c "$CID" --arg g "$GS" --argjson ch "$CHAIN" \
-  '{label: "CI: anvil forking Sepolia; DeployVault deploys RISC Zero Groth16 verifier, whose code is then replaced on the fork by the vault tests MockRiscZeroVerifier",
+  '{label: "CI: anvil forking Sepolia; RISC Zero Groth16 verifier 3.2.0 there, whose code is replaced on the fork after the deployment by the vault tests MockRiscZeroVerifier",
     chainId: $ch, vault: $v, configId: $c, genesisState: $g, delta: 3600}' > "$R/identity.json"
 jq -n --arg v "$VAULT" --argjson ch "$CHAIN" '{chainId: $ch, vault: $v, deposits: []}' > "$R/crown.json"
 SEPOLIA_RPC_URL="$RPC" ETH_FROM="$DEPLOYER" FERRATA_UNLOCKED=1 FERRATA_NONCE_GAP=0 bash "$REPO/e2e/crown/sepolia.sh" "$R" deploy \
@@ -221,7 +224,7 @@ fi
 cast rpc anvil_setCode "$G16" "$MOCK_CODE" --rpc-url "$RPC" > /dev/null || die "anvil_setCode"
 MOCK="$G16"
 [ "$(cast call "$MOCK" 'accepted(bytes32,bytes32)(bool)' "$CPB_ID" "$CPB_ID" --rpc-url "$RPC")" = false ] || die "the mock's code is not at the verifier's address"
-ok "vault $VAULT (rule B), configId $CID, genesisState $GS (ci_zone's test committee); RISC Zero's Groth16 verifier $G16 (code hash $REAL_CODEHASH) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest $CPB_ID, release guest $REL_ID"
+ok "vault $VAULT (rule B), configId $CID, genesisState $GS (ci_zone's test committee); RISC Zero's Groth16 verifier $G16 (code hash $REAL_CODEHASH) checked by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest $CPB_ID, release guest $REL_ID"
 
 # ---- the two deposits, under two fee schedules ----------------------------------------------------------------------
 U="$W/user"; mkdir -p "$U"
@@ -429,11 +432,11 @@ mkdir -p "$W/checkpoint"
 "$B/ci_zone" checkpoint --identity "$W/ci-identity.json" --txs "$W/txs.json" --out-dir "$W/checkpoint" > "$W/ci-zone.log" 2>&1 \
   || { tail -n 10 "$W/ci-zone.log"; die "ci_zone checkpoint"; }
 cp "$W/checkpoint/cp-ci-b.json" "$R/checkpoint/"
-# ferrata-e2e (bridge/) is on risc0-zkvm 3.1.0, whose executor is r0vm 3.1.0 (scripts/ci/install-risc0.sh puts it in
+# ferrata-e2e (bridge/) is on risc0-zkvm 3.2.0, whose executor is r0vm 3.2.0 (scripts/ci/install-risc0.sh puts it in
 # ~/.risc0); LEZ's crates, the sequencer and the `ferrata` tool are on 3.0.5 (RISC0_HOME, the LEZ home).
-R0VM31="${CI_RT_R0VM31:-}"
-[ -n "$R0VM31" ] && [ -x "$R0VM31" ] || die "no r0vm 3.1.0 (CI_RT_R0VM31; scripts/ci/install-risc0.sh)"
-env -u RISC0_HOME RISC0_SERVER_PATH="$R0VM31" "$B/ferrata-e2e" exec --program "$B/checkpoint_b.bin" \
+R0VM32="${CI_RT_R0VM32:-}"
+[ -n "$R0VM32" ] && [ -x "$R0VM32" ] || die "no r0vm 3.2.0 (CI_RT_R0VM32; scripts/ci/install-risc0.sh)"
+env -u RISC0_HOME RISC0_SERVER_PATH="$R0VM32" "$B/ferrata-e2e" exec --program "$B/checkpoint_b.bin" \
   --input "$W/checkpoint/cp-ci-b.input" --meta "$W/checkpoint/cp-ci-b.json" \
   > "$R/checkpoint/exec.txt" 2>&1 || { tail -n 15 "$R/checkpoint/exec.txt"; die "the rule (B) guest's execution"; }
 CP="$W/checkpoint/cp-ci-b.json"

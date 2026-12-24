@@ -6,7 +6,7 @@ The run has four records:
 - `e2e/runs/testnet041-bridge-1/`: the bridge's inbound leg, the transfer and the burns (run-022).
 - `e2e/runs/testnet041-probes-1/`: the attack probes sent to the public deployment.
 - `e2e/runs/testnet041-return-1/`: the return leg under rule (A): checkpoint candidate, wait, beacon, Echo, support,
-  finalisation and both releases on Sepolia, with no trusted signer (its README has every step and refusal).
+  finalisation and both releases on Sepolia; no key of ours can release anything (its README has every step and refusal).
 
 Two more records check the deployment's freezes:
 
@@ -36,6 +36,14 @@ Two more records hold 18 more crossings and their releases:
   releases, each to its own address (blocks 12,401,091 to 12,401,108). All 20 burns are now paid out. Re-check it: `python3 -I
   scripts/verify-testnet041.py e2e/runs/testnet041-return-2 e2e/runs/testnet041-volume-1 e2e/runs/testnet041-bridge-1
   --expect-delta 39660 --only seals,releases`.
+
+One record is of a second vault:
+
+- `e2e/runs/testnet041-bridge-2/`: a second vault on Sepolia (2026-12-24), on RISC Zero's verifier 3.2.0, for the same bridge
+  program and light client on LEZ. Deployed in 7 transactions (blocks 12,403,494 to 12,403,504), with a first deposit of
+  0.001 ETH. Its round trip is running. It is another vault, so re-check it apart from the records above:
+  `python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 --expect-delta 39660 --only
+  vault,deposits`.
 
 <!-- Later records: one line each, in the same form. -->
 
@@ -97,14 +105,11 @@ way).
 
 ```sh
 R=$(echo e2e/runs/testnet041-{1,bridge-1,probes-1,return-1,freezes-1,freezes-2,volume-1,return-2})
-A=$(python3 -c 't="d2aa6232a1c5ff2ef7543785f0f363257e11e02f"; print(*("--allow " + (t[2*k:] + "0"*64)[:64] for k in range(9)))')
-python3 -I scripts/leakscan-testnet041.py $R $A [--keys KEYS_DIR --day1 ferrata-day1]...
+python3 -I scripts/leakscan-testnet041.py $R [--keys KEYS_DIR --day1 ferrata-day1]...
 ```
 
-`$A` names one more shared constant: the address of TUSD, our test token, with the zeros that follow it in both chains'
-transactions. The scan allows the address itself but not yet this padded form. Without `$A` it reports every TUSD burn as
-linked to every TUSD release (9 × 9 pairs, in both directions). Those bytes say which token moved, which is public by
-design, and nothing else.
+A token's address is a shared constant, also with the zeros that surround it in a transaction: it says which token moved,
+which is public by design, and nothing else.
 
 The vault's logs come from `eth_getLogs`, trying each Sepolia endpoint in turn (some public ones have pruned old
 logs). If none serves them, they come from the receipts of the record's transactions, and the output says so.

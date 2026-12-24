@@ -22,7 +22,7 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 170 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
+python3 -I scripts/verify.py --all             # the 174 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
 python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
@@ -132,6 +132,17 @@ EVIDENCE rows 328 to 330. `lez041-spel` re-checks row 333: released SPEL v0.8.1,
 the three generated IDLs to the hand-written ones, message by message and type by type, and the 144 and 13 messages it
 decoded to `idl/generated/testnet041-messages.tsv`. The eight took 3.6 s together on 22 December 2026.
 
+`risc0-3.2-record` re-checks EVIDENCE row 340: the public return leg's four proofs, made again with RISC Zero 3.2.0. It
+holds them to the public run's image ids and journals, verifies each seal in pure Python with its own release's key and
+refuses it with the other's, and recomputes the verdicts of the replay on forks of Sepolia. It took 11.3 s on 22 December 2026.
+`risc0-3.2-lez-zone` re-checks row 350, LEZ v0.4.1 itself on 3.2.0: the patch moves RISC Zero's crates and nothing else, the
+released wallet's 3.1.0 proof was refused, and the 3.2.0 one was accepted with the gas and fee of the run on LEZ as released.
+`risc0-3.2-bridge` re-checks row 351, the bridge's whole round trip on four such sequencers: the attestations, the burn root,
+the three seals with 3.2.0's key, the journal, the vault's records, and what a node on either version did with the recorded
+chains. It took 3.6 s on 22 December 2026.
+`testnet041-key-changes` re-checks row 352, the public testnet's own key changes: their hashes, order and signatures from the
+public vault's genesis keys on, and the seal of the checkpoint that carries three of them.
+
 **F-1, rule (A), security fixes and the exits vault.** `lez040-checkpoint-pins` and `seals-v3.1` check the committed
 post-F-1 proof records independently of their prose. Their executable consumers are named tests too:
 
@@ -191,7 +202,7 @@ check an EVIDENCE row's own re-check command names declares that row (`scripts/t
 ## 2. The online checks (read-only)
 
 ```sh
-python3 -I scripts/verify.py --all --online    # the 24 online checks: about 20 minutes
+python3 -I scripts/verify.py --all --online    # the 25 online checks: about 20 minutes
 ```
 
 They send only reads (`eth_call`, `eth_getCode`, receipts and logs on Ethereum; `getBlockRange`, `getAccountView` on
@@ -220,6 +231,7 @@ our test network's address is in `scripts/reproduce/deployed-programs.json` (`--
 | `github-ci-runs` | GitHub's public API | each GitHub Actions run the documents cite concluded as they say (two are recorded failures) |
 | `lez040-selector-online` | GitHub (`git ls-remote`, LEZ's `Cargo.toml` at v0.4.0) | the selector's four LEZ tags are GitHub's, and v0.4.0's RISC Zero pins the selector's; a newer tag is reported, not failed |
 | `testnet041-online` | LEZ's public testnet, Sepolia, beacon APIs, the Logos Blockchain explorer | the run on LEZ's public testnet ([testnet041.md](testnet041.md), EVIDENCE rows 334 to 339 and 341): `scripts/verify-testnet041.py` over its seven records; it fails if one of that script's checks fails |
+| `risc0-3.2-live` | Ethereum mainnet, Sepolia | the four proofs of EVIDENCE row 340 on RISC Zero's own verifier 3.2.0, found through its router and held to its code hash: each accepted, each refused with one byte changed |
 
 A check that reads our test network skips, and says why, when the network's RPC does not answer.
 

@@ -5,7 +5,7 @@
 
 Every id, commit, version and sha256 the rc3 -> v0.4.1 redeploy runbook names is checked against the record it comes
 from — the v0.4.1 ids table (lez/results/v0.4.1/ids-v0.4.1.tsv), the checkpoint ids table
-(docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv), docs/image-ids.md, lez/scripts/lez-select.sh's and
+(docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv), docs/image-ids.md, lez/scripts/lez-select.sh's and
 deploy/testnet/lez-tag.sh's v0.4.1 commit and versions, zone-lib.sh's v0.4.1 facts, vault/script/deploy_core.py's
 pairing sets, the gateway's v0.4.1 method set, lez/scripts/load-limits.py's caps and (when the upstream tree is
 present beside this one) LEZ v0.4.1's own built-in program artifacts — and each test fails when the runbook's value
@@ -30,7 +30,7 @@ SCRATCH = ROOT / ".scratch"
 SCRATCH.mkdir(exist_ok=True)
 RUNBOOK = TESTNET / "V041-REDEPLOY.md"
 V041_IDS = ROOT / "lez/results/v0.4.1/ids-v0.4.1.tsv"
-CHECKPOINT_IDS = ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv"
+CHECKPOINT_IDS = ROOT / "docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv"
 LEZ_V041 = ROOT.parent / "upstream" / "lez-v0.4.1"
 TEXT = RUNBOOK.read_text()
 
@@ -154,7 +154,7 @@ class ProgramIds(unittest.TestCase):
         self.assertIn("lez/results/v0.4.1/ids-v0.4.1.tsv", text)
         self.assertIn("not rebuilt for v0.4.1", text)   # the kept checkpoint programs and release_31 (ADR 0067)
         self.assertIn("lez/results/v0.4.1/ids-v0.4.1.tsv", TEXT)
-        self.assertIn("docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/", TEXT)
+        self.assertIn("docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/", TEXT)
 
 
 class Pairing(unittest.TestCase):

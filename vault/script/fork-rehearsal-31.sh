@@ -83,6 +83,7 @@ jq --arg b "$idb" --arg r "$(jq -r .releaseImageId "$fixture")" --arg a "$ida" \
   "$run/params.json" > deployments/fork-31-params.json   # forge reads ./deployments (foundry.toml fs_permissions)
 cp deployments/fork-31-params.json "$logs/params.json"
 export FERRATA_RPC_URL="$rpc" FERRATA_UNLOCKED=1 ETH_FROM="$deployer" FERRATA_LOG_DIR="$logs/deploy"
+export FERRATA_VERIFIER=3.1.0 # this rehearsal replays 3.1.0 proofs; new vaults use 3.2.0
 export FERRATA_MODE=B FERRATA_GAS_RULE=eip8037 FERRATA_PARAMS=deployments/fork-31-params.json FERRATA_DELTA=3600
 export FERRATA_FREEZE_AUTHORITY="$freeze" FERRATA_WATCHERS="$watcher" FERRATA_EXPECT_VAULT="$expect"
 export FERRATA_OUT="deployments/fork-31-$chain-B.json"

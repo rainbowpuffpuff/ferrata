@@ -75,18 +75,23 @@ mod tests {
 
     #[test]
     fn calls_are_counted_by_target_and_method() {
+        // One count per process, and tests that make calls without taking the lock run beside this one: it looks only at
+        // targets no other test names.
         let _s = crate::jobs::tests::serial();
+        let (a, b) = ("outcalls test a", "outcalls test b");
         reset();
-        count("lez_core", "sync_to_block");
-        count("lez_core", "sync_to_block");
-        count(LEZ_RPC, "getAccount");
+        count(a, "sync_to_block");
+        count(a, "sync_to_block");
+        count(a, "getBlock");
+        count(b, "getAccount");
         let r = report();
-        assert_eq!(r["targets"]["lez_core"]["methods"]["sync_to_block"], 2);
-        assert_eq!(r["targets"]["lez_core"]["calls"], 2);
-        assert_eq!(r["targets"][LEZ_RPC]["methods"]["getAccount"], 1);
-        assert_eq!(r["total"], 3);
+        assert_eq!(r["targets"][a]["methods"], json!({ "sync_to_block": 2, "getBlock": 1 }));
+        assert_eq!(r["targets"][a]["calls"], 3);
+        assert_eq!(r["targets"][b], json!({ "calls": 1, "methods": { "getAccount": 1 } }));
+        let sum: u64 = r["targets"].as_object().unwrap().values().map(|t| t["calls"].as_u64().unwrap()).sum();
+        assert_eq!(r["total"], sum);
         let before = reset();
-        assert_eq!(before["total"], 3);
-        assert_eq!(report()["total"], 0);
+        assert_eq!(before["targets"][a], r["targets"][a]);
+        assert!(report()["targets"].get(a).is_none() && report()["targets"].get(b).is_none());
     }
 }

@@ -35,7 +35,7 @@ NVCC_APPEND_FLAGS = "--generate-code arch=compute_89,code=sm_89"
 # The CUDA toolkit image RISC Zero's own GPU prover agent (bento) is built on at the v3.0.5 tag.
 CUDA_BASE = "nvidia/cuda:12.8.0-devel-ubuntu24.04"
 RUST_TOOLCHAIN = "1.93.0"  # since RISC Zero 3.1 (risc0-zkvm 3.1.0); before: risc0 v3.0.5 rust-toolchain.toml, channel = "1.89"
-R0VM_VERSION = "=3.1.0"  # crates.io risc0-r0vm 3.1.0 (since RISC Zero 3.1; before 3.0.5)
+R0VM_VERSION = "=3.1.0"  # crates.io risc0-r0vm, for the LEZ jobs only: the version LEZ v0.4.1 verifies (before 3.1: 3.0.5)
 CPU_CORES = 4.0  # physical cores (8 vCPUs) next to the GPU, like a one-L4 cloud VM
 MEMORY_MIB = 32768
 BUILD_CPU_CORES = 16.0
@@ -67,9 +67,10 @@ LEZ_JOBS = {
 
 HERE = pathlib.Path(__file__).resolve().parent
 PATH = "/root/.cargo/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-# Built binaries on the Volume: bin-31/ since RISC Zero 3.1 (risc0-zkvm 3.1.0). bin/ keeps the 3.0.5 builds, which
+# Built binaries on the Volume: bin-32/ since RISC Zero 3.2 (risc0-zkvm 3.2.0), not built on Modal yet: run `build` first.
+# bin-31/ keeps the 3.1.0 builds and bin/ the 3.0.5 builds, which
 # e2e/crown/cloud/app.py reads for the receipts of RISC Zero 3.0.5 runs.
-BIN = "/vol/bin-31"
+BIN = "/vol/bin-32"
 
 base = (
     modal.Image.from_registry(CUDA_BASE, add_python="3.12")
@@ -91,10 +92,10 @@ build_image = base.add_local_dir(HERE / "prover", "/src/prover", ignore=["target
 # FERRATA_INPUTS: another staged inputs directory (programs/, fixtures/, MANIFEST.json), for example
 # the one `e2e/run.sh stage-gpu <run>` writes; the default is the one scripts/stage-inputs.sh fills.
 INPUTS = pathlib.Path(os.environ.get("FERRATA_INPUTS") or HERE / "inputs")
-# The Groth16 step on the GPU (`prove ... --groth16`): risc0-groth16 3.0.6's CUDA prover reads RISC Zero 3.1's trusted
-# setup from the rzup component `risc0-groth16` 0.2.0 (3.0.4's read 0.1.0: the setup of 3.0.x).
+# The Groth16 step on the GPU (`prove ... --groth16`): risc0-groth16 3.0.7's CUDA prover reads RISC Zero 3.2's trusted
+# setup from the rzup component `risc0-groth16` 0.3.0 (3.0.6's read 0.2.0, the setup of 3.1; 3.0.4's 0.1.0, of 3.0.x).
 gpu_image = (
-    base.run_commands("curl -L https://risczero.com/install | bash", "/root/.risc0/bin/rzup install risc0-groth16 0.2.0")
+    base.run_commands("curl -L https://risczero.com/install | bash", "/root/.risc0/bin/rzup install risc0-groth16 0.3.0")
     .add_local_dir(INPUTS, "/inputs")
     .add_local_dir(HERE / "inputs-lez", "/lez")
     .add_local_dir(HERE / "inputs-lez-attest", "/lez-attest")
@@ -460,7 +461,7 @@ def prove_bytes(program: bytes, input_bytes: bytes, meta: dict, limit_s: int = 1
     it), held to `meta["journal"]` (hex; `meta["kind"]` is "checkpoint-b", "checkpoint" or "release"), on the GPU;
     with `groth16`, the Groth16 receipt too, also on the GPU. Returns the image id, the journal and the 260-byte seal
     the vault takes (`seal_hex`), with the prover's records; nothing is kept on the Volume. Needs no secret: deploy
-    it in a workspace that holds none, with bin-31/ of the Volume `ferrata-prover` built there or copied in."""
+    it in a workspace that holds none, with bin-32/ of the Volume `ferrata-prover` built there or copied in."""
     import subprocess
     import tempfile
     import threading

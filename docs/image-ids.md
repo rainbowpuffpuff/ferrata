@@ -34,6 +34,13 @@ builds are **independent of the build path**: [`scripts/guest-rustc`](../scripts
 home and the RISC Zero toolchains to fixed names and replaces cargo's path-dependent `-C metadata` for the zkVM target.
 **Proven**: the same commit built at two paths, with two `$HOME`s and two RISC Zero homes (one of them real copies),
 gives byte-identical user ELFs and R0BF binaries and equal image ids for all 14 guests (below: run on the Modal build box, 11 Nov 2026 23:03–23:09Z (`spike`-side script `twopath.sh`, logs outside the repository): build A with the tree at `/build/a/ferrata` and `HOME=/build/home-a`, build B with the tree at `/build/elsewhere/deeper/checkout-b`, `HOME=/build/users/other-home` and real copies of `~/.risc0` and of the LEZ RISC Zero home at other paths, both from a fresh target directory, in parallel (225 s and 227 s once the cargo registry was warm); their dep-info files show each compiled from its own paths (1,363 and 1,368 references to the tree, 17,190 and 17,322 to the cargo home), no binary names either build's tree, `HOME` or the box's own paths, and `ids.tsv` of A and B are identical: 14 of 14 guests with the same image id, R0BF binary and user ELF, byte for byte; the crown run's six programs and the four R0BF files compared with `cmp`, equal).
+**The version of cargo does matter.** cargo hashes its own version into the file names of the proc macros a guest's
+crates load, and the wrapper takes those names into the crates' metadata, so another cargo gives the same code other
+symbol names, another order and another id. `lez/` pins its cargo (`lez/rust-toolchain.toml`: 1.98.1); the recorded ids of
+`checkpoint/` and `bridge/` are cargo 1.93.0's. `scripts/verify-lez040-ids.sh` and `scripts/reproduce-image-ids.sh` take
+that version from rustup, or stop and name the command that installs it
+([`scripts/guest-cargo.sh`](../scripts/guest-cargo.sh)). Seen on 22 December 2026: the same commit under cargo 1.98.1 gave
+`segment_lez040` `0xc6438d7e…cbd35` instead of the recorded `0xaced869a…9557d`, with a user ELF of the same size.
 The id is risc0-build's own (`*_ID` in the methods crate's `methods.rs`) and equals `r0vm --elf <binary> --id` for
 every row; sha256 and bytes are of the binary risc0-build embeds (`*_PATH`: the R0BF program, the user ELF with its
 kernel); the user ELF's sha256 beside it.
@@ -302,6 +309,11 @@ byte for byte the earlier build's (they differ in ELF sections the image id does
 x86-64 laptop), all with the same ids and binaries, 3 of 3
 ([`port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/); the
 second-machine output: [`rebuild-other-machine.txt`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/rebuild-other-machine.txt)).
+On 22 December 2026 `checkpoint/`'s own lock file moved to RISC Zero 3.2.0 for the proving side (ADR 0070), and the
+crate that builds the guests from risc0-build 3.0.7 to 3.0.8. The guests' lock files did not change, and the three
+programs were built again at `110637f6` on a laptop at two paths and on a desktop: the same ids and binaries, 3 of 3
+([`port-v0.4.0/image-ids/laptop-checkpoint-110637f6/`](port-v0.4.0/image-ids/laptop-checkpoint-110637f6/), now the
+current record; the November one is kept as superseded by it).
 `python3 -I scripts/verify.py lez040-image-ids` holds the build to its source and the second-machine record's recorded
 and rebuilt ids and binary-equality lines to the current ids table. A vault for a v0.4.0 zone pins `checkpoint_b_lez040`
 (rule (B)) with the unchanged `release_31`.

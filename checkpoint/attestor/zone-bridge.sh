@@ -544,13 +544,14 @@ stage_zone() {
   fi
 
   # -- the selected token's arguments, before session A: session A's identity records the configuration's salt, which
-  # commits to its caps, and the caps are sized from the token. On a fresh local anvil the deployer's nonce is 0, so
-  # the test token is its creation 4 (verifier, stop, registry, vault, token); the anvil section checks that.
+  # commits to its caps, and the caps are sized from the token. On a fresh local chain the deployer's nonce is 0, so
+  # the test token is its creation 3 (stop, registry, vault, token; RISC Zero's verifier 3.2.0 is on the chain before
+  # them), or 4 with FERRATA_VERIFIER=3.1.0, which DeployVault deploys first; the anvil section checks that.
   local DEPLOYER TOKEN_ADDR=0x0000000000000000000000000000000000000000 TOKEN_ARGS=(--token "$SELECTED_TOKEN")
   if [ "$ETH_KIND" = devnet ]; then DEPLOYER="$(cast wallet address --private-key "$(deployer_key)")"
   else DEPLOYER="$(cast to-check-sum-address "0x$(cast keccak "${ZB_DEPLOYER_LABEL:-ferrata/zone-bridge/anvil-deployer}" | cut -c27-66)")"; fi
   if [ "$SELECTED_TOKEN" = test-token ]; then
-    TOKEN_ADDR="$(cast compute-address "$DEPLOYER" --nonce 4 | awk '{print $NF}')"
+    TOKEN_ADDR="$(cast compute-address "$DEPLOYER" --nonce "$([ "${FERRATA_VERIFIER:-3.2.0}" = 3.1.0 ] && echo 4 || echo 3)" | awk '{print $NF}')"
     TOKEN_ARGS+=(--token-address "$TOKEN_ADDR")
   fi
 
@@ -574,8 +575,10 @@ stage_zone() {
   CTH="$(jq -r .channel.configTipHash "$W/session-a.json")"
   log "T0 = $T0 $T0H; key set n = $(jq -r '.channel.keys | length' "$W/session-a.json"), posting timeframe $PT"
 
-  # -- the Ethereum side: a local anvil (no fork), the vault over the zone's four keys, two deposits and their captures
-  local N VAULT CID GS Z=0x0000000000000000000000000000000000000000000000000000000000000000
+  # -- the Ethereum side: a local anvil (no fork) with RISC Zero's verifier 3.2.0 at its own address, the vault over the
+  # zone's four keys, two deposits and their captures
+  . "$REPO/vault/script/local-verifier.sh"
+  local N VN VAULT CID GS Z=0x0000000000000000000000000000000000000000000000000000000000000000
   if [ "$ETH_KIND" = devnet ]; then
     [ "$(cast chain-id --rpc-url "$R")" = "$CHAIN_ID" ] || die "the devnet's chain id is not $CHAIN_ID"
     devnet_keystore
@@ -585,12 +588,15 @@ stage_zone() {
   ANVIL_PID=$!
   for i in $(seq 1 60); do cast chain-id --rpc-url "$R" > /dev/null 2>&1 && break; sleep 1; done
   cast rpc anvil_setBalance "$DEPLOYER" 0x3635C9ADC5DEA00000 --rpc-url "$R" > /dev/null
+  risc0_verifier_on_anvil "$R" || die "RISC Zero's verifier 3.2.0 on the anvil"
   fi
   N="$(cast nonce "$DEPLOYER" --rpc-url "$R")"
-  VAULT="$(cast compute-address "$DEPLOYER" --nonce $(( N + 3 )) | awk '{print $NF}')"   # verifier N, stop N+1, registry N+2
+  VN="$(ferrata_vault_nonce "$R" "$DEPLOYER")" || die "the vault's nonce"
+  VAULT="$(cast compute-address "$DEPLOYER" --nonce "$VN" | awk '{print $NF}')"
   if [ "$SELECTED_TOKEN" = test-token ]; then
-    # token N+4; session A was given the address at nonce 0 + 4, and stage deploy checks it against its actual record
-    [ "$(cast compute-address "$DEPLOYER" --nonce $(( N + 4 )) | awk '{print $NF}')" = "$TOKEN_ADDR" ] \
+    # the creation after the vault; session A was given its address for a deployer at nonce 0, and stage deploy checks it
+    # against its actual record
+    [ "$(cast compute-address "$DEPLOYER" --nonce $(( VN + 1 )) | awk '{print $NF}')" = "$TOKEN_ADDR" ] \
       || die "the deployer's nonce is $N, not 0: the test token would not be at $TOKEN_ADDR, session A's"
   fi
   CID="$("$DRV" config-id --identity "$W/session-a.json" --vault "$VAULT" "${TOKEN_ARGS[@]}" | jq -r .configId)"
@@ -640,7 +646,7 @@ stage_zone() {
   "$S" "$RUN" deploy | tee -a "$RUN/logs/zone-bridge.log"
   if [ "$SELECTED_TOKEN" = test-token ]; then
     local RECORDED_TOKEN; RECORDED_TOKEN="$(jq -r .token "$RUN/deploy.json")"
-    [ "${RECORDED_TOKEN,,}" = "${TOKEN_ADDR,,}" ] || die "deployed token $RECORDED_TOKEN is not CREATE deployer nonce N+4 ($TOKEN_ADDR)"
+    [ "${RECORDED_TOKEN,,}" = "${TOKEN_ADDR,,}" ] || die "deployed token $RECORDED_TOKEN is not CREATE deployer nonce $((VN + 1)) ($TOKEN_ADDR)"
     TOKEN_ADDR="$RECORDED_TOKEN" # crown.json's deposits carry the deployment record's actual token address
   fi
   capture() { # $1: the capture's directory; on the devnet, once its consensus layer finalized the head's block

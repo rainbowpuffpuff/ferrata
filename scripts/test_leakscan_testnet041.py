@@ -52,6 +52,26 @@ def test_pairs():
     assert all("claim clean" != f["right"] for f in s.findings), "the allowed configuration id is not a link"
 
 
+def test_token_address_with_padding():
+    """The same token on both sides is public by design; an identifier right beside its address is still found."""
+    token, note = h("token")[:20], h("note")
+    burn = {"label": "burn", "blob": h("b1") + token + b"\x00" * 24 + h("b2")}
+    release = {"label": "release", "blob": b"\x00" * 12 + token + b"\x00" * 24 + h("r1")}
+    s = Fake()
+    s.pair_links([burn], [release], {token}, "burn→release")
+    s.pair_links([release], [burn], {token}, "release→burn")
+    assert not s.findings, s.findings
+    s.pair_links([burn], [release], set(), "burn→release")
+    assert len(s.findings) == 1, "the same bytes count when the address is not an allowed constant"
+    for gap in (0, 1, 12, 24):
+        s = Fake()
+        a = {"label": "burn", "blob": h("b1") + token + b"\x00" * gap + note + h("b2")}
+        b = {"label": "release", "blob": token + b"\x00" * gap + note + h("r1")}
+        s.pair_links([a], [b], {token}, "burn→release")
+        s.pair_links([b], [a], {token}, "release→burn")
+        assert len(s.findings) == 2 and all(f["shared"] for f in s.findings), (gap, s.findings)
+
+
 def test_secret_values():
     js = {"payer": {"account": "ab" * 32, "s": "0x" + "cd" * 32, "public_key": "ef" * 33},
           "wallet": {"mnemonic": "word " * 12, "seed_hex": "12" * 32}, "notes": [{"secret": "34" * 16}],

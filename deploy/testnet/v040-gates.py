@@ -13,7 +13,7 @@ The exit status is 0 only when every gate passes; the network must not be moved 
   selector         lez/scripts/lez-select.sh knows v0.4.0 (its commit), lez/lockfiles/v0.4.0.patch is a patch, and the
                    selector's own tests pass (lez/scripts/test_lez_select.py, run)
   guest-records    the 15 LEZ program records (lez/results/v0.4.0/ids-v0.4.0.tsv), the post-F-1 v0.4.0 checkpoint
-                   guests' (docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv: checkpoint_b_lez040,
+                   guests' (docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv: checkpoint_b_lez040,
                    checkpoint_lez040, segment_lez040) and release_31's id in docs/image-ids.md
   programs         --programs DIR (the site's programs, V040-REDEPLOY §2.1): SHA256SUMS holds, and the seven programs the
                    redeploy installs (deploy.sh bundle's four and §3.6's ferrata_names, ferrata_msg, ferrata_msg_v2) and
@@ -160,7 +160,7 @@ def lez_records(root, tag="v0.4.0"):
     return out
 
 
-CHECKPOINT_RECORD = "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv"
+CHECKPOINT_RECORD = "docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv"
 PRE_F1_CHECKPOINT_RECORD = "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl"
 # The record's own superseded.json (scripts/verifylib/checks_lez040_ids.py's rule): once a later build supersedes it, its
 # ids pin nothing current and the gate must be pointed at the record that replaced it.
@@ -168,7 +168,7 @@ CHECKPOINT_SUPERSEDED = os.path.join(os.path.dirname(CHECKPOINT_RECORD), "supers
 
 
 def checkpoint_records(root):
-    """Current deployment pins: post-F-1 checkpoint guests from the desktop R0BF build's TSV.
+    """Current deployment pins: the post-F-1 checkpoint guests, from the current build record's TSV.
 
     The box1 JSONL is deliberately not used here: it records the superseded pre-F-1 programs.
     """

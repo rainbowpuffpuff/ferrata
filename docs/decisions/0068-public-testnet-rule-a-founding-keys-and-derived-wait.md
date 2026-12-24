@@ -1,6 +1,6 @@
 # ADR 0068: Rule (A) on LEZ's public testnet takes the zone's 4 founding channel keys with t = 3, and a wait of 39,660 s
 
-- **Date:** 18 December 2026
+- **Date:** 18 December 2026; corrected 22 December 2026 (the vault can follow a change of the channel's keys)
 - **Status:** accepted; the vault deployed on Sepolia with both (EVIDENCE row 335), and the return leg run under them (row 336)
 - **Requirements:** RFP-022 Sec.2, Sec.3, S.1
 
@@ -49,6 +49,23 @@ production; it is a testnet with four founding operators. The derived wait makes
 was submitted at 14:29Z on 19 December, the beacon recorded at 02:00Z on 20 December, and the finalisation accepted at
 03:46Z (row 336). The design default would have left the wait shorter than Bedrock's finality lag.
 
+## Correction, 22 December 2026
+
+This record first said that the vault cannot follow a change of the channel's keys, because its lezConfigId is immutable, and
+that a new vault would be needed. That was wrong. The lezConfigId names the channel, the bridge program and the vault,
+and no keys. The keys are in the state each checkpoint continues: the genesis state first, then the last final
+checkpoint's. The checkpoint program applies the channel's own changes to them, each signed by at least t(n) of the keys
+before it (docs/design/bridge.md, "Key-set changes").
+
+The channel has changed its keys four times since it was created: to 5, 6 and 5 keys on 10, 11 and 12 December, and to 6
+on 22 December. The program follows them. Starting from this vault's four keys and given the first three transactions, it
+accepts a real tip of the public testnet, block 15706, supported by four of the then five keys, with a real proof. Given
+the fourth as well, its state holds the six keys of 22 December (checkpoint/attestor/tests/key_changes.rs, EVIDENCE row
+352).
+
+The decision stands for another reason: only the four founding keys inscribe blocks, and with five or six keys rule (A)
+needs four of them besides the producer.
+
 **Watchers (added 22 December 2026).** By the design's rule D13 a watcher cancels a candidate that does not name the
 channel's live key set. Under this decision that is every honest candidate of this vault, and `monitor` raised a false
 `finalized-wrong` on its first checkpoint (EVIDENCE row 343). `monitor --founding-committee` now accepts the vault's own
@@ -78,4 +95,6 @@ therefore never follow a change of them. The lezConfigId does not cover the keys
 - checkpoint/attestor/src/rule_a.rs (the builder refuses a span with a configuration change; `config_seen`: the exception)
 - e2e/runs/testnet041-bridge-1/params/identity.json, e2e/runs/testnet041-bridge-1/params/params-A.json (the keys give
   the vault's genesisState)
-- EVIDENCE rows 335, 336, 343
+- checkpoint/crates/checkpoint-core/src/state.rs:9-42, 53-66 (what the lezConfigId and the state hold);
+  checkpoint/crates/checkpoint-core/src/lez_0_4_0/rule.rs:141-186 (a key change applied)
+- EVIDENCE rows 335, 336, 343, 352

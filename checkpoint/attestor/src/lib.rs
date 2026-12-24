@@ -100,6 +100,9 @@ use checkpoint_core::Hash;
 use ed25519_dalek::SigningKey;
 use serde_json::{json, Value};
 
+/// The channel's key changes as the checkpoint programs take them, for a LEZ v0.4.x zone.
+#[cfg(feature = "lez-0-4-0")]
+pub mod key_changes;
 /// Rule (A)'s input builder for a LEZ v0.4.x zone (`ferrata_rule_a`).
 #[cfg(feature = "lez-0-4-0")]
 pub mod rule_a;

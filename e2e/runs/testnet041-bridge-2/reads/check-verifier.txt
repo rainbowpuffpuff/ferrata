@@ -1,0 +1,3 @@
+$ bash vault/script/check-verifier.sh 0xD29857FbC05f5F928015219C3dD4E2CA1c485d89 https://rpc.sepolia.ethpandaops.io
+ok    Groth16 verifier 0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3: RISC Zero 3.2.0 (selector 0x2f34b762, code as pinned), behind RISC Zero's emergency stop 0xaF471078b0F9A3739d1ce6d96931aDD4Ac351994 (owner renounced, not tripped)
+exit 0 at 2026-12-24T15:14:08Z

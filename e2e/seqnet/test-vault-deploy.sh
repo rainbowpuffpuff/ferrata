@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI's check of e2e/seqnet's vault deployment (job `vault`): the functions drive.sh runs for every mode (vault.sh), on a
 # local anvil (chain id 11155111, as drive.sh starts it), with a stand-in configuration id and genesis state: DeployVault
-# through e2e/crown/sepolia.sh deploy (it deploys RISC Zero's 3.1.0 verifier itself and checks the vault against the
+# through e2e/crown/sepolia.sh deploy (it holds the verifier to RISC Zero's 3.2.0 and checks the vault against the
 # run's identity), then the mock's code in the verifier's place. It fails as drive.sh would: on 23 Nov 2026 DeployVault
 # began refusing the mock drive.sh passed in, and every seqnet mode but `deployer` stopped at "vault deployment" with no
 # CI job noticing (review of priv7-gasdrop, F3).
@@ -26,7 +26,7 @@ for _ in $(seq 60); do cast chain-id --rpc-url "$RPC" > /dev/null 2>&1 && break;
 cast rpc anvil_setBalance "$DEPLOYER" 0x56bc75e2d63100000 --rpc-url "$RPC" > /dev/null
 VAULT="$(seqnet_vault_address "$RPC" "$DEPLOYER")"
 seqnet_vault_inputs "$RUN" "$VAULT" 0x$(printf '11%.0s' {1..32}) 0x$(printf '22%.0s' {1..32}) \
-  "RISC Zero's Groth16 verifier deployed by DeployVault, its code then replaced on anvil by the vault tests' MockRiscZeroVerifier" \
+  "RISC Zero's Groth16 verifier 3.2.0, its code replaced on anvil after the deployment by the vault tests' MockRiscZeroVerifier" \
   0x$(printf 'a1%.0s' {1..32}) 0x$(printf 'b1%.0s' {1..32}) 0x$(printf 'c1%.0s' {1..32}) 3600
 if ! seqnet_deploy_vault "$RUN" "$RPC" "$DEPLOYER" "$W/deploy.log"; then
   tail -n 40 "$W/deploy.log"; echo "FAIL: e2e/seqnet's vault deployment (drive.sh, every mode) is refused" >&2; exit 1
@@ -40,4 +40,4 @@ STOP="$(call "$VAULT" 'verifier()(address)')"
 [ "$(call "$MOCK" 'accepted(bytes32,bytes32)(bool)' 0x$(printf '00%.0s' {1..32}) 0x$(printf '00%.0s' {1..32}))" = false ] \
   || { echo "FAIL: the mock's code is not at the verifier's address" >&2; exit 1; }
 [ "$(jq -r .groth16Verifier "$RUN/identity.json" | tr A-F a-f)" = "$(echo "$MOCK" | tr A-F a-f)" ] || { echo "FAIL: identity.json" >&2; exit 1; }
-echo "ok: e2e/seqnet's vault deployment: vault $VAULT (rule B), DeployVault's verifier $MOCK carries the mock's code behind the stop $STOP"
+echo "ok: e2e/seqnet's vault deployment: vault $VAULT (rule B), the verifier $MOCK carries the mock's code behind the stop $STOP"

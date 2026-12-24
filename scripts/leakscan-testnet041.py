@@ -16,8 +16,8 @@ It reads only public endpoints (as verify-testnet041.py, whose readers it uses) 
    burns (LEZ, named a burn) and releases (the vault's Release events and their transactions). For every pair, every
    byte string of 32 bytes (and every 20-byte address) one side publishes is searched in the other's public bytes. A
    shared string that is not a constant every party shares (the configuration id, the vault, the programs, the
-   instance, token addresses, roots: --allow and the record's identity) and not low-entropy (amounts, small numbers,
-   padding) is a LINK. Also: a public account signing on both sides, a public signer reused across claims or burns
+   instance, token addresses, roots: --allow and the record's identity; also with padding around it) and not low-entropy
+   (amounts, small numbers, padding) is a LINK. Also: a public account signing on both sides, a public signer reused across claims or burns
    (it links them to each other), the Sepolia sender of a deposit appearing anywhere on LEZ, and LEZ account ids of
    claims appearing on Sepolia. Amount, token and time are allowed to link (they are public by design): the scan
    reports each claim's and release's anonymity set (same token and amount, before it) for the record only.
@@ -62,6 +62,15 @@ def entropy_ok(b: bytes) -> bool:
 
 def windows(data: bytes, n: int) -> set:
     return {data[i:i + n] for i in range(0, max(0, len(data) - n + 1))}
+
+
+def blank(data: bytes, allow: set) -> bytes:
+    """`data` with every allowed constant replaced by zeros. A window that has no entropy left without them holds only
+    constants and padding: a token's address followed by zeros names the token, which is public, not a person."""
+    for c in allow:
+        if len(c) >= 20:
+            data = data.replace(c, bytes(len(c)))
+    return data
 
 
 def merge_runs(hay: bytes, needles: set) -> list:
@@ -275,7 +284,8 @@ class Scan:
     def pair_links(self, left, right, allow, what):
         n = 0
         for L in left:
-            lw = {w for w in windows(L["blob"], 32) if entropy_ok(w) and w not in allow}
+            blob, bare = L["blob"], blank(L["blob"], allow)
+            lw = {blob[i:i + 32] for i in range(0, max(0, len(blob) - 31)) if entropy_ok(bare[i:i + 32])}
             for R in right:
                 n += 1
                 shared = merge_runs(R["blob"], lw)

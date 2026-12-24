@@ -42,6 +42,9 @@ Where it is:
 - **Vault on Sepolia:**
   [`0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112`](https://sepolia.etherscan.io/address/0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112):
   rule (A), `deltaFloor` 39,660 s, RISC Zero's Groth16 verifier 3.1.0.
+- **Second vault on Sepolia**, since 24 December:
+  [`0xD29857FbC05f5F928015219C3dD4E2CA1c485d89`](https://sepolia.etherscan.io/address/0xD29857FbC05f5F928015219C3dD4E2CA1c485d89):
+  the same rule, programs and wait, on RISC Zero's verifier 3.2.0.
 
 Check it in two minutes from a clone. You need Python 3.11 and nothing else: no key, and nothing is sent.
 
@@ -68,8 +71,18 @@ Limits:
   3.1.0 and earlier, a prover can forge receipts of every kind. The vault checks proofs with verifier 3.1.0. LEZ
   v0.4.1 checks private transactions with risc0-zkvm 3.1.0. The fix is RISC Zero 3.2.0, and no LEZ release has it
   (the newest is v0.4.1, of 30 November). Until both sides move, a forged proof could release what the vault holds:
-  test tokens only, 0.008049 Sepolia ETH and 103.4 TUSD after the last release (Sepolia block 12,401,108). The move of the Ethereum side
-  to 3.2.0 is in progress. What is affected and what is not:
+  test tokens only, 0.008049 Sepolia ETH and 103.4 TUSD after the last release (Sepolia block 12,401,108).
+  - **Our side.** The run's four proofs, made again with 3.2.0, pass RISC Zero's own verifier 3.2.0 on Ethereum mainnet
+    and Sepolia ([record](e2e/runs/risc0-3.2.0-1/README.md)). A vault cannot change its verifier, so we deployed a second
+    vault on verifier 3.2.0 on 24 December ([record](e2e/runs/testnet041-bridge-2/README.md)). Its first round trip with
+    the LEZ testnet is running.
+  - **LEZ's side** is for Logos to move; a draft pull request does it
+    ([#1240](https://github.com/logos-blockchain/logos-execution-zone/pull/1240)). We tried the change ourselves, two
+    version numbers and the lock file: on a local network LEZ then refuses a 3.1.0 proof and accepts a 3.2.0 one
+    ([record](e2e/runs/zone-v041-standalone-risc0-3.2.0/README.md)), and the bridge's whole round trip works with both
+    sides on 3.2.0 ([record](e2e/runs/zone-bridge-v041-risc0-32/README.md)).
+
+  What is affected and what is not:
   [docs/security/risc0-advisory-2026-12-15/](docs/security/risc0-advisory-2026-12-15/README.md).
 - **The return leg's committee** is the zone's 4 founding channel keys, with t = 3. The proposal asks for six keys in
   production.
@@ -83,9 +96,9 @@ Limits:
    requirements of RFP-021 and the 68 of RFP-022, **54 and 59 are shown** under our strict rule; 4 and 8 in part,
    1 and 1 not yet, 0 and 0 wait on Logos (24 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
-   the 170 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
+   the 174 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
    3.11, and Node or Foundry for a few, which skip without them); then `python3 -I scripts/verify.py --all --online`
-   runs the 24 online checks, read-only.
+   runs the 25 online checks, read-only.
 3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records, the one command that reads them
    back from public endpoints, what each check backs, and its results.
 4. **The run records:** [docs/EVIDENCE.md](docs/EVIDENCE.md): every run and test, where it ran, whether its proofs

@@ -1366,21 +1366,27 @@ def c_vault(v: Verifier):
                      f"vault trusts the records of the attestation record's instance")
     except Skip:
         lines.append("attestation instance not in this record: attestationRootId not bound to it")
-    # The verifier: RISC Zero's Groth16 verifier 3.1.0 behind its emergency stop (vault/script/check-verifier.sh).
+    # The verifier: RISC Zero's Groth16 verifier 3.1.0 (the vault of 18 December 2026) or its own 3.2.0 (a vault deployed
+    # since ADR 0070) behind its emergency stop (vault/script/check-verifier.sh).
     pins = json.loads((ROOT / "vault/script/params/verifier-31.json").read_text())
     stop = "0x" + imm["verifier"][-40:]
     g16 = "0x" + eth.word(stop, "verifier()")[-40:]
     sel = eth.word(g16, "SELECTOR()")[:10]
-    need(sel == "0xe71e6620", f"Groth16 verifier {g16}: SELECTOR {sel}, not 3.1.0's 0xe71e6620")
+    release = {"0xe71e6620": "3.1.0", "0x2f34b762": "3.2.0"}.get(sel)
+    need(release is not None, f"Groth16 verifier {g16}: SELECTOR {sel}, neither 3.1.0's 0xe71e6620 nor 3.2.0's 0x2f34b762")
+    code_pin = pins["groth16CodeHash"] if release == "3.1.0" else json.loads(
+        (ROOT / "vault/script/params/verifier-32.json").read_text())["groth16CodeHash"]
     gcode, _ = eth.agreed("eth_getCode", g16, "latest")
-    need("0x" + hx(keccak256(unhex(gcode))) == pins["groth16CodeHash"].lower(), f"{g16}: not RISC Zero 3.1.0's code")
+    need("0x" + hx(keccak256(unhex(gcode))) == code_pin.lower(), f"{g16}: not RISC Zero {release}'s code")
     scode, _ = eth.agreed("eth_getCode", stop, "latest")
     masked = scode.lower().replace(g16[2:].lower(), "00" * 20)
     need("0x" + hx(keccak256(unhex(masked))) == pins["stopMaskedCodeHash"].lower(), f"{stop}: not RISC Zero's stop")
     need(int(eth.word(stop, "owner()"), 16) == 0, f"{stop}: the emergency stop has an owner")
     need(int(eth.word(stop, "paused()"), 16) == 0, f"{stop}: the emergency stop is tripped")
-    lines.append(f"verifier: RISC Zero Groth16 3.1.0 at {g16} (selector 0xe71e6620, code hash as pinned in "
-                 f"vault/script/params/verifier-31.json) behind its emergency stop {stop} (no owner, not tripped)")
+    lines.append(f"verifier: RISC Zero Groth16 {release} at {g16} (selector {sel}, code hash as pinned in "
+                 f"vault/script/params/verifier-{release[0]}{release[2]}.json) behind its emergency stop {stop} (no owner, not "
+                 "tripped)" + ("; 3.1.0 accepts forged receipts since GHSA-q269-jqj2-29mg (15 December 2026): test tokens "
+                               "only" if release == "3.1.0" else ""))
     v.vault_imm = imm
     v.vault_verifier = stop
     return lines
@@ -1704,7 +1710,7 @@ def main(argv=None) -> int:
     if bridge_identity(v)["vault"] or bridge:
         checks += [
             ("vault", "The vault: code, immutables, lezConfigId recomputed (fork digest, bridge, image), rule (A), "
-                      "deltaFloor, release program, verifier 3.1.0", "vault", lambda: c_vault(v)),
+                      "deltaFloor, release program, verifier", "vault", lambda: c_vault(v)),
             ("deposits", "The deposits: Sepolia transactions to the vault, each succeeded", "deposits",
              lambda: c_deposits(v)),
             ("bridge-lez", "The claims, the transfer and the burns on LEZ: applied; every nullifier spent exactly "

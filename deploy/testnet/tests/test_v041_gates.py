@@ -81,7 +81,7 @@ class Temporary(unittest.TestCase):
         (t / "lez/results/v0.4.0").mkdir(parents=True)
         shutil.copy(ROOT / "lez/results/v0.4.0/ids-v0.4.0.tsv",
                     t / "lez/results/v0.4.0/ids-v0.4.0.tsv")   # the pairing compares both tags' bridge builds
-        for rel in ("docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv", "docs/image-ids.md",
+        for rel in ("docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv", "docs/image-ids.md",
                     "deploy/testnet/deploy.sh", "deploy/testnet/deploy-programs.sh",
                     "deploy/testnet/deploy-extra-programs.sh", "deploy/testnet/web-config.py",
                     "deploy/testnet/host/bin/ferrata-gasdrop-setup", "lez/testnet04/day1.sh",
@@ -177,7 +177,7 @@ class GuestRecords(Temporary):
         self.assertEqual(g["guest-records"][0], "FAIL")
         self.assertIn("records 14 programs, not 15", g["guest-records"][1])
         ids.write_text("\n".join(rows) + "\n")
-        ck = t / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv"
+        ck = t / "docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv"
         ck.write_text("\n".join(l for l in ck.read_text().splitlines() if "checkpoint_b_lez040" not in l) + "\n")
         _, g = self.gates(t, "--only", "guest-records")
         self.assertIn("no post-F-1 v0.4.0 record of checkpoint_b_lez040", g["guest-records"][1])
@@ -512,7 +512,7 @@ class PostF1Rehearsal(Temporary):
         import runpy
         core = runpy.run_path(str(t / "vault/script/deploy_core.py"))
         ck = {}
-        for line in (t / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv").read_text().splitlines()[1:]:
+        for line in (t / "docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv").read_text().splitlines()[1:]:
             c = line.split("\t")
             ck[c[1]] = c[2]
         vault, prover = "0x5A" + "5a" * 19, "0x" + "c3" * 20

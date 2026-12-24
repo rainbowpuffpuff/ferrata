@@ -46,10 +46,17 @@ def record(ws: str = "lez") -> Path:
     return recs[0]
 
 
+def ids_of(rec: Path) -> dict:
+    return {c[1]: c[2] for c in (ln.split("\t") for ln in (rec / "ids.tsv").read_text().splitlines()[1:]) if len(c) == 7}
+
+
 def superseded(ws: str) -> list:
-    """The superseded records of workspace `ws` (a superseded.json)."""
-    return [bj.parent for bj in sorted((ROOT / M.RECORDS).glob("*/build.json"))
+    """The superseded records of workspace `ws` (a superseded.json): those of other programs first, then earlier builds
+    of the current record's programs."""
+    now = ids_of(record(ws))
+    recs = [bj.parent for bj in sorted((ROOT / M.RECORDS).glob("*/build.json"))
             if json.loads(bj.read_text()).get("workspace", "lez") == ws and (bj.parent / M.SUPERSEDED).is_file()]
+    return sorted(recs, key=lambda r: all(now.get(n) == i for n, i in ids_of(r).items()))
 
 
 def copy_inputs(dest: Path, recs: list) -> None:
@@ -719,6 +726,18 @@ class CheckpointPins(unittest.TestCase):
         for bj in (self.copy / M.RECORDS).glob("*/build.json"):
             if (bj.parent / M.SUPERSEDED).is_file():
                 shutil.rmtree(bj.parent)
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any("no superseded checkpoint record" in ln for ln in r.lines), r.lines)
+
+    def test_an_earlier_build_of_the_same_programs_is_not_the_generation_before(self):
+        # Without the pre-F-1 record, a superseded record with the current ids does not stand in for it.
+        old = superseded("checkpoint")
+        same = [r for r in old if ids_of(r) == ids_of(record("checkpoint"))]
+        self.assertTrue(same and len(same) < len(old), [r.name for r in old])
+        for r in old:
+            if r not in same:
+                shutil.rmtree(self.copy / r.relative_to(ROOT))
         r = self.status()
         self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
         self.assertTrue(any("no superseded checkpoint record" in ln for ln in r.lines), r.lines)

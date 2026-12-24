@@ -306,7 +306,8 @@ Zero version it is built with. The committed build has 3.0.5, for a vault whose 
 verifier 3.1.0, as the one on Sepolia behind LEZ's public testnet, build the package with
 [`e2e/lezcore041/build-relayer-module.sh`](../e2e/lezcore041/build-relayer-module.sh): this tree on LEZ v0.4.1 and
 RISC Zero 3.1.0. That package sent the release in Logos Basecamp (EVIDENCE row 356,
-[ADR 0076](../docs/decisions/0076-release-proven-by-the-module-and-sent-by-the-relayer-module.md)); the committed one refuses such a receipt before it sends anything.
+[ADR 0076](../docs/decisions/0076-release-proven-by-the-module-and-sent-by-the-relayer-module.md)); the committed one refuses such a receipt before it sends anything. For a vault with verifier 3.2.0 there is no package yet: LEZ's
+wallet, which the package links, is on RISC Zero 3.1.0 until LEZ moves ([ADR 0070](../docs/decisions/0070-risc-zero-3-2-verifier.md)).
 
 | Method | Takes | Returns |
 |---|---|---|

@@ -73,7 +73,7 @@ computes them; every id is new, and none is v0.4.0’s or rc3’s):
 | bridge program | `ferrata_bridge.bin` (neither rc3’s B1 nor v0.4.0’s) | `0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c` | same |
 | holdings, consumer | `ferrata_holdings.bin`, `ferrata_consumer.bin` | `0xe1bd89e788bc6c718f0c8ca7b6aaa2e512165cb916614ea31feb2b25c888449d`, `0x45c10b5f7bf0f25b008e8e29ed93c0507d021c040bb861e86c3b94feded21093` | same |
 | names, messages | `ferrata_names.bin`, `ferrata_msg.bin`, `ferrata_msg_v2.bin` | `0x59d30e4a719dc6bc09538f8733e266c6ef98a137f69c5465d17f5f7a20bbd90c`, `0x67f5bad7292059c90693595796fe49343f3036fddee36ce3fabf8536b8f07cb9`, `0x2269a3f38d5e185f81353b86bdf80f0453fc316f1930292d4e2b656b9fdc5319` | same |
-| rule (B) checkpoint, after F-1 — unchanged from v0.4.0 | `checkpoint_b_lez040.bin` | `0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b` | `docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/` (ADR 0067) |
+| rule (B) checkpoint, after F-1 — unchanged from v0.4.0 | `checkpoint_b_lez040.bin` | `0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b` | `docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/` (ADR 0067) |
 | rule (A) checkpoint, after F-1 — unchanged from v0.4.0 | `checkpoint_lez040.bin` | `0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f` | same |
 | segment (verified inside both; unchanged) | `segment_lez040.bin` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | same |
 | release (unchanged: it reads the burn tree, not LEZ blocks) | `release.bin` (`release_31`) | `0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd` | `docs/image-ids.md` |

@@ -7,11 +7,13 @@
 Chain id DEPOSIT_CHAIN_ID of config.yaml (11155111: crown-driver pins Sepolia's; the network has no peers), every
 pre-merge fork at block 0, terminal total difficulty 0, Shanghai through Osaka at genesis, Amsterdam (Gloas's
 execution half) at GLOAS_FORK_EPOCH's first slot, the blob schedule of Cancun, Prague and Osaka (Sepolia's values),
-a gas limit of 100,000,000; the alloc: the system contracts (go-ethereum's runtime code, el-predeploys.json, nonce 1)
-and the deployer with 1,000 ETH. Python standard library only.
+a gas limit of 100,000,000; the alloc: the system contracts (go-ethereum's runtime code, el-predeploys.json, nonce 1),
+RISC Zero's Groth16 verifier 3.2.0 at its own address (vault/test/real/fixtures/risc0-verifier-3.2.0.json: a new vault
+uses it, ADR 0070) and the deployer with 1,000 ETH. Python standard library only.
 """
 import argparse
 import json
+import pathlib
 import re
 import sys
 
@@ -67,6 +69,8 @@ def main():
     alloc = {}
     for c in json.load(open(a.predeploys))["contracts"]:
         alloc[c["address"].lower()[2:]] = {"balance": "0x0", "nonce": "0x1", "code": c["code"]}
+    v = json.loads((pathlib.Path(__file__).resolve().parents[2] / "vault/test/real/fixtures/risc0-verifier-3.2.0.json").read_text())
+    alloc[v["address"].lower()[2:]] = {"balance": "0x0", "nonce": "0x1", "code": v["runtime"]}
     if not re.fullmatch(r"0x[0-9a-fA-F]{40}", a.deployer or ""):
         sys.exit("--deployer: an address")
     alloc[a.deployer.lower()[2:]] = {"balance": hex(1000 * 10**18)}

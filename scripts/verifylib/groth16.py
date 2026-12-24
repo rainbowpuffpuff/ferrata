@@ -2,14 +2,14 @@
 
 `verify_seal(seal, image_id, journal_digest)` has the semantics of `RiscZeroGroth16Verifier.verify(seal, imageId,
 journalDigest)` of risc0-ethereum (contracts/src/groth16/RiscZeroGroth16Verifier.sol, Groth16Verifier.sol,
-IRiscZeroVerifier.sol), releases 3.0.0 and 3.1.0, the two this repository's vaults pin: the seal's 4-byte selector
+IRiscZeroVerifier.sol), releases 3.0.0, 3.1.0 and 3.2.0, the ones this repository's vaults pin: the seal's 4-byte selector
 names the release; the claim digest is `ReceiptClaim.ok(imageId, journalDigest).digest()`; the five public inputs are
 the release's control root split in two, the claim digest split in two (`splitDigest`: byte order reversed, low 128
 bits first) and its BN254 control id; then the Groth16 pairing check e(-A, B) e(alpha, beta) e(vk_x, gamma)
 e(C, delta) = 1 over BN254 (alt_bn128), with the checks EIP-197's precompile makes (coordinates below the field
 modulus, points on their curves, B in the order-r subgroup) and the verifier's own (each public input below r).
 
-The verifying keys and control ids are copied from risc0-ethereum v3.0.0 and v3.1.0 (Apache-2.0: Copyright RISC Zero,
+The verifying keys and control ids are copied from risc0-ethereum v3.0.0, v3.1.0 and v3.2.0 (Apache-2.0: Copyright RISC Zero,
 Inc.; contracts/src/groth16/Groth16Verifier.sol and ControlID.sol of each release), G2 coordinates reordered from the
 precompile's (imaginary, real) to (real, imaginary). The pairing is the optimal ate pairing as py_ecc's bn128 module
 computes it (the Miller loop over 6x+2 with the two Frobenius steps, then the final exponentiation (p^12 - 1) / r),
@@ -17,7 +17,8 @@ with the loop's points kept on the twist E'(Fp2) and each line evaluated in Fp12
 Fp2 = Fp[u]/(u^2 + 1) embeds as u = w^6 - 9 and the twist maps (x, y) to (x w^2, y w^3).
 
 A 3.0.0 seal that verifies shows only that it is well-formed for those circuits: verifier 3.0.0 accepts forged claims
-(RISC Zero's advisory GHSA-mm6c-35cm-g4x2, 11 November 2026).
+(RISC Zero's advisory GHSA-mm6c-35cm-g4x2, 11 November 2026). The same holds for a 3.1.0 seal since GHSA-q269-jqj2-29mg
+(15 December 2026). Only 3.2.0 has no known forgery.
 """
 from __future__ import annotations
 
@@ -90,6 +91,37 @@ PARAMS = {
                 8731676129773990833613417922371950977268622282768299686490610454524284784606)],
         "control_root": "e6feef13db7aed4a731c7b0852de1f5c89b137726073f625d05333184d3a551d",
         "bn254_control_id": "0ac2eaf9d5ae64ffb75c4747fde32456e9ee6db3b32350cb2a0614ba91d081de",
+    },
+    "3.2.0": {
+        "selector": "2f34b762",
+        "alpha": (16428432848801857252194528405604668803277877773566238944394625302971855135431,
+                  16846502678714586896801519656441059708016666274385668027902869494772365009666),
+        "beta": ((16348171800823588416173124589066524623406261996681292662100840445103873053252,
+                  3182164110458002340215786955198810119980427837186618912744689678939861918171),
+                 (19687132236965066906216944365591810874384658708175106803089633851114028275753,
+                  4920802715848186258981584729175884379674325733638798907835771393452862684714)),
+        "gamma": ((10857046999023057135944570762232829481370756359578518086990519993285655852781,
+                   11559732032986387107991004021392285783925812861821192530917403151452391805634),
+                  (8495653923123431417604973247489272438418190587263600148770280649306958101930,
+                   4082367875863433681332203403145435568316851327593401208105741076214120093531)),
+        "delta": ((13776295526517056882406280608045376843866026140312896805658835028061628598019,
+                   3979111698926899329656411538606563284492333949078961983492581191787456290545),
+                  (5891463918299861519456144841115889207752683866511158340448524896612230672570,
+                   14523279854294807785317265730861893883563657263254895950218965614339622352837)),
+        "ic": [(2442174580699830591196047727097357100303075890192267947415615637169239818045,
+                11994918197478864019561444239280545117231997997753974398709288142019090952766),
+               (1810312861421227040375570883506786646856072853470771349512576429924983228989,
+                14679779452001552253114908378887317764211205593019725134084361749992050787629),
+               (19507928856251313557540965900344409783731774992941526617396064555402907866076,
+                460487499555839230961409713690522194368902875470080302219393861700573979352),
+               (7320133503324217067240947661531444804936011039580786380189734143289551877312,
+                4076983774679006989049906302103019017097289043092051219724808950601487771451),
+               (11171996094487791331111521171733720750761316522585013776834944393315718868424,
+                7002940729470916567891227241362321839188023510049247193886426051774478454906),
+               (1039074687942880189850112251630995211976141875000587957453821157754415689055,
+                2151903056949301137648758725162345080654616994724505973290848735993904954568)],
+        "control_root": "361e9e5b78c94f38bce5bb51b4c8c0464ade2e6b1a57500bb857a33443d0d775",
+        "bn254_control_id": "069736019ab50c2bf9a78b88153699c17a334997fa665f1cfd9fc8853dcf901b",
     },
 }
 SELECTORS = {bytes.fromhex(v["selector"]): k for k, v in PARAMS.items()}
@@ -354,7 +386,7 @@ def verify_seal(seal: bytes, image_id: bytes, journal_digest: bytes):
             return False, "", "the image id and the journal digest are 32 bytes each"
         release = SELECTORS.get(bytes(seal[:4]))
         if release is None:
-            return False, "", f"selector {bytes(seal[:4]).hex()} is neither 3.0.0's nor 3.1.0's"
+            return False, "", f"selector {bytes(seal[:4]).hex()} is none of 3.0.0's, 3.1.0's and 3.2.0's"
         if len(seal) != 4 + 8 * 32:
             return False, release, f"a seal is 260 bytes, this one {len(seal)}"
         w = [int.from_bytes(seal[4 + 32 * i: 36 + 32 * i], "big") for i in range(8)]
