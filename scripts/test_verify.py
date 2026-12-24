@@ -25,6 +25,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -771,6 +772,7 @@ class StandInRpc:
         self.balances = balances or {}  # account, base58 -> native balance
         self.files = files or {}  # GET path -> JSON
         self.accounts = accounts or {}  # (account, program), base58 -> the actor state's bytes
+        self.answers = None  # how many calls it still answers before it falls silent; None: all
         self.txs = {}
         for b64 in blocks.values():
             for tx in lez.decode_block(base64.b64decode(b64))["transactions"]:
@@ -791,6 +793,11 @@ class StandInRpc:
 
             def do_POST(self):
                 req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if outer.answers is not None:
+                    if outer.answers == 0:  # what a gateway says when the node behind it does not answer
+                        self.send_error(503)
+                        return
+                    outer.answers -= 1
                 m, p = req["method"], req.get("params", [])
                 if m == "getLastBlockId":
                     res = max(outer.blocks)
@@ -938,6 +945,33 @@ class RunRecordOnlineMore(RunRecordOnline):
     def test_an_empty_list(self):
         header = (self.base / "transactions.tsv").read_text().splitlines()[0] + "\n"
         r = self.online(self.copy(tsv=lambda _b: header.encode()))
+        self.assertEqual(r.status, "FAIL", r.lines)
+
+    def test_a_network_that_falls_silent(self):
+        """It answers the first call or two and then no more: skipped, as if it had not answered at all."""
+        with mock.patch.object(runrecord, "RPC_BUDGET_S", 0.5):
+            for cid in ("run-record-online", "run-record-counters"):
+                for answers in (0, 1, 2):
+                    self.rpc.answers = answers
+                    r = run(cid, self.copy(), lez_url=self.rpc.url, record_from_block=self.first)
+                    self.assertEqual(r.status, "SKIP", (cid, answers, r.lines))
+                    self.assertTrue(any("the network's RPC did not answer" in ln for ln in r.lines), r.lines)
+
+    def test_a_fault_found_before_it_fell_silent(self):
+        """The head and the program's header were answered, and the record names another program: a failure still."""
+        other = lez.b58encode(b"\x07" * 32)
+        with mock.patch.object(runrecord, "RPC_BUDGET_S", 0.5):
+            for cid in ("run-record-online", "run-record-counters"):
+                self.rpc.answers = 2
+                r = run(cid, self.copy(chain=sub(self.program, other)), lez_url=self.rpc.url,
+                        record_from_block=self.first)
+                self.assertEqual(r.status, "FAIL", (cid, r.lines))
+                self.assertTrue(any("the network's attestation program" in ln for ln in r.lines), r.lines)
+
+    def test_an_answer_that_is_an_error_is_not_silence(self):
+        """/programs.json gone from a gateway that answers: not skipped."""
+        self.rpc.files.clear()
+        r = run("run-record-counters", self.copy(), lez_url=self.rpc.url)
         self.assertEqual(r.status, "FAIL", r.lines)
 
     def test_counters_with_no_instance_on_chain(self):

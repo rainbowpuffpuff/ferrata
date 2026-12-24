@@ -17,6 +17,7 @@ hash recomputed from its bytes (lez.py), and the attestation program's messages 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import io
 import json
@@ -24,6 +25,7 @@ import re
 import statistics
 import sys
 import time
+import urllib.error
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -700,16 +702,36 @@ def _rows_of(lines: list) -> list:
     return list(csv.DictReader(io.StringIO(buf.getvalue()), delimiter="\t"))
 
 
+RPC_BUDGET_S = 120.0  # seconds for one answer of the network, tries and pauses together
+
+
+@contextlib.contextmanager
+def network_answering(problems: list):
+    """A network that does not answer is a skip that says so, at whichever call it falls silent (24 December 2026: it
+    answered a check's first call and not its third). A fault found in what it answered before that stays a failure."""
+    try:
+        yield
+    except (lez.RpcError, OSError) as e:  # OSError: urllib's own errors, for the one file read outside the RPC client
+        answered = "no answer within" not in str(e) if isinstance(e, lez.RpcError) else \
+            isinstance(e, urllib.error.HTTPError) and e.code < 500
+        if answered:
+            raise
+        fail_if(problems, "read before the network's RPC stopped answering")
+        raise Skipped(f"the network's RPC did not answer: {e}") from e
+
+
 def check_record_online(ctx):
+    problems = []
+    with network_answering(problems):
+        return _record_online(ctx, problems)
+
+
+def _record_online(ctx, problems: list):
     d = ctx.root / RECORD_DIR
     rows = read_tsv(d / "transactions.tsv")
     chain = json.loads((d / "chain.json").read_text())
-    rpc = lez.Rpc(ctx.lez_url + "/rpc", budget_s=120)
-    try:
-        tip = rpc.call("getLastBlockId")
-    except lez.RpcError as e:
-        raise Skipped(f"the network's RPC did not answer: {e}") from e
-    problems = []
+    rpc = lez.Rpc(ctx.lez_url + "/rpc", budget_s=RPC_BUDGET_S)
+    tip = rpc.call("getLastBlockId")
     if not rows:
         problems.append(f"{RECORD_DIR}/transactions.tsv lists no transaction: nothing to read again")
     program = program_account(ctx.lez_url, rpc)  # the network's /programs.json and the loader header on chain
@@ -781,16 +803,18 @@ check(id="run-record-online", title="The run record against the public chain: ev
                f"(the record's {RECORD_DIR}/transactions.tsv up to its as-of block, the chain after it), and the "
                "newest one's finalized slot", needs=("python3", "network"), inputs=(RECORD_DIR,))
 def check_record_counters(ctx):
+    problems = []
+    with network_answering(problems):
+        return _record_counters(ctx, problems)
+
+
+def _record_counters(ctx, problems: list):
     d = ctx.root / RECORD_DIR
     rows = read_tsv(d / "transactions.tsv")
     chain = json.loads((d / "chain.json").read_text())
-    rpc = lez.Rpc(ctx.lez_url + "/rpc", budget_s=120)
-    try:
-        rpc.call("getLastBlockId")
-    except lez.RpcError as e:
-        raise Skipped(f"the network's RPC did not answer: {e}") from e
+    rpc = lez.Rpc(ctx.lez_url + "/rpc", budget_s=RPC_BUDGET_S)
+    rpc.call("getLastBlockId")
     program = program_account(ctx.lez_url, rpc)
-    problems = []
     if lez.b58encode(program) != chain.get("program_account"):
         problems.append(f"the record names program {chain.get('program_account')}; the network's attestation program "
                         f"is {lez.b58encode(program)}")
