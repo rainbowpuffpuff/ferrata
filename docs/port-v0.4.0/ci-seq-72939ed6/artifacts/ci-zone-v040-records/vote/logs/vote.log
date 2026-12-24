@@ -1,0 +1,9 @@
+Voting for ChannelParams { minimum_sequencer_stake: 149, posting_timeframe: 90, posting_timeout: 25, max_block_size: 1048576, finality_depth: 35 }: e6af8bda797a662c5e4ec451e9a09b42f6564aaf9021a76d700a9f0beebc0500
+Included in block 37
+1 of the 3 accredited keys these params need have voted for them
+Voting for ChannelParams { minimum_sequencer_stake: 149, posting_timeframe: 90, posting_timeout: 25, max_block_size: 1048576, finality_depth: 35 }: 35498b3f4352340147272d29608f48288f5c520d966de1ef5d2b1e62bd5f0364
+Included in block 40
+2 of the 3 accredited keys these params need have voted for them
+Voting for ChannelParams { minimum_sequencer_stake: 149, posting_timeframe: 90, posting_timeout: 25, max_block_size: 1048576, finality_depth: 35 }: a3712d1f92707e25dcf15ee5b0700c23a140cf2b74005fea9977784d1639e1f7
+Included in block 43
+The channel params are now ChannelParams { minimum_sequencer_stake: 149, posting_timeframe: 90, posting_timeout: 25, max_block_size: 1048576, finality_depth: 35 }, by this vote or others that landed first

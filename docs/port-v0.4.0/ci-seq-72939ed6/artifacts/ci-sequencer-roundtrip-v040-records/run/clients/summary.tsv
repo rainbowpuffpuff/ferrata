@@ -1,0 +1,5 @@
+ferrata lez-version	0	this ferrata: LEZ v0.4.0 the sequencer at http://127.0.0.1:3040: LEZ v0.4.0 match: this ferrata may sign and send there 
+attest-monitor	-	skipped: TOOLS has no attest-monitor
+ferrata-relayer --sequencer	0	{"chainId":11155111,"checkpointProver":null,"configId":"0xb0ccb2dcb5dbe259eccb3eec2f6d7b875d003cc5e0a95e133ace25c8e6f0f97a","confirmations":1,"ethVia":{"path":"rpc","url":"http://127.0.0.1:18547"},"event":"start","finalState":"0xe14cbcc58d5b72f464214f97d0a2e6e77983eb238b5b32aef80c2d92a90c6a58","gasD 
+seqnet-chain	-	skipped: TOOLS has no seqnet-chain
+seqnet-chain	-	skipped: TOOLS has no seqnet-chain, or the round trip stopped before the vault and its mock
