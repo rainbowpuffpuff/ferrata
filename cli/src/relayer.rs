@@ -8,7 +8,8 @@
 //!   proves; the relayer (or any wrapper) only wraps and submits;
 //! - a **checkpoint job** from the checkpoint prover: the checkpoint journal and its seal (17 words for
 //!   FerrataVault; 18 for LEZ v0.4.0's checkpoint programs and FerrataVaultV040, the last word the
-//!   checkpoint-fee recipient the proof names, internal review F-1);
+//!   checkpoint-fee recipient the proof names, internal review F-1). Or the checkpoint's input, which the
+//!   relayer proves itself ([`crate::prover`], `--checkpoint-program`);
 //! - a **gas-drop request**: a receipt whose journal is `(root, chain, vault, N, oneTimeAddress,
 //!   relayer)` ([`ferrata_bridge_core::gasdrop`]). It learns `N` (the claim publishes it), a time and
 //!   the one-time address; never which deposit.
@@ -58,6 +59,11 @@ sol! {
         event CandidateSubmitted(bytes32 indexed newState, bytes32 indexed parentState, bytes32 burnRoot, uint64 burnCount, uint64 importedLeafCount, bool sunset, uint256 deltaAtSubmit, uint64 tipId, bytes32 tipHash, uint32 n, uint32 t);
         function submitCandidate(Checkpoint c, bytes seal) external;
         function finalizeAttested(Checkpoint c) external;
+        function finalize(uint256 beaconIndex, Checkpoint c, bytes seal) external;
+        function recordBeacon() external returns (uint256 index);
+        function beaconCount() external view returns (uint256);
+        function beacons(uint256 index) external view returns (uint256 timestamp, bytes32 nonce);
+        function turnSeconds() external view returns (uint256);
         function finalState() external view returns (bytes32);
         function candidates(bytes32 newState) external view returns (bytes32 journalDigest, bytes32 tipHash, uint64 tipId, uint32 t, uint48 submittedAt, uint32 deltaAtSubmit, uint64 epoch, address prover);
         function nMin() external view returns (uint32);
@@ -66,6 +72,7 @@ sol! {
         function owed(address payee, address token) external view returns (uint256);
         function claimOwed(address token) external;
         function releaseImageId() external view returns (bytes32);
+        function checkpointImageId() external view returns (bytes32);
     }
 
     /// FerrataVaultV040 (vault/src/FerrataVaultV040.sol), the vault for LEZ v0.4.0's post-F-1 checkpoint programs: a
@@ -353,20 +360,79 @@ impl Relayer {
     /// ([`CheckpointJob::submit_calldata`]: with the prover for an 18-word journal; a vault that is not
     /// FerrataVaultV040 refuses that call at the `eth_call` before sending, and FerrataVaultV040 a 17-word one).
     pub async fn plan_candidate(&self, p: &DynProvider, v: &VaultView, journal: &[u8], seal: Bytes) -> Result<Bytes> {
+        let job = self.checkpoint_for(v, journal)?;
+        let c = &job.checkpoint;
+        let cand = eth::view(p, self.vault, IRelayVault::candidatesCall { newState: c.newState }, v.block).await?;
+        ensure!(cand.submittedAt.is_zero(), "skipped: {} is already a candidate", c.newState);
+        Ok(job.submit_calldata(seal))
+    }
+
+    /// A checkpoint journal of this vault, chain and configuration, built on the vault's final state.
+    fn checkpoint_for(&self, v: &VaultView, journal: &[u8]) -> Result<CheckpointJob> {
         let job = checkpoint_from_journal(journal)?;
         ensure!(job.vault == self.vault, "refused: the checkpoint is for vault {}", job.vault);
         ensure!(job.chain_id == v.chain_id, "refused: the checkpoint is for chain {}", job.chain_id);
         ensure!(job.cid == v.cid, "refused: the checkpoint is for another LEZ configuration");
         let c = &job.checkpoint;
+        ensure!(c.newState != v.final_state, "skipped: {} is already final", c.newState);
         ensure!(
             c.parentState == v.final_state,
             "refused: built on {}, the vault's final state is {} (stale)",
             c.parentState,
             v.final_state
         );
+        Ok(job)
+    }
+
+    /// Rule (A)'s second proof, which echoes beacon `index`: checks what the vault's `finalize` checks before its
+    /// verifier, so that nothing is proven for a finalisation it would refuse: a live candidate with this very journal
+    /// but the nonce, and a beacon with the journal's nonce, recorded at least the candidate's wait after it. Returns the
+    /// `finalize` calldata.
+    pub async fn plan_finalisation(
+        &self,
+        p: &DynProvider,
+        v: &VaultView,
+        journal: &[u8],
+        index: u64,
+        seal: Bytes,
+    ) -> Result<Bytes> {
+        let job = self.checkpoint_for(v, journal)?;
+        let c = job.checkpoint;
+        ensure!(!c.echoNonce.is_zero(), "refused: the journal echoes no beacon (rule (A)'s second proof does)");
         let cand = eth::view(p, self.vault, IRelayVault::candidatesCall { newState: c.newState }, v.block).await?;
-        ensure!(cand.submittedAt.is_zero(), "skipped: {} is already a candidate", c.newState);
-        Ok(job.submit_calldata(seal))
+        ensure!(!cand.submittedAt.is_zero(), "refused: {} is not a candidate", c.newState);
+        let first = IRelayVault::Checkpoint { echoNonce: B256::ZERO, ..c.clone() };
+        ensure!(
+            candidate_digest_matches(v.chain_id, self.vault, v.cid, &first, cand.prover, cand.journalDigest),
+            "refused: the candidate {} on the vault has another journal",
+            c.newState
+        );
+        let count = eth::view(p, self.vault, IRelayVault::beaconCountCall {}, v.block).await?;
+        ensure!(U256::from(index) < count, "refused: the vault has {count} beacons, none numbered {index}");
+        let b = eth::view(p, self.vault, IRelayVault::beaconsCall { index: U256::from(index) }, v.block).await?;
+        ensure!(b.nonce == c.echoNonce, "refused: the journal does not echo beacon {index}");
+        let turn = eth::view(p, self.vault, IRelayVault::turnSecondsCall {}, v.block).await?;
+        let ready_at = candidate_ready_at(cand.submittedAt.to(), cand.deltaAtSubmit, cand.t, turn.saturating_to());
+        ensure!(
+            b.timestamp >= U256::from(ready_at),
+            "refused: beacon {index} was recorded at {}, before the candidate's wait was over ({ready_at})",
+            b.timestamp
+        );
+        Ok(IRelayVault::finalizeCall { beaconIndex: U256::from(index), c, seal }.abi_encode().into())
+    }
+
+    /// The vault's first beacon recorded at or after `ready_at` (its index and nonce), read from the newest one back.
+    pub async fn beacon_after(&self, p: &DynProvider, ready_at: u64, at: Option<u64>) -> Result<Option<(u64, B256)>> {
+        let count: u64 = eth::view(p, self.vault, IRelayVault::beaconCountCall {}, at).await?.saturating_to();
+        let mut found = None;
+        for i in (0..count).rev() {
+            let b = eth::view(p, self.vault, IRelayVault::beaconsCall { index: U256::from(i) }, at).await?;
+            if b.timestamp < U256::from(ready_at) {
+                break;
+            }
+            found = Some((i, b.nonce));
+        }
+        Ok(found)
     }
 
     /// Live candidates on the vault (any submitter's), rebuilt from their `CandidateSubmitted` events
@@ -401,6 +467,7 @@ impl Relayer {
         }
         let n_min = eth::view(p, self.vault, IRelayVault::nMinCall {}, at).await?;
         let t_min = eth::view(p, self.vault, IRelayVault::tMinCall {}, at).await?;
+        let turn = eth::view(p, self.vault, IRelayVault::turnSecondsCall {}, at).await?;
         let chain_id = eth::retry_rpc(|| p.get_chain_id()).await?;
         let cid = eth::view(p, self.vault, IVault::lezConfigIdCall {}, at).await?;
         let mut out = Vec::new();
@@ -436,7 +503,7 @@ impl Relayer {
             if !candidate_digest_matches(chain_id, self.vault, cid, &c, cand.prover, cand.journalDigest) {
                 continue; // a stale candidate's event; the live one is another submission
             }
-            let ready_at = cand.submittedAt.to::<u64>() + u64::from(cand.deltaAtSubmit);
+            let ready_at = candidate_ready_at(cand.submittedAt.to(), cand.deltaAtSubmit, cand.t, turn.saturating_to());
             out.push((c, ready_at));
         }
         Ok(out)
@@ -447,6 +514,14 @@ impl Relayer {
     pub async fn submit(&self, p: &DynProvider, expected_chain_id: u64, input: Bytes) -> Result<TransactionReceipt> {
         eth::send(p, expected_chain_id, self.me, self.vault, input, U256::ZERO, 1).await
     }
+}
+
+/// When a candidate's wait is over, as the vault counts it (`_wait`): submission, the delta in force then, and
+/// (t - 1) turns of the committee (`turnSeconds`, 0 under rule (B)).
+pub fn candidate_ready_at(submitted_at: u64, delta: u32, t: u32, turn_seconds: u64) -> u64 {
+    submitted_at
+        .saturating_add(u64::from(delta))
+        .saturating_add(u64::from(t.saturating_sub(1)).saturating_mul(turn_seconds))
 }
 
 /// Whether `stored`, the journal digest a vault stored for a candidate, is that of the checkpoint `c` rebuilt from its
@@ -474,14 +549,26 @@ pub fn checkpoint_needed(lez_burns: u64, accepted: &[(B256, u64)], live_candidat
     (lez_burns > covered && live_candidates == 0).then_some((lez_burns, covered))
 }
 
-/// Wraps a holder's succinct release receipt into the seal the vault's verifier takes (bridge.md §12.3: any
-/// relayer can wrap, and learns only what the release publishes): identity_p254 through r0vm, then RISC Zero's
-/// Groth16 prover image through `wrap_command <input.json> <proof.json>` (Docker on x86, or a remote prover),
-/// then the Groth16 receipt as risc0's `succinct_to_groth16` builds it, verified against the vault's release
-/// image before it is used. Returns `selector ‖ seal`.
+/// Wraps a holder's succinct release receipt into the seal the vault's verifier takes ([`wrap_receipt`]).
 pub fn wrap_release(
     receipt: &risc0_zkvm::Receipt,
     release_image: [u8; 32],
+    wrap_command: &Path,
+    work: &Path,
+) -> Result<Vec<u8>> {
+    wrap_receipt(receipt, release_image, "release", None, wrap_command, work)
+}
+
+/// Wraps a succinct receipt of the vault's `what` program ("release", "checkpoint"; `image` its image id) into the seal
+/// the vault's verifier takes (bridge.md §12.3: any relayer can wrap, and learns only what the vault call publishes):
+/// identity_p254 through r0vm (`r0vm`, or the one RISC Zero's client finds), then RISC Zero's Groth16 prover image
+/// through `wrap_command <input.json> <proof.json>` (Docker on x86, or a remote prover), then the Groth16 receipt as
+/// risc0's `succinct_to_groth16` builds it, verified against `image` before it is used. Returns `selector ‖ seal`.
+pub fn wrap_receipt(
+    receipt: &risc0_zkvm::Receipt,
+    image: [u8; 32],
+    what: &str,
+    r0vm: Option<&Path>,
     wrap_command: &Path,
     work: &Path,
 ) -> Result<Vec<u8>> {
@@ -490,8 +577,8 @@ pub fn wrap_release(
         ApiClient, Asset, AssetRequest, Groth16Receipt, Groth16ReceiptVerifierParameters, InnerReceipt, ProverOpts,
         Receipt,
     };
-    let id = Digest::from_bytes(release_image);
-    receipt.verify(id).map_err(|e| anyhow!("refused: the receipt does not verify against the release image: {e}"))?;
+    let id = Digest::from_bytes(image);
+    receipt.verify(id).map_err(|e| anyhow!("refused: the receipt does not verify against the {what} image: {e}"))?;
     let succinct = receipt.inner.succinct().map_err(|e| anyhow!("refused: not a succinct receipt: {e}"))?;
     let (input, proof) = (work.join("input.json"), work.join("proof.json"));
     let params = Groth16ReceiptVerifierParameters::default().digest();
@@ -509,7 +596,8 @@ pub fn wrap_release(
         return Ok(seal);
     }
     let asset = Asset::Inline(bincode::serialize(succinct)?.into());
-    let p254 = ApiClient::from_env()
+    let client = r0vm.map_or_else(ApiClient::from_env, ApiClient::new_sub_process);
+    let p254 = client
         .map_err(|e| anyhow!("r0vm: {e}"))?
         .identity_p254(&ProverOpts::succinct(), asset, AssetRequest::Inline)
         .map_err(|e| anyhow!("identity_p254: {e}"))?;
@@ -1950,6 +2038,15 @@ pub enum Job {
     ReleaseSuccinct { receipt: serde_json::Value },
     /// A rule (B) checkpoint: the checkpoint journal and the Groth16 seal (hex).
     Checkpoint { journal: String, seal: String },
+    /// A checkpoint as its collector wrote it: the checkpoint program's input and the journal the rule gives for it
+    /// natively (hex). The relayer proves it (`--checkpoint-program`), wraps it (`--wrap-command`) and submits it; with
+    /// `beaconIndex` it is rule (A)'s second proof, which echoes that beacon of the vault's, and finalises the candidate.
+    CheckpointInput {
+        input: String,
+        journal: String,
+        #[serde(rename = "beaconIndex", default, skip_serializing_if = "Option::is_none")]
+        beacon_index: Option<u64>,
+    },
     /// A gas drop: the receipt (JSON) and the one-time private account's public keys (hex), which derive
     /// the receipt's one-time address and which the relayer seals its credit to.
     GasDrop {
@@ -1996,6 +2093,25 @@ mod tests {
         let roots: &'static HashSet<Hash> = Box::leak(Box::default());
         let image_id = crate::h32("0x895804161df14b00e1cb02e5d27fe136efb82b178db511c7697c030676fc9eb4").unwrap();
         (job, DropContext { image_id, me: j.relayer, chain_id: j.chain_id, vault: j.vault, imported_roots: roots }, j)
+    }
+
+    /// A checkpoint's input as its collector hands it over: `checkpoint-input`, with `beaconIndex` only for rule (A)'s
+    /// second proof; and the wait of a candidate as the vault counts it (rule (B): no turns).
+    #[test]
+    fn a_checkpoint_input_job_and_a_candidates_wait() {
+        let read = |t: &str| match serde_json::from_str::<Job>(t).unwrap() {
+            Job::CheckpointInput { input, journal, beacon_index } => (input, journal, beacon_index),
+            other => panic!("{other:?}"),
+        };
+        let first = r#"{"kind":"checkpoint-input","input":"0x0102","journal":"0x03"}"#;
+        assert_eq!(read(first), ("0x0102".into(), "0x03".into(), None));
+        let second = r#"{"kind":"checkpoint-input","input":"01","journal":"02","beaconIndex":7}"#;
+        assert_eq!(read(second).2, Some(7));
+        let job = Job::CheckpointInput { input: "0x0102".into(), journal: "0x03".into(), beacon_index: None };
+        assert_eq!(serde_json::to_string(&job).unwrap(), first);
+        assert_eq!(candidate_ready_at(1_000, 39_660, 3, 900), 1_000 + 39_660 + 2 * 900);
+        assert_eq!(candidate_ready_at(1_000, 39_660, 4, 0), 40_660);
+        assert_eq!(candidate_ready_at(u64::MAX, 1, 0, u64::MAX), u64::MAX);
     }
 
     /// LEZ v0.4.0 moved to RISC Zero 3.1.0 (LEZ #1124), whose verifier refuses the recorded receipt, proven with 3.0.5:

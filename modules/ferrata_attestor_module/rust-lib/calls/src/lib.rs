@@ -22,6 +22,9 @@
 //! the inscription). Such a round calls another module from the daemon's thread, which Logos Core serves on the
 //! module's own thread, so `stop` then replies at once (`stopping`) and `status` gives the end, as the relayer's and
 //! the monitor's modules do. The Logos Blockchain node stays on its HTTP API (`node`).
+//!
+//! [`Collector`] is the collector of a rule (A) vault as a second loop of the module: it answers the requests
+//! `ferrata_relayer_module` leaves in its state directory with `checkpoint-input` jobs (`collector.rs`).
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fs;
@@ -44,6 +47,37 @@ use ferrata_attestor::{
     AttestorState, LezCore, LezNode, LezRpc, LezSaved, NodeAnswers, RoundError,
 };
 use serde_json::{json, Value};
+
+#[cfg(feature = "lez-0-4-0")]
+mod collector;
+#[cfg(feature = "lez-0-4-0")]
+pub use collector::Collector;
+
+/// Rule (A)'s collector reads LEZ v0.4.x zones: this build reads the release candidates' blocks and has none.
+#[cfg(not(feature = "lez-0-4-0"))]
+pub struct Collector(std::convert::Infallible);
+
+#[cfg(not(feature = "lez-0-4-0"))]
+impl Collector {
+    pub fn start(_request: &str) -> Result<Self, String> {
+        Err(reply(Err(Fail::Refused(anyhow!(
+            "rule (A)'s collector reads LEZ v0.4.x zones; this build ({}) reads the release candidates' blocks",
+            ferrata_attestor::LEZ_LAYOUT
+        )))))
+    }
+    pub fn running(&self) -> bool {
+        match self.0 {}
+    }
+    pub fn status(&self) -> String {
+        match self.0 {}
+    }
+    pub fn stop(&mut self) -> String {
+        match self.0 {}
+    }
+    pub fn stop_for_unload(&mut self) -> Option<JoinHandle<()>> {
+        match self.0 {}
+    }
+}
 
 /// What `scripts/stage.sh` recorded about the copy of `checkpoint/attestor` this crate was built against.
 const STAGED: &str = include_str!("../../attestor/STAGED.json");
@@ -106,6 +140,9 @@ pub const METHODS: &[&str] = &[
     "start",
     "status",
     "stop",
+    "collector_start",
+    "collector_status",
+    "collector_stop",
 ];
 
 /// `version()`: the module's version and the attestor it was built from.
@@ -931,6 +968,7 @@ mod tests {
     /// The zone of four's saved answers (checkpoint/attestor/runs/zone): through these functions, the
     /// collector's 3 of 4 is the input `attestor/zone-attest.sh` wrote and the checkpoint program proved.
     #[test]
+    #[cfg(not(feature = "lez-0-4-0"))]
     fn the_zone_replayed_gives_the_proven_input() {
         let zone = repo().join("checkpoint/attestor/runs/zone");
         let dev = repo().join("../upstream/lez-v0.4.0-rc1/lez/configs/docker-all-in-one/devnet");
@@ -1080,6 +1118,7 @@ mod tests {
     /// Review L4: against live nodes, `attest` requires a state file (the CLI requires `--state` with `--node`),
     /// and a LEZ node that does not answer is an `error` (the daemon's and the CLI's classification), not a refusal.
     #[test]
+    #[cfg(not(feature = "lez-0-4-0"))]
     fn a_live_attest_keeps_a_state_and_a_silent_lez_node_is_an_error() {
         let zone = repo().join("checkpoint/attestor/runs/zone");
         let dev = repo().join("../upstream/lez-v0.4.0-rc1/lez/configs/docker-all-in-one/devnet");

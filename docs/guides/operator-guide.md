@@ -42,7 +42,7 @@ commands. Every component builds from this repository with the toolchains of
 | Updater (RFP-021 U.3) | `cd lez && cargo build -p ferrata-updater --features harness --locked` (the in-process chain), or `cd lez/updater/sequencer && cargo build --release` (a running sequencer); or `ferrata_updater_module` | one TOML file, every field with its default in [`ferrata-updater.example.toml`](../../lez/updater/ferrata-updater.example.toml): beacon sources, the checkpoint, the payer key file, fee limits and budget, the deferral policy (§3.6) | `RISC0_DEV_MODE=1 target/debug/ferrata-updater --config FILE` | `GET /health` (`ok`, `degraded` with reasons, `down` with HTTP 503) and `GET /metrics` (Prometheus) on `daemon.listen` | SIGTERM: the round in hand finishes, exit 0; a restart reads the chain | `lez/updater/dev/demo.sh`, at this commit: [`runs/2026-11-21-lez/`](runs/2026-11-21-lez/README.md); 8 h following Sepolia live on a devnet (`lez/updater/results/live-sepolia/`, EVIDENCE row 99); the module on a crown zone (row 104); as a module on a LEZ v0.4.0-rc3 network we run (row 237) |
 | Relayer and root importer (RFP-022 U.3) | `cd cli && cargo build --release --bin ferrata-relayer`, or `ferrata_relayer_module` | options (§6.2): the endpoints, the chain id (`--chain-id`, required), the vault, the keystore and its password file, the state directory, the inbox, `--import-roots` and `--import-every` | `ferrata-relayer … run --inbox DIR` | one JSON line per event on stdout (§6.1); `ferrata-relayer … status` | SIGTERM or SIGINT, after the round in progress | `cli/tests/relayer.sh` on an anvil fork of Sepolia with real proofs (EVIDENCE row 46); `modules/scripts/relayer-e2e.sh`, binary and module (rows 106, 107) |
 | Watcher (`monitor`) | `cd monitor && cargo build --release`, or `ferrata_monitor_module` | options: the RPC, the chain id (`--chain-id`, required), the vault, one `--node` view per own node, the key (`--key-env`, `--key-file` or a keystore, never on the command line), the state file, the alert log and pager command | `monitor run …` ([`monitor/README.md`](../../monitor/README.md), "Running it") | alerts as JSON lines, critical ones to the pager | SIGTERM: a `stopped` alert, the state saved | `monitor/tests/anvil-e2e.sh`, 46 checks (EVIDENCE row 43); `monitor/tests/fork-live-vault.sh` (row 45); the module on its devnet (row 96) |
-| Checkpoint prover | `checkpoint/` (the host) and `gpu-prover/` (a GPU), an x86 machine for the Groth16 wrap | the vault, the LEZ node, the rule | §5.4's sequence; `e2e/sepolia-cloud.sh` runs it end to end | the vault's candidates and checkpoints (the admin view, §10.1) | — | the live round trips (EVIDENCE rows 41, 91); `e2e/runs/crown-rehearsal-*` |
+| Checkpoint prover | the relayer itself, with `ferrata_attestor_module`'s collector on a rule (A) vault (§5.5); or `checkpoint/` (the host) and `gpu-prover/` (a GPU); an x86 machine for the Groth16 wrap | the vault, the LEZ node, the rule | §5.4's sequence; `e2e/sepolia-cloud.sh` runs it end to end | the vault's candidates and checkpoints (the admin view, §10.1) | — | the live round trips (EVIDENCE rows 41, 91); `e2e/runs/crown-rehearsal-*` |
 | Rule (B) attestor | `checkpoint/attestor/`, or `ferrata_attestor_module` beside the sequencer | its certified attestation key; the node it reads | beside each sequencer | its published final-tier messages (the monitor audits them) | — | a real zone of four sequencers (EVIDENCE rows 65, 66); the module beside each sequencer (row 95) |
 
 **Where each clause is answered.** RFP-021 S.5 and U.3 (the operator journey end to end): §0 and §3; S.7 (the
@@ -686,12 +686,57 @@ again and waits a full `W` again ([`vault/README.md`](../../vault/README.md), "L
 [`bridge.md`](../design/bridge.md) §9). The attestor beside each sequencer (`ferrata_attestor`) is
 built as a program (`checkpoint/attestor/`, EVIDENCE rows 63–66: a real zone of four sequencers), with its core
 in `checkpoint/crates/attestor-core`, and as a Logos module, `ferrata_attestor_module` (rows 94–95).
+The relayer can take all of these steps itself: §5.5.
 
 Rehearsed end to end: `e2e/sepolia-live.sh` and, on `sepolia-cloud`, `e2e/sepolia-cloud.sh` (deployment,
 deposits, candidate, the 40-min wait, beacon, the finalisation proven on a GPU during the run, the release
 delay, releases); its fork rehearsal reached ALL CHECKS PASSED with 16 transactions. A real run takes
 about an hour and three quarters plus the wait for a GPU ([`e2e/README.md`](../../e2e/README.md), "Running it in
 the cloud").
+
+### 5.5 The relayer as the prover, with a collector beside it
+
+`ferrata-relayer` (or `ferrata_relayer_module`) proves checkpoints when it is given the vault's checkpoint program and
+`r0vm`. What it proves comes from a collector: on a rule (A) vault, `ferrata_attestor_module`'s second loop. The two
+talk through the relayer's state directory only, so they may run in one Logos Core or in two on one machine.
+
+1. The relayer finds burns the vault has not counted and writes `<state>/needs-checkpoint.json`.
+2. The collector reads what is new: the channel's inscriptions from your own Logos Blockchain node, the zone's blocks
+   from LEZ's JSON-RPC, each checked against the hash its inscription names. It builds the checkpoint program's input,
+   runs the rule on it natively, and puts a `checkpoint-input` job into the relayer's inbox.
+3. The relayer asks the vault first (nothing is proven for a checkpoint it would refuse), proves the input with `r0vm`
+   as its child process, wraps the receipt and sends `submitCandidate`.
+4. After the wait W it records a beacon if the vault has none from after the wait, sends the beacon's `Echo` on LEZ
+   from `--lez-account` unless the zone has it, and writes `<state>/needs-finalization.json`. The collector answers with
+   the second input, over blocks that hold the `Echo`; the relayer proves it and sends `finalize`.
+
+Options of the relayer, beside those of §6.2:
+
+- `--checkpoint-program FILE`: the program's RISC Zero binary (`checkpoint_lez040.bin` for a rule (A) vault of a LEZ
+  v0.4.x zone). The start is refused if its image id is not the vault's `checkpointImageId`.
+- `--r0vm FILE`: `r0vm` of the release the vault's verifier takes. A build with GPU support proves on the GPU.
+- `--wrap-command FILE`: the Groth16 prover (§6.5); required.
+- `--prove-threads N` and `--prove-nice N` (default 10): what the proof may take from the machine's other programs.
+- `--lez-account` and a zone (`--sequencer`, or `--lez-core` for the module): required on a rule (A) vault.
+
+The proof runs beside the relayer's rounds: jobs, releases and fees go on meanwhile. A receipt is kept in
+`<state>/prove/` until its transaction is booked, so a restart does not prove again. The collector, in the module:
+
+```sh
+logosctl call ferrata_attestor_module collector_start @collector.json
+# {"relayer_state":"STATE","work_dir":"WORK","node":"http://127.0.0.1:NODE-API-PORT","lez":"LEZ-RPC-URL",
+#  "params_file":"params-A.json","identity_file":"identity.json","prover":"0xRELAYER-ADDRESS"}
+logosctl call ferrata_attestor_module collector_status   # its rounds, what the last one did, the last job
+logosctl call ferrata_attestor_module collector_stop     # ends after the round in hand
+```
+
+`params_file` and `identity_file` are the vault's deployment files (the public testnet's:
+[`e2e/runs/testnet041-bridge-1/params/`](../../e2e/runs/testnet041-bridge-1/params/)). The node must be synced from before
+the vault's start: the collector reads the channel's whole history from there once, then only what is new. If the
+channel's configuration changed since, the collector stops at the change and names it; it goes on only once you accept
+that change in `config_seen`, and only if the change keeps the vault's keys. By hand, the same inputs come from
+`ferrata_rule_a` (`checkpoint/attestor`). On a rule (B) vault the job is written from `collect`'s output:
+`{"kind":"checkpoint-input","input":"0x…","journal":"0x…"}`.
 
 ## 6. The relayer and the wrapper
 
@@ -711,19 +756,20 @@ the cloud").
    (default 7 days). Jobs:
    `{"kind":"release","journal":"0x…","seal":"0x…"}` from a holder who opts in (the release journal
    and its Groth16 seal), `{"kind":"release-succinct","receipt":{…}}` from a holder who cannot wrap (the
-   succinct receipt; the relayer wraps it, §6.5), `{"kind":"checkpoint","journal":"0x…","seal":"0x…"}` from the checkpoint
-   prover (§5.4), `{"kind":"gas-drop","receipt":{…}}` from a claimant (§6.4).
+   succinct receipt; the relayer wraps it, §6.5), `{"kind":"checkpoint","journal":"0x…","seal":"0x…"}` from a checkpoint
+   prover (§5.4), `{"kind":"checkpoint-input","input":"0x…","journal":"0x…"}` from a collector, which the relayer proves
+   itself (§5.5), `{"kind":"gas-drop","receipt":{…}}` from a claimant (§6.4).
 2. **Candidates.** Every live candidate on the vault, anyone's, is rebuilt from its `CandidateSubmitted`
    event and the vault's `nMin`/`tMin`, checked against the journal digest the vault stored, and finalised
    with `finalizeAttested` once its wait W has passed (rule (B); anyone may finalise, the checkpoint fee
-   goes to the candidate's submitter).
+   goes to the candidate's submitter). On a rule (A) vault the finalisation is a second proof: with
+   `--checkpoint-program`, a zone and `--lez-account` the relayer makes it (§5.5); without them it leaves it to others.
 3. **Fees.** Whatever the vault credited the relayer (`owed`: every checkpoint fee, and a relay fee whose
    push failed) is withdrawn with `claimOwed`, for ETH and every token it released.
 4. **Burns** (with `--sequencer`): the configuration's burns on LEZ past the newest accepted burn count; if
-   there are any and no live candidate, `<state>/needs-checkpoint.json` asks the checkpoint prover (§5,
-   a separate process) for a checkpoint, which comes back as a checkpoint job (`relayer::checkpoint_needed`;
+   there are any and no live candidate, `<state>/needs-checkpoint.json` asks for a checkpoint. It comes back as a job:
+   the input, from a collector (§5.5), or the finished proof, from a separate prover (`relayer::checkpoint_needed`;
    tested against the harness zone: 11 burns and none accepted ask for one, none once they are accepted).
-   On a rule (A) vault the daemon does not finalise (that needs the beacon proof, the prover's job).
 
 **Protocol fees on LEZ** (RFP-022 F.13, [ADR 0048](../decisions/0048-protocol-fees-minted-on-lez.md); prototype).
 `ferrata-relayer … collect-fees [--token ADDR] [--limit N] [--record-slot S]` (one shot, with `--sequencer` or
@@ -753,7 +799,8 @@ total's storage proof (`cargo test --lib relayer`: `a_fee_collection_is_refused_
 
 Logs are one JSON object per line (`start`, `root-imported`, `root-import-waiting`, `root-import-refused`,
 `root-import-failed`, `root-import-closed`, `job-done`, `job-refused`, `candidate-waiting`, `finalized`,
-`fees-collected`, `checkpoint-needed`, `job-deferred`, `gas-drop-given-up`, `round-failed`, `stop`, and the
+`fees-collected`, `checkpoint-needed`, `checkpoint-proving`, `beacon-recorded`, `echo-sent`, `echo-pending`,
+`echo-failed`, `finalization-needed`, `job-deferred`, `gas-drop-given-up`, `round-failed`, `stop`, and the
 `inflight-*` lines of a transaction resolved after a restart). The state directory is all it keeps between rounds:
 the drop book (`drops.json`), the in-flight records, the done and refused jobs. SIGTERM or SIGINT stops it after the
 round in progress (a `stop` line names the signal), so a service manager can restart it at will. A gas drop is

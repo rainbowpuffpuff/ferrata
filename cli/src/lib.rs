@@ -32,6 +32,7 @@ pub mod lezver;
 pub mod logos_eth;
 pub mod logos_send;
 pub mod privacy;
+pub mod prover;
 pub mod relayer;
 pub mod relayerd;
 pub mod release;

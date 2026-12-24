@@ -238,6 +238,9 @@ impl RangeSource for Capped {
         }
         Ok(RangeAnswer::Blocks((from..=to).map(|i| self.blocks.get(&i).cloned()).collect()))
     }
+    fn head(&mut self) -> Result<u64> {
+        Ok(*self.blocks.keys().last().unwrap())
+    }
 }
 
 #[test]
@@ -275,6 +278,9 @@ fn block_ranges_grow_back_after_clean_calls() {
                 return Ok(RangeAnswer::Refused("-32008".into()));
             }
             self.inner.range(from, to)
+        }
+        fn head(&mut self) -> Result<u64> {
+            self.inner.head()
         }
     }
     let src = Once { inner: Capped { blocks, cap: 64, calls: Vec::new() }, refused: false };

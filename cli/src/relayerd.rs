@@ -12,16 +12,21 @@
 //!    attempt waits (no newer record yet) or fails is tried again in its next rounds; at most one import is
 //!    sent per period, whenever the deposits came (the period done is kept in `<state>/root-import.json`).
 //! 1. **Inbox.** Each `<inbox>/*.json` job ([`relayer::Job`]) handed over by a user who opts in, or by
-//!    the checkpoint prover: a release (journal and seal), a rule (B) checkpoint (journal and seal) or
+//!    the checkpoint's collector or prover: a release (journal and seal), a rule (B) checkpoint (journal and
+//!    seal, or its input, which the daemon proves itself: `--checkpoint-program`, [`crate::prover`]) or
 //!    a gas drop (receipt). Checked ([`relayer`]), then sent; the file moves to `<state>/done/` or
 //!    `<state>/refused/`, and one JSON line says what happened and why.
 //! 2. **Candidates on the vault.** Every live candidate (anyone's, rebuilt from its event and checked
-//!    against the digest the vault stored) whose wait is over is finalised with `finalizeAttested`.
+//!    against the digest the vault stored) whose wait is over is finalised with `finalizeAttested`. On a rule (A)
+//!    vault a finalisation is a second proof that echoes a beacon: with `--checkpoint-program`, a zone and
+//!    `--lez-account`, the daemon records the beacon if the vault has none from after the wait, sends its `Echo` on
+//!    LEZ, and writes `<state>/needs-finalization.json` for the collector, whose `checkpoint-input` job with that
+//!    `beaconIndex` it then proves and sends as `finalize`.
 //! 3. **Fees.** Whatever the vault credited this relayer (checkpoint fees; relay fees whose push
 //!    failed) is withdrawn with `claimOwed`.
 //! 4. **Burns on LEZ** (with a zone): the configuration's burns past the newest accepted burn
 //!    count; if there are any and no live candidate, `<state>/needs-checkpoint.json` tells the
-//!    checkpoint prover (a separate process: `e2e/crown`, stage 7) to cut one.
+//!    checkpoint's collector (`ferrata_attestor_module`, or `e2e/crown`, stage 7) to cut one.
 //!
 //! **Exactly once across kills and lost connections** (RFP-022 R.06). The daemon sends one Ethereum transaction
 //! at a time. Before it is sent, `<state>/inflight.json` names it (what it does, the inbox job it books, its
@@ -67,6 +72,7 @@ use sha2::Digest as _;
 
 use crate::eth::{self, IVault};
 use crate::lez::{self, Context, Ledger as _, Zone};
+use crate::prover::{Program, Prover, Step};
 use crate::relayer::{self, DropBook, DropContext, DropStep, DropTerms, IRelayVault, Job, Relayer, RootImport};
 use crate::{account, h32, hx};
 
@@ -207,6 +213,22 @@ pub struct Cli {
     /// x86, or a remote prover); with it the relayer wraps holders' succinct release receipts.
     #[arg(long, env = "FERRATA_WRAP_COMMAND", global = true)]
     pub wrap_command: Option<PathBuf>,
+    /// The vault's checkpoint program (its RISC Zero binary: `checkpoint_b.bin`, `checkpoint_b_lez040.bin`): with it and
+    /// --wrap-command the relayer proves the checkpoints whose input its inbox is given (`checkpoint-input` jobs), one at
+    /// a time, r0vm its child process. Its image id must be the vault's `checkpointImageId`; the start is refused otherwise.
+    #[arg(long, env = "FERRATA_CHECKPOINT_PROGRAM", global = true)]
+    pub checkpoint_program: Option<PathBuf>,
+    /// RISC Zero's `r0vm`, of the release the vault's verifier takes: it proves the checkpoints (a build with GPU support
+    /// proves on the GPU) and runs identity_p254 before every wrap. Default: the one RISC Zero's client finds for
+    /// identity_p254; `r0vm` on the PATH for checkpoints.
+    #[arg(long, env = "RISC0_SERVER_PATH", global = true)]
+    pub r0vm: Option<PathBuf>,
+    /// Threads of a checkpoint's proof (`RAYON_NUM_THREADS`; default: r0vm's own choice, every core).
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..), global = true)]
+    pub prove_threads: Option<u16>,
+    /// The nice value of a checkpoint's proof (0 to 19): it leaves the CPU to the machine's other programs.
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u8).range(0..=19), global = true)]
+    pub prove_nice: u8,
     /// Seconds a job may wait in the inbox for a temporary condition (root not final, delay, freeze, cap).
     #[arg(long, default_value_t = 7 * 24 * 3600, global = true)]
     pub max_job_age: u64,
@@ -425,7 +447,8 @@ fn record_state(state: &Path, id: &StateIdentity) -> Result<()> {
 /// booked (module documentation).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Inflight {
-    /// What it does: `submitCandidate:<newState>`, `finalizeAttested:<newState>`, `release:<NOut>`,
+    /// What it does: `submitCandidate:<newState>`, `finalizeAttested:<newState>`, `finalize:<newState>` and
+    /// `recordBeacon:<newState>` (rule (A)), `release:<NOut>`,
     /// `claimOwed:<token>`.
     pub key: String,
     pub label: String,
@@ -468,6 +491,10 @@ const VIA_LOGOS: &str = "logos";
 
 /// `--confirmations` on a live network when it is not given.
 const DEFAULT_CONFIRMATIONS: u64 = 3;
+
+/// What rule (A)'s collector is asked for, in the state directory: the candidate whose wait is over, the beacon recorded
+/// after it and that beacon's nonce, now in a block of LEZ.
+pub const NEEDS_FINALIZATION: &str = "needs-finalization.json";
 
 /// `--confirmations` when it is not given: 1 on a local anvil (its default chain id, 31337, or a client version that
 /// says so, read with retries), [`DEFAULT_CONFIRMATIONS`] otherwise.
@@ -531,6 +558,14 @@ struct ImportInflight {
     at: u64,
 }
 
+/// An `Echo` sent to LEZ (`<state>/echo-inflight.json`), until the zone's blocks show it.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct EchoInflight {
+    nonce: B256,
+    tx: String,
+    at: u64,
+}
+
 struct Daemon {
     p: DynProvider,
     r: Relayer,
@@ -553,6 +588,13 @@ struct Daemon {
     max_job_age: u64,
     /// The Groth16 prover command (wrapping), if any.
     wrap_command: Option<PathBuf>,
+    /// `--r0vm`, for identity_p254.
+    r0vm: Option<PathBuf>,
+    /// `--checkpoint-program`: the relayer's own checkpoint prover.
+    prover: Option<Prover>,
+    /// The beacon nonce whose `Echo` this daemon has seen in a block of the zone (rule (A)): the zone is not read again
+    /// for it.
+    echo_seen: Option<B256>,
     /// `--receipt-timeout`, `--import-wait`.
     receipt_timeout: u64,
     /// `--confirmations` (resolved: 1 on a local anvil when not given).
@@ -1020,7 +1062,7 @@ impl Daemon {
             // In ranges of LOG_CHUNK blocks, as the candidates' scan: one query from the record's block to the head
             // after a long outage could exceed an endpoint's range limit or --rpc-timeout at every attempt, and the
             // recovery, with every duty behind it, failed at every round (an independent review of the relayer's fixes).
-            "finalizeAttested" => {
+            "finalizeAttested" | "finalize" => {
                 use alloy::sol_types::SolEvent as _;
                 let new_state = word(&f.key)?;
                 let end = match at {
@@ -1610,23 +1652,31 @@ impl Daemon {
             let outcome = self.job(&file, &v).await;
             self.settle_job(&file, outcome)?;
         }
+        // A proof whose job was refused, or taken out of the inbox, is of no use any more.
+        if let Some(job) = self.prover.as_mut().and_then(|p| p.stop_without_job(inbox)) {
+            log(&s, "proof-stopped", json!({ "job": job, "reason": "its job is no longer in the inbox" }));
+        }
         if self.gas_drops_only {
             return Ok(());
         }
         // 2. Candidates whose wait is over.
         let Some(v) = self.pinned_view().await? else { return Ok(()) };
+        let mut to_finalize = false;
         for (c, ready_at) in self.r.candidates_at(&self.p, self.from_block, v.block).await? {
-            if !self.rule_b {
-                // Rule (A) finalises with a second proof echoing a beacon: the checkpoint prover's job.
-                log(
-                    &s,
-                    "candidate-not-finalized",
-                    json!({ "newState": c.newState, "reason": "rule (A) vault: finalize needs a beacon proof" }),
-                );
-                continue;
-            }
             if v.now < ready_at {
                 log(&s, "candidate-waiting", json!({ "newState": c.newState, "readyAt": ready_at, "now": v.now }));
+                continue;
+            }
+            if !self.rule_b {
+                // Rule (A) finalises with a second proof echoing a beacon.
+                match self.rule_a(&c, ready_at, &v).await {
+                    Ok(asked) => to_finalize |= asked,
+                    Err(e) => log(
+                        &s,
+                        "candidate-not-finalized",
+                        json!({ "newState": c.newState, "reason": format!("{e:#}") }),
+                    ),
+                }
                 continue;
             }
             let input: Bytes = IRelayVault::finalizeAttestedCall { c: c.clone() }.abi_encode().into();
@@ -1646,6 +1696,10 @@ impl Daemon {
                     break;
                 }
             }
+        }
+        let asked = self.state.join(NEEDS_FINALIZATION);
+        if !to_finalize && asked.exists() {
+            std::fs::remove_file(&asked)?;
         }
         // 3. Fees credited to this relayer (checkpoint fees always; a relay fee whose push failed).
         for token in self.tokens.clone() {
@@ -1681,18 +1735,99 @@ impl Daemon {
             if let Some((burns, covered)) =
                 relayer::checkpoint_needed(history.burns.len() as u64, &accepted, live.len())
             {
-                std::fs::write(
-                    &path,
-                    serde_json::to_vec_pretty(
-                        &json!({ "burns": burns, "accepted": covered, "finalState": v.final_state }),
-                    )?,
-                )?;
+                let ask = json!({ "burns": burns, "accepted": covered, "finalState": v.final_state });
+                write_atomic(&path, &serde_json::to_vec_pretty(&ask)?)?;
                 log(&s, "checkpoint-needed", json!({ "burns": burns, "accepted": covered }));
             } else if path.exists() {
                 std::fs::remove_file(&path)?;
             }
         }
         Ok(())
+    }
+
+    /// Rule (A), once the wait of candidate `c` is over (`ready_at`): the beacon, recorded now if the vault has none
+    /// from after the wait; its `Echo` on LEZ, sent from this relayer's LEZ account unless one is there already, whoever
+    /// sent it; then the word to the collector ([`NEEDS_FINALIZATION`]), whose answer is a `checkpoint-input` job with
+    /// `beaconIndex`. One step a round. `Ok(true)`: the collector is asked.
+    async fn rule_a(&mut self, c: &IRelayVault::Checkpoint, ready_at: u64, v: &relayer::VaultView) -> Result<bool> {
+        let s = self.sink.clone();
+        let (true, Some(me)) = (self.prover.is_some() && self.zone.is_some(), self.lez_me) else {
+            bail!(
+                "rule (A) vault: finalize needs a beacon proof (--checkpoint-program and --wrap-command; a zone and \
+                 --lez-account for the Echo)"
+            );
+        };
+        let Some((index, nonce)) = self.r.beacon_after(&self.p, ready_at, v.block).await? else {
+            let input: Bytes = IRelayVault::recordBeaconCall {}.abi_encode().into();
+            let key = format!("recordBeacon:{:#x}", c.newState);
+            match self.send(input, "recordBeacon", &key, None, None).await {
+                Ok((rc, via)) => {
+                    log(
+                        &s,
+                        "beacon-recorded",
+                        json!({ "newState": c.newState, "tx": rc.transaction_hash, "gasUsed": rc.gas_used, "via": via.to_json() }),
+                    );
+                    Inflight::clear(&self.state)?;
+                }
+                Err(e) => {
+                    log(&s, "beacon-refused", json!({ "newState": c.newState, "reason": format!("{e:#}") }));
+                    self.after_failed_send(&key).await?;
+                }
+            }
+            return Ok(false);
+        };
+        let (zone, ctx) = self.zone.as_mut().expect("checked above");
+        let inflight = self.state.join("echo-inflight.json");
+        if self.echo_seen != Some(nonce) && lez::history_of(&*zone, ctx).await?.echoes.contains(&nonce.0) {
+            self.echo_seen = Some(nonce);
+        }
+        if self.echo_seen != Some(nonce) {
+            let sent = std::fs::read(&inflight).ok().and_then(|b| serde_json::from_slice::<EchoInflight>(&b).ok());
+            if let Some(f) = sent.filter(|f| f.nonce == nonce && unix_now().saturating_sub(f.at) < self.import_wait) {
+                log(&s, "echo-pending", json!({ "nonce": nonce, "tx": f.tx, "ageSecs": unix_now().saturating_sub(f.at) }));
+                return Ok(false);
+            }
+            // Kept from before the send: an Echo lost in a kill or a failed answer is sent again after --import-wait; two
+            // of one nonce harm nothing (the proof takes the first), and each costs its LEZ fee.
+            let mut record = EchoInflight { nonce, tx: "sending".into(), at: unix_now() };
+            write_atomic(&inflight, &serde_json::to_vec_pretty(&record)?)?;
+            let call = lez::echo_call(ctx.program, ferrata_wallet::AccountId::new(me), nonce.0);
+            match zone.submit(&call).await {
+                Ok(tx) => {
+                    log(&s, "echo-sent", json!({ "newState": c.newState, "beaconIndex": index, "nonce": nonce, "tx": tx }));
+                    record.tx = tx;
+                    write_atomic(&inflight, &serde_json::to_vec_pretty(&record)?)?;
+                }
+                Err(e) => log(&s, "echo-failed", json!({ "nonce": nonce, "reason": format!("{e:#}") })),
+            }
+            return Ok(false);
+        }
+        if inflight.exists() {
+            std::fs::remove_file(&inflight)?;
+        }
+        let ask = json!({ "newState": c.newState, "burnRoot": c.burnRoot, "burnCount": c.burnCount, "tipId": c.tipId,
+                          "tipHash": c.tipHash, "beaconIndex": index, "nonce": nonce, "finalState": v.final_state });
+        write_atomic(&self.state.join(NEEDS_FINALIZATION), &serde_json::to_vec_pretty(&ask)?)?;
+        log(&s, "finalization-needed", ask);
+        Ok(true)
+    }
+
+    /// The vault call a `checkpoint-input` job ends in, with `seal`: a candidate's submission, or rule (A)'s finalisation
+    /// when the job names a beacon. Refused before anything is proven when the vault would refuse it.
+    async fn plan_checkpoint(
+        &self,
+        v: &relayer::VaultView,
+        journal: &[u8],
+        beacon_index: Option<u64>,
+        seal: Bytes,
+    ) -> Result<Bytes> {
+        match beacon_index {
+            None => self.r.plan_candidate(&self.p, v, journal, seal).await,
+            Some(i) => {
+                ensure!(!self.rule_b, "refused: beaconIndex is rule (A)'s, this vault runs rule (B)");
+                self.r.plan_finalisation(&self.p, v, journal, i, seal).await
+            }
+        }
     }
 
     /// Step 0: the vault's newest deposit root on LEZ, under the newest record of the configuration's instance.
@@ -1845,7 +1980,10 @@ impl Daemon {
                 let image = eth::view(&self.p, self.r.vault, IRelayVault::releaseImageIdCall {}, None).await?;
                 let work = self.state.join("wrap").join(hex::encode(&sha2::Sha256::digest(&journal)[..8]));
                 let started = std::time::Instant::now();
-                let seal = tokio::task::block_in_place(|| relayer::wrap_release(&receipt, image.0, &cmd, &work))?;
+                let r0vm = self.r0vm.clone();
+                let seal = tokio::task::block_in_place(|| {
+                    relayer::wrap_receipt(&receipt, image.0, "release", r0vm.as_deref(), &cmd, &work)
+                })?;
                 let wrap_s = started.elapsed().as_secs_f64();
                 let (req, input) = self.r.plan_release(&self.p, v, &journal, seal.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
@@ -1869,6 +2007,45 @@ impl Daemon {
                 Ok(
                     json!({ "kind": "candidate", "newState": c.newState, "burnRoot": c.burnRoot, "burnCount": c.burnCount, "tx": rc.transaction_hash, "gasUsed": rc.gas_used, "via": via.to_json() }),
                 )
+            }
+            Job::CheckpointInput { input, journal, beacon_index } => {
+                let (Some(cmd), true) = (self.wrap_command.clone(), self.prover.is_some()) else {
+                    bail!("refused: this relayer proves no checkpoints (--checkpoint-program and --wrap-command)");
+                };
+                let (input, journal) = (relayer::unhex(&input)?, relayer::unhex(&journal)?);
+                // The vault's word first, every round: nothing is proven, or proven on, for a checkpoint it does not take.
+                self.plan_checkpoint(v, &journal, beacon_index, Bytes::new()).await?;
+                let prover = self.prover.as_mut().expect("checked above");
+                let was = prover.proving().is_some();
+                let step = prover.step(&input, &journal, name.unwrap_or_default())?;
+                if let (false, Some(_)) = (was, prover.proving()) {
+                    log(&self.sink, "checkpoint-proving", json!({ "job": name, "inputBytes": input.len() }));
+                }
+                let (receipt, prove_s) = match step {
+                    Step::InFlight(why) => bail!(why),
+                    Step::Proven { receipt, secs } => (receipt, secs),
+                };
+                let image = prover.program().image;
+                let work = self.state.join("wrap").join(hex::encode(&sha2::Sha256::digest(&journal)[..8]));
+                let (started, r0vm) = (std::time::Instant::now(), self.r0vm.clone());
+                let seal = tokio::task::block_in_place(|| {
+                    relayer::wrap_receipt(&receipt, image, "checkpoint", r0vm.as_deref(), &cmd, &work)
+                })?;
+                let wrap_s = started.elapsed().as_secs_f64();
+                let call = self.plan_checkpoint(v, &journal, beacon_index, seal.into()).await?;
+                let c = relayer::checkpoint_from_journal(&journal)?.checkpoint;
+                let (kind, label) =
+                    if beacon_index.is_some() { ("finalized", "finalize") } else { ("candidate", "submitCandidate") };
+                let key = format!("{label}:{:#x}", c.newState);
+                let (rc, via) = self.send(call, label, &key, name, None).await?;
+                if let Some(p) = self.prover.as_mut() {
+                    p.forget(&input);
+                }
+                Ok(json!({
+                    "kind": kind, "proven": true, "proveSecs": prove_s, "wrapSecs": wrap_s, "newState": c.newState,
+                    "burnRoot": c.burnRoot, "burnCount": c.burnCount, "beaconIndex": beacon_index,
+                    "tx": rc.transaction_hash, "gasUsed": rc.gas_used, "via": via.to_json(),
+                }))
             }
             Job::GasDrop { receipt, one_time_npk, one_time_vpk } => {
                 let keys = relayer::OneTimeKeys::from_hex(&one_time_npk, &one_time_vpk).map_err(|e| {
@@ -2251,6 +2428,23 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     if cli.import_roots && zone.is_none() {
         bail!("--import-roots needs a zone: --sequencer or --lez-core, or --lez-devnet for the devnet");
     }
+    let prover = match (&cli.checkpoint_program, &cli.command) {
+        (Some(elf), Command::Run { .. }) => {
+            ensure!(cli.wrap_command.is_some(), "--checkpoint-program needs --wrap-command (the vault takes Groth16 seals)");
+            ensure!(!cli.gas_drops_only, "--gas-drops-only proves no checkpoints (--checkpoint-program)");
+            let r0vm = cli.r0vm.clone().unwrap_or_else(|| "r0vm".into());
+            let program = Program::load(elf, &r0vm, cli.prove_threads.map(usize::from), cli.prove_nice)?;
+            let want = eth::view(&p, vault, IRelayVault::checkpointImageIdCall {}, None).await?;
+            ensure!(
+                want.0 == program.image,
+                "--checkpoint-program {}: its image id is {}, the vault's checkpoint program is {want}",
+                elf.display(),
+                hx(&program.image)
+            );
+            Some(Prover::new(program, &cli.state)?)
+        }
+        _ => None,
+    };
     let mut d = Daemon {
         p,
         r,
@@ -2267,6 +2461,9 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         gas_drops_only: cli.gas_drops_only,
         max_job_age: cli.max_job_age,
         wrap_command: cli.wrap_command.clone(),
+        r0vm: cli.r0vm.clone(),
+        prover,
+        echo_seen: None,
         receipt_timeout: cli.receipt_timeout,
         confirmations,
         chain_id: expected_chain_id,
@@ -2297,6 +2494,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                 "gasDrops": zone_kind == Some("sequencer"), "zone": zone_kind, "importRoots": cli.import_roots,
                 "importEvery": cli.import_every, "maxGas": d.max_gas, "profitMarginBps": d.profit_margin_bps,
                 "confirmations": d.confirmations,
+                "checkpointProver": d.prover.as_ref().map(|x| { let p = x.program(); json!({ "image": hx(&p.image),
+                    "r0vm": p.version, "threads": p.threads, "nice": p.nice }) }),
                 "tokenWeiPerUnit": d.token_rates.iter().map(|(t, (w, u))| (format!("{t:#x}"), format!("{w}/{u}")))
                     .collect::<std::collections::BTreeMap<_, _>>(),
                 "sendVia": d.logos.as_ref().map_or_else(|| json!("plain"), |r| json!({ "path": "logos",
@@ -2406,10 +2605,13 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     break;
                 }
             }
+            // A proof in progress ends with the daemon; its job stays in the inbox, and the next start proves it again.
+            let proof = d.prover.as_mut().and_then(Prover::stop);
             // What a later start would find in flight (nothing, after a stop between rounds), and what the daemon asked
             // of Logos Core's modules (RFP-022 U.3: no connection of its own where it runs through them).
             let in_flight = json!({ "ethereum": Inflight::path(&d.state).exists(),
-                                    "rootImport": d.state.join("root-import-inflight.json").exists() });
+                                    "rootImport": d.state.join("root-import-inflight.json").exists(),
+                                    "proofStopped": proof });
             log(
                 &sink,
                 "stop",
@@ -2627,6 +2829,9 @@ mod tests {
             gas_drops_only: false,
             max_job_age: 0,
             wrap_command: None,
+            r0vm: None,
+            prover: None,
+            echo_seen: None,
             receipt_timeout: 5,
             confirmations: 1,
             chain_id,
@@ -2759,6 +2964,11 @@ mod tests {
         held: std::sync::Arc<Mutex<std::collections::BTreeSet<String>>>,
         /// Every eth_getLogs range asked (fromBlock, toBlock); one over 10,000 blocks is refused, as many endpoints do.
         log_ranges: std::sync::Arc<Mutex<Vec<(u64, u64)>>>,
+        /// `eth_call`'s answers by calldata (hex); any other call answers `0x`.
+        views: std::sync::Arc<Mutex<std::collections::BTreeMap<String, String>>>,
+        /// The devnet's zone on the same endpoint (`lez::DevnetZone`): the calls sent to it, and how many of them its
+        /// blocks show.
+        zone: std::sync::Arc<Mutex<(Vec<Value>, usize)>>,
     }
 
     struct Rpc {
@@ -2806,7 +3016,23 @@ mod tests {
                     self.raw.lock().unwrap().push(tx);
                     json!(HASH)
                 }
-                "eth_call" => json!("0x"),
+                "eth_call" => {
+                    let tx = &request["params"][0];
+                    let data = tx["input"].as_str().or(tx["data"].as_str()).unwrap_or_default().to_lowercase();
+                    json!(self.views.lock().unwrap().get(&data).map_or("0x", String::as_str))
+                }
+                "zone.applied" => {
+                    let zone = self.zone.lock().unwrap();
+                    return json!({ "ok": true, "result": { "applied": &zone.0[..zone.1], "touched": [] } });
+                }
+                "module.submit" => {
+                    let p = &request["params"];
+                    let to = &p["accounts"][p["root_index"].as_u64().unwrap_or_default() as usize];
+                    self.zone.lock().unwrap().0.push(
+                        json!({ "account": to["account"], "program": to["program"], "message": p["message"] }),
+                    );
+                    return json!({ "ok": true, "result": { "settled": true, "block": 7 } });
+                }
                 "eth_estimateGas" => json!(format!("0x{:x}", self.estimate)),
                 "eth_gasPrice" => json!(format!("0x{:x}", self.gas_price)),
                 "eth_getTransactionCount" => json!("0x0"),
@@ -2854,6 +3080,8 @@ mod tests {
                 no_receipt: Default::default(),
                 held: Default::default(),
                 log_ranges: Default::default(),
+                views: Default::default(),
+                zone: Default::default(),
             };
             let server = state.clone();
             let task = tokio::spawn(async move {
@@ -2916,6 +3144,21 @@ mod tests {
         fn broadcast_count(&self) -> usize {
             self.state.sent.lock().unwrap().len()
         }
+
+        /// What the vault answers to `call` from now on.
+        fn view<C: SolCall>(&self, call: C, returns: Vec<u8>) {
+            let hex = |b: &[u8]| alloy::primitives::hex::encode_prefixed(b);
+            self.state.views.lock().unwrap().insert(hex(&call.abi_encode()), hex(&returns));
+        }
+
+        /// The vault's beacons: (timestamp, nonce).
+        fn beacons(&self, list: &[(u64, B256)]) {
+            use alloy::sol_types::SolValue as _;
+            self.view(IRelayVault::beaconCountCall {}, U256::from(list.len()).abi_encode());
+            for (i, (at, nonce)) in list.iter().enumerate() {
+                self.view(IRelayVault::beaconsCall { index: U256::from(i) }, (U256::from(*at), *nonce).abi_encode());
+            }
+        }
     }
 
     impl Drop for Rpc {
@@ -2945,6 +3188,9 @@ mod tests {
             gas_drops_only: false,
             max_job_age: 60,
             wrap_command: None,
+            r0vm: None,
+            prover: None,
+            echo_seen: None,
             receipt_timeout: 2,
             confirmations: 1,
             chain_id: 31_337,
@@ -2962,6 +3208,160 @@ mod tests {
             logos: None,
             sink: Arc::new(|_| {}),
         }
+    }
+
+    /// A candidate of the vault's, submitted at 1,000 with delta 500, t = 3 and turns of 100 s (over at 1,700), and the
+    /// view a round reads.
+    fn rule_a_candidate(rpc: &Rpc) -> (IRelayVault::Checkpoint, relayer::VaultView) {
+        use alloy::sol_types::SolValue as _;
+        let c = IRelayVault::Checkpoint {
+            nMin: 4,
+            tMin: 3,
+            parentState: B256::repeat_byte(1),
+            newState: B256::repeat_byte(2),
+            burnRoot: B256::repeat_byte(3),
+            burnCount: 5,
+            importedLeafCount: 6,
+            sunset: false,
+            echoNonce: B256::ZERO,
+            tipId: 7,
+            tipHash: B256::repeat_byte(8),
+            n: 4,
+            t: 3,
+        };
+        let v = relayer::VaultView {
+            chain_id: 31_337,
+            cid: B256::repeat_byte(9),
+            final_state: c.parentState,
+            now: 2_000,
+            block: Some(1),
+        };
+        let digest = B256::from(ferrata_bridge_core::sha256(&relayer::checkpoint_journal(
+            v.chain_id,
+            Address::repeat_byte(2),
+            v.cid,
+            &c,
+        )));
+        rpc.view(
+            IRelayVault::candidatesCall { newState: c.newState },
+            (digest, c.tipHash, c.tipId, c.t, U256::from(1_000), 500u32, 0u64, Address::ZERO).abi_encode(),
+        );
+        rpc.view(IRelayVault::turnSecondsCall {}, U256::from(100).abi_encode());
+        (c, v)
+    }
+
+    /// Rule (A) after a candidate's wait (RFP-022 U.1, R.06): the relayer records the beacon, sends its `Echo` on LEZ,
+    /// and asks the collector for the second proof, one step a round. A beacon from before the wait's end does not
+    /// count; an `Echo` out is waited for, sent again only after `--import-wait`; one in a block is enough, whoever sent
+    /// it. Without a checkpoint program, a zone or a LEZ account it says so and sends nothing.
+    #[tokio::test]
+    async fn rule_a_records_the_beacon_sends_its_echo_then_asks_for_the_second_proof() -> Result<()> {
+        let rpc = Rpc::new(100_000, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "rule-a", 600_000);
+        d.rule_b = false;
+        let lines = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let seen = lines.clone();
+        d.sink = Arc::new(move |v| seen.lock().unwrap().push(v.clone()));
+        let last = || lines.lock().unwrap().last().map(|v| v["event"].as_str().unwrap_or_default().to_string());
+        let (c, v) = rule_a_candidate(&rpc);
+        let ready_at = relayer::candidate_ready_at(1_000, 500, 3, 100);
+        assert_eq!(ready_at, 1_700);
+        rpc.beacons(&[(1_699, B256::repeat_byte(0xa0))]);
+
+        let missing = d.rule_a(&c, ready_at, &v).await.unwrap_err().to_string();
+        assert!(missing.contains("--checkpoint-program") && missing.contains("--lez-account"), "{missing}");
+        assert_eq!(rpc.broadcast_count(), 0);
+
+        d.prover = Some(crate::prover::tests::Stub::new("rule-a-daemon").prover());
+        d.lez_me = Some([0x44; 32]);
+        let program = ferrata_wallet::AccountId::new([0x55; 32]);
+        let ctx = lez::Context { program, cid: v.cid.0, chain_id: v.chain_id, vault: [2; 20] };
+        d.zone = Some((Zone::Devnet(lez::DevnetZone::new(&rpc.url)?), ctx));
+
+        // The only beacon is a second too old: a new one is recorded.
+        assert!(!d.rule_a(&c, ready_at, &v).await?);
+        assert_eq!(last().as_deref(), Some("beacon-recorded"));
+        assert_eq!(rpc.broadcast_count(), 1);
+        let sent = rpc.state.sent.lock().unwrap()[0]["input"].as_str().unwrap_or_default().to_string();
+        assert_eq!(sent, alloy::primitives::hex::encode_prefixed(IRelayVault::recordBeaconCall {}.abi_encode()));
+        assert!(Inflight::load(&d.state)?.is_none(), "the beacon's record is cleared");
+
+        // Two beacons from after the wait: the first of them is the one.
+        let (nonce, later) = (B256::repeat_byte(0xa1), B256::repeat_byte(0xa2));
+        rpc.beacons(&[(1_699, B256::repeat_byte(0xa0)), (1_700, nonce), (1_900, later)]);
+        assert_eq!(d.r.beacon_after(&d.p, ready_at, None).await?, Some((1, nonce)));
+
+        // Its Echo goes out once, and is waited for.
+        assert!(!d.rule_a(&c, ready_at, &v).await?);
+        assert_eq!(last().as_deref(), Some("echo-sent"));
+        assert!(!d.rule_a(&c, ready_at, &v).await?);
+        assert_eq!(last().as_deref(), Some("echo-pending"));
+        let calls = rpc.state.zone.lock().unwrap().0.clone();
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["message"], format!("0x03{}", "a1".repeat(32)), "BridgeMessage::Echo of the beacon's nonce");
+        assert!(!d.state.join(NEEDS_FINALIZATION).exists());
+
+        // Lost on the way: sent again after --import-wait.
+        d.import_wait = 0;
+        assert!(!d.rule_a(&c, ready_at, &v).await?);
+        assert_eq!(rpc.state.zone.lock().unwrap().0.len(), 2);
+
+        // In a block: the collector is asked, for this candidate and this beacon.
+        rpc.state.zone.lock().unwrap().1 = 1;
+        assert!(d.rule_a(&c, ready_at, &v).await?);
+        let ask: Value = serde_json::from_slice(&std::fs::read(d.state.join(NEEDS_FINALIZATION))?)?;
+        assert_eq!((ask["beaconIndex"].as_u64(), &ask["nonce"], &ask["newState"]), (Some(1), &json!(nonce), &json!(c.newState)));
+        assert!(!d.state.join("echo-inflight.json").exists());
+        assert_eq!(rpc.broadcast_count(), 1, "one Ethereum transaction in all");
+        // Seen once, the zone is not read for it again.
+        let reads = || rpc.state.calls.lock().unwrap().iter().filter(|m| *m == "zone.applied").count();
+        let before = reads();
+        assert!(d.rule_a(&c, ready_at, &v).await?);
+        assert_eq!(reads(), before);
+        Ok(())
+    }
+
+    /// The second proof's job is checked against the vault before anything is proven: every check of the vault's
+    /// `finalize` but the seal's.
+    #[tokio::test]
+    async fn a_finalisation_the_vault_would_refuse_is_never_proven() -> Result<()> {
+        let rpc = Rpc::new(100_000, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "finalisation", 600_000);
+        d.rule_b = false;
+        let (c, v) = rule_a_candidate(&rpc);
+        let (early, nonce) = (B256::repeat_byte(0xa0), B256::repeat_byte(0xa1));
+        rpc.beacons(&[(1_699, early), (1_700, nonce)]);
+        let journal = |echo: B256, change: fn(&mut IRelayVault::Checkpoint)| {
+            let mut c = IRelayVault::Checkpoint { echoNonce: echo, ..c.clone() };
+            change(&mut c);
+            relayer::checkpoint_journal(v.chain_id, Address::repeat_byte(2), v.cid, &c)
+        };
+        let same: fn(&mut IRelayVault::Checkpoint) = |_| {};
+        let call = d.plan_checkpoint(&v, &journal(nonce, same), Some(1), Bytes::from_static(&[1, 2])).await?;
+        let sent = IRelayVault::finalizeCall::abi_decode(&call)?;
+        assert_eq!((sent.beaconIndex, sent.c.echoNonce, sent.seal.as_ref()), (U256::from(1), nonce, [1u8, 2].as_slice()));
+
+        for (what, bytes, index) in [
+            ("echoes no beacon", journal(B256::ZERO, same), 1),
+            ("does not echo beacon 1", journal(early, same), 1),
+            ("before the candidate's wait was over (1700)", journal(early, same), 0),
+            ("the vault has 2 beacons, none numbered 2", journal(nonce, same), 2),
+            ("has another journal", journal(nonce, |c| c.burnCount += 1), 1),
+            ("is already final", journal(nonce, |c| c.newState = c.parentState), 1),
+            ("(stale)", journal(nonce, |c| c.parentState = B256::repeat_byte(7)), 1),
+        ] {
+            let e = format!("{:#}", d.plan_checkpoint(&v, &bytes, Some(index), Bytes::new()).await.unwrap_err());
+            assert!(e.contains(what), "{what}: {e}");
+            assert!(!relayer::temporary(&e), "a final refusal: {e}");
+        }
+        let gone = journal(nonce, |c| c.newState = B256::repeat_byte(6));
+        rpc.view(IRelayVault::candidatesCall { newState: B256::repeat_byte(6) }, vec![0; 256]);
+        let e = format!("{:#}", d.plan_checkpoint(&v, &gone, Some(1), Bytes::new()).await.unwrap_err());
+        assert!(e.contains("is not a candidate"), "{e}");
+        d.rule_b = true;
+        let e = format!("{:#}", d.plan_checkpoint(&v, &journal(nonce, same), Some(1), Bytes::new()).await.unwrap_err());
+        assert!(e.contains("this vault runs rule (B)"), "{e}");
+        Ok(())
     }
 
     /// An independent review of the relayer's fixes: a job older than --max-job-age whose release went out and is not
