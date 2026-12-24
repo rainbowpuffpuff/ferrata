@@ -75,8 +75,12 @@ def rulea_by_modules(ctx):
         asked = "checkpoint-needed" if name == "A" else "finalization-needed"
         done = [e for e in lines if e["event"] == "job-done" and e["result"].get("kind") == kind]
         order = [events.index(e) if e in events else -1 for e in (asked, "checkpoint-proving", "job-done")]  # it asks every round
-        told.want(len(done) == 1 and -1 not in order and order == sorted(order) and events.count("checkpoint-proving") == 1
+        # An attempt that r0vm ended with an error is a line of its own, and the relayer starts the proof again.
+        again = [e["reason"] for e in lines if e["event"] == "job-deferred" and "the proof failed" in e["reason"]]
+        told.want(len(done) == 1 and -1 not in order and order == sorted(order) and events.count("checkpoint-proving") == 1 + len(again)
                   and events[-1] == "stop" and "job-refused" not in events, f"{name}: the relayer's lines: {sorted(set(events))}")
+        if again:
+            told.stated(f"{HERE}/README.md", _read(ctx, f"{HERE}/README.md"), ["started it again by itself"])
         result = done[0]["result"] if done else {}
         told.same(f"{name}: what it proved", (done[0]["job"] if done else None, result.get("proven"), result.get("newState"), result.get("burnRoot")),
                   (job["job"], True, made["newState"], theirs["burnRoot"]))
@@ -103,7 +107,7 @@ def rulea_by_modules(ctx):
         figures += [f"{ours['input']['inputBytes']:,} bytes", f"{round(ours['proveSecs']):,} s", f"{int(ours['gasUsed']):,} gas"]
         what = "the public run's blocks, burns and signers" if name == "A" else "the public run's, byte for byte"
         out.append(f"{part}: input {job['inputSha256'][:10]}… ({job['inputBytes']:,} bytes, tip {job['tipId']:,}): {what}; proof "
-                   f"{round(ours['proveSecs']):,} s, seal verified, {len(view)} requests, all reads")
+                   f"{round(ours['proveSecs']):,} s{f' after {len(again)} failed attempt' if again else ''}, seal verified, {len(view)} requests, all reads")
     told.same("the beacon the finalisation answers", int.from_bytes(_call(ctx, f"{RUN}/finalize-calldata.hex", 1, 0)[0][0], "big"),
               facts["finalisation"]["beaconIndex"])
     # The releases: the public run's two, paid what the public vault paid.
