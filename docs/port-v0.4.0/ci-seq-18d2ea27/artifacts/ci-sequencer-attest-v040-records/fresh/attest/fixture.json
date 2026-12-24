@@ -1,0 +1,43 @@
+{
+  "network": "sepolia",
+  "chain_id": 11155111,
+  "period": 1447,
+  "attested_slot": 11861699,
+  "signature_slot": 11861700,
+  "participants": 478,
+  "finalized_slot": 11861632,
+  "finalized_root": "0x2556754bfaf731b22e736e4cf460aa1d0394a2d9729f032ab680a7e53746201f",
+  "block": 12399662,
+  "block_hash": "0x0ace6272e34327a279bac3f1fd08e53cfd2625cce07d4fe81912f5f58719214e",
+  "state_root": "0xddc6f8fb8689f102061eb7837f6057af54da2fac24ed2ad7de8e99e38df75098",
+  "receipts_root": "0xb2c7b5e4c72148a8e7c78225722fa8ae20df94979af8f8c478ca4cb741e4c17a",
+  "receipts": 212,
+  "head_when_fetched": 12399730,
+  "storage": [
+    {
+      "address": "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238",
+      "slots": [
+        {
+          "slot": "0x000000000000000000000000000000000000000000000000000000000000000b",
+          "value": "0x0000000000000000000000000000000000000000000000009512a6184689ea57",
+          "getter": "totalSupply()"
+        }
+      ]
+    }
+  ],
+  "same_address": null,
+  "transfer": {
+    "tx_index": 8,
+    "log_index": 0,
+    "block_log_index": 17,
+    "logs_in_receipt": 3,
+    "token": "0x4eef93356089c7997528b764cbd937416c259d61",
+    "from": "0x78bc0f723a25dfc9d35918597784483e7bd56b41",
+    "to": "0x11935f80d8986cc9deeeb97fa0d4c398a2504c81",
+    "value": "0x0000000000000000000000000000000000000000000000000000000000177fa0"
+  },
+  "deposits": null,
+  "updates": [],
+  "hops": null,
+  "absent": null
+}
