@@ -1247,6 +1247,26 @@ CI_RUNS = (
          "sequencer-attest-v040": ("success", None),
          "sequencer-roundtrip-v040": ("success", None),
      }),
+    # testnet-041 at 3e67041e (one transaction at a time in the devnet's deployment): ci.yml's run of this tree, every
+    # v0.4.0 job passed.
+    ("docs/port-v0.4.0/ci-3e67041e", 51519566657, "3e67041ef3188003e91fa984aad54a38ced1421c",
+     {"workflow": "ci", "event": "workflow_dispatch", "branch": "testnet-041", "privacy": ("33", "33", "hold")}, {
+         "lez-040 (harness-1)": ("success", (45, 0, 0)),
+         "lez-040 (harness-2)": ("success", (37, 0, 0)),
+         "lez-040 (harness-3)": ("success", (47, 0, 0)),
+         "lez-040 (harness-4)": ("success", (39, 0, 1)),
+         "lez-040 (updater-gate)": ("success", (19, 0, 0)),
+         "lez-040 (updater-privacy)": ("success", (134, 0, 0)),
+         "lez-040-guests": ("success", None),
+     }),
+    # testnet-041 at 3e67041e: sequencer.yml dispatched there; the run passed, with the records the three v0.4.0 jobs
+    # uploaded.
+    ("docs/port-v0.4.0/ci-seq-3e67041e", 51519570858, "3e67041ef3188003e91fa984aad54a38ced1421c",
+     {"workflow": "sequencer", "event": "workflow_dispatch", "branch": "testnet-041"}, {
+         "sequencer-zone-v040": ("success", None),
+         "sequencer-attest-v040": ("success", None),
+         "sequencer-roundtrip-v040": ("success", None),
+     }),
 )
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
@@ -2223,6 +2243,8 @@ def _code_of_jobs(git_dir, wf_text: str, jobs: tuple, trees: tuple, head: str | 
                "docs/port-v0.4.0/ci-seq-3fc1253d",
                "docs/port-v0.4.0/ci-18d2ea27",
                "docs/port-v0.4.0/ci-seq-18d2ea27",
+               "docs/port-v0.4.0/ci-3e67041e",
+               "docs/port-v0.4.0/ci-seq-3e67041e",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
                SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
                # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)

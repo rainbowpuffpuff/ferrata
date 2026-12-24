@@ -1,0 +1,4 @@
+work/seq-0 is set up
+  channel signing public key  66ebd4e6f65f3ab70bc46f8fc7d4634fd2f4a160e89bd0abd3cacfe8f4be2106
+`start` creates the channel if it does not exist yet.
+Creating the channel stakes that key at genesis.
