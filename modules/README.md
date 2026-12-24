@@ -59,7 +59,7 @@ A Python client (`logos-logoscore-py`, `import logosctl`) drives the same daemon
 |---|---|---|
 | `ferrata_attest_module` | `ferrata_attest_module/` | `version`, `dry_run_attest`, `verify_checkpoint`, `fetch_log_proof`, `build_attest_tx`, `read_attestation`, `read_instance`, `advance`, `lez`, `lez_read`, `lez_submit` |
 | `ferrata_bridge_module` | `ferrata_bridge_module/` | `version`, `deposit`, `claim`, `burn`, `release`, `recover`, `status`, `prove_release`, `import_root`, `registry`, `wallet`, `admin` |
-| `ferrata_attestor_module` | `ferrata_attestor_module/` | `version`, `keygen`, `pubkey`, `deployment`, `certify`, `tier`, `attest`, `verify`, `collect`, `assemble`, `base`; the loop: `start`, `status`, `stop` |
+| `ferrata_attestor_module` | `ferrata_attestor_module/` | `version`, `keygen`, `pubkey`, `deployment`, `certify`, `tier`, `attest`, `verify`, `collect`, `assemble`, `base`; the loop: `start`, `status`, `stop`; rule (A)'s collector: `collector_start`, `collector_status`, `collector_stop` |
 | `ferrata_monitor_module` | `ferrata_monitor_module/` | `version`, `check`, `node_view`, `run`; the daemon: `start`, `status`, `stop`; `custody` (the watcher key into Logos Core's `keystore_module`, unlocked for `tx_sender_module`) |
 | `ferrata_updater_module` | `ferrata_updater_module/` | `version`, `check_config`, `run`; the daemon: `start`, `status`, `metrics`, `stop` |
 | `ferrata_relayer_module` | `ferrata_relayer_module/` | `version`, `run`; the daemon: `start`, `status`, `stop`; `custody` (the relayer's Ethereum key, likewise) |
@@ -230,6 +230,9 @@ carry a secret. Verdicts: the method's own, `refused` (the attestor or the colle
 | `start(request)` | `deployment`/`deployment_file`, `cert`/`cert_file`, `att_key_file`, `node`, `lez`, `work_dir`, `publish_dir`, `state_file`; optional `poll_secs` (10) or `poll_ms`, `slot_from`, `max_rounds`, `keep_rounds` | `started`: the loop asks the node every poll from the signed tip's slot (its answers saved per round), checks the final tier against the LEZ node, signs the tip, keeps the state file (never two histories) and publishes `att-<tip>.json` and `latest.json`; refused at once for a certificate that does not certify the key |
 | `status()` | — | running, rounds, how many signed a new tip, found it unchanged, were refused or failed, the last round and attestation, the last 50 rounds |
 | `stop()` | — | the loop ended after the round in hand; its final status |
+| `collector_start(request)` | `relayer_state` (the relayer's `--state` directory), `work_dir`, `node`, `lez`, `params` or `params_file`, `identity` or `identity_file` (the vault's deployment files), `prover` (the relayer's Ethereum address); optional `config_seen`, `poll_secs` (60), `range` (64 blocks a request), `pace_ms` (500), `max_rounds` | `started`: rule (A)'s collector, a second loop (LEZ v0.4.x builds). When `ferrata_relayer_module` asks for a checkpoint or a finalisation, it reads what is new on the channel and the zone, builds the checkpoint program's input, runs the rule on it natively and puts a `checkpoint-input` job into the relayer's inbox ([operator guide §5.5](../docs/guides/operator-guide.md#55-the-relayer-as-the-prover-with-a-collector-beside-it)) |
+| `collector_status()` | — | running, rounds, inputs built, errors, the last round and job, the last 50 rounds |
+| `collector_stop()` | — | asked to end after the round in hand, at once; `collector_status` gives the end |
 
 `lez` must be the attestor's own LEZ node (its sequencer's JSON-RPC, or a follower its operator runs), not a
 shared public RPC: the LEZ node decides which inscribed block is final in LEZ, so attestors that share one node
