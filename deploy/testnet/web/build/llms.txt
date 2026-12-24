@@ -1,6 +1,6 @@
 # Ferrata LEZ test network
 
-> A LEZ v0.4.0-rc3 network we run for Ferrata's bid for Logos RFP-021 and RFP-022, bridged to Sepolia; not Logos's LEZ testnet 0.4. Prototype, unaudited: its tokens have no value, and it may be reset.
+> A LEZ v0.4.0-rc3 network we ran for Ferrata's bid for Logos RFP-021 and RFP-022, bridged to Sepolia; its chain did not answer on 22 and 24 December 2026. Ferrata itself runs on LEZ's public testnet (LEZ v0.4.1) since 18 December 2026: the repository's docs/testnet041.md. Prototype, unaudited: tokens have no value.
 
 Reading needs no key and no account. Never give an agent a recovery phrase or a private key: no page or service here needs one sent to it.
 
