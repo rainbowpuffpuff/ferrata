@@ -82,8 +82,15 @@ vcall() { retry "$C" call "$VA" "$@" --rpc-url "$RPC" | awk '{print $1}'; }   # 
 tcall() { local t=$1; shift; retry "$C" call "$t" "$@" --rpc-url "$RPC" | awk '{print $1}'; }
 chain_now() { retry "$C" block latest --field timestamp --rpc-url "$RPC"; }
 errname() { python3 -I "$HERE/bin/errname.py" "$ABI" "$1" | head -n 1 | cut -d'(' -f1; }
-bal() { # bal TOKEN ADDR: ETH in wei, a token in its base units
-  if [ "$(lc "$1")" = "$ETH0" ]; then retry "$C" balance "$2" --rpc-url "$RPC"; else tcall "$1" "balanceOf(address)(uint256)" "$2"; fi
+bal() { # bal TOKEN ADDR [BLOCK]: ETH in wei, a token in its base units; at BLOCK (a provider that lacks it yet answers with an error: retried)
+  if [ "$(lc "$1")" = "$ETH0" ]; then retry "$C" balance "$2" --rpc-url "$RPC" ${3:+--block "$3"}; else tcall "$1" "balanceOf(address)(uint256)" "$2" ${3:+--block "$3"}; fi
+}
+settled() { # settled BLOCK: until three reads in a row know BLOCK (the public endpoint's servers can lag each other; 2 min at most)
+  local i n k=0
+  for i in $(seq 1 60); do
+    n=$("$C" block-number --rpc-url "$RPC" 2>/dev/null) && [ "${n:-0}" -ge "$1" ] && k=$((k + 1)) || k=0
+    [ $k -ge 3 ] && return 0; sleep 2
+  done
 }
 call_as() { # call_as NAME EXPECTED FROM ARGS...: an eth_call to the vault (ARGS: SIG ARGS... or raw calldata);
             # EXPECTED is "accepted" or an error name, alternatives with |. Returns 0 when it is as expected.
@@ -768,7 +775,10 @@ s_release() { # s_release NAME: the release through the relayer; the recipient's
   local n=$1 rcpt tok b0 b1x got exp; rcpt=$(meta "$RUN/release/$n.request.json" recipient); tok=$(bf "$n" token)
   b0=$(bal "$tok" "$rcpt") || die "$n: the recipient's balance"
   send_tx "release-$n" "$(cat "$RUN/release/$n.calldata")"
-  b1x=$(bal "$tok" "$rcpt") || die "$n: the recipient's balance after"
+  # both balances at the release's own block and the one before it, so that a lagging server cannot blur them (as it did after finalize)
+  local rb; rb=$(python3 -I -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["blockNumber"], 16))' "$RUN/tx/release-$n.json"); settled "$rb"
+  b0=$(bal "$tok" "$rcpt" $((rb - 1))) || die "$n: the recipient's balance before"
+  b1x=$(bal "$tok" "$rcpt" "$rb") || die "$n: the recipient's balance after"
   local -a FEES; mapfile -t FEES < <(vcall "fees(address,uint256,uint8)(uint256,uint256,uint256,uint256)" "$tok" "$(fee_index "$tok")" "$(bf "$n" denomIndex)")
   got=$(python3 -I -c 'import sys; print(int(sys.argv[2])-int(sys.argv[1]))' "$b0" "$b1x")
   exp=$(python3 -I -c 'import sys; a=[int(x) for x in sys.argv[1:]]; print(a[0]-a[1]-a[2]-a[3])' "$(bf "$n" amount)" "${FEES[2]}" "${FEES[3]}" "$(meta "$RUN/release/$n.request.json" relayFee)")

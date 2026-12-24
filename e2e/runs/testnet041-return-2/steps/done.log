@@ -1,0 +1,8 @@
+## 2026-12-24T05:53:23Z done start
+2026-12-24T05:53:23Z [done] the return leg is done: 22 vault transactions, probes 66 PASS and 0 FAIL
+$W/out/return2/raw/README.md: 134 lines
+record: a check failed: $W/out/return2/raw/scrub-check.txt, $W/out/return2/raw/secrets-check-*.txt, $W/out/return2/raw/mnemonic-check.txt; e2e/runs/testnet041-return-2.new left for inspection
+2026-12-24T05:53:29Z [done] STOP: record.sh: a check failed (its log); nothing committed
+## 2026-12-24T05:54:47Z done start
+2026-12-24T05:54:47Z [done] the return leg is done: 22 vault transactions, probes 66 PASS and 0 FAIL
+$W/out/return2/raw/README.md: 134 lines

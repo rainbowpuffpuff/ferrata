@@ -1,0 +1,10 @@
+## 2026-12-24T05:46:27Z finalize start
+0x54fdd69f26400f8c67296fabfeddd9bc592e796b39d760fcfa8212435e9135d3
+2026-12-24T05:46:29Z [finalize] finalize: sent 0x54fdd69f26400f8c67296fabfeddd9bc592e796b39d760fcfa8212435e9135d3 (relayer nonce 7)
+2026-12-24T05:46:37Z [finalize] finalize: 0x54fdd69f26400f8c67296fabfeddd9bc592e796b39d760fcfa8212435e9135d3 in block 12401080 (time 1798091196), status 1, 1000230 gas
+2026-12-24T05:46:37Z [finalize] STOP: finalState is not the candidate's newState
+## 2026-12-24T05:49:02Z finalize start
+2026-12-24T05:49:03Z [finalize] finalize: sent before as 0x54fdd69f26400f8c67296fabfeddd9bc592e796b39d760fcfa8212435e9135d3; its receipt
+2026-12-24T05:49:03Z [finalize] finalize: 0x54fdd69f26400f8c67296fabfeddd9bc592e796b39d760fcfa8212435e9135d3 in block 12401080 (time 1798091196), status 1, 1000230 gas
+2026-12-24T05:49:04Z [finalize] finalized: finalState 0x32988906d5fa23c0ce4a7173945325e2fdc08d8bb88e7c64f4dc007d9a9fb0e2, checkpoint 1, burn root 0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219 accepted at 1798091196
+2026-12-24T05:49:04Z [finalize] done

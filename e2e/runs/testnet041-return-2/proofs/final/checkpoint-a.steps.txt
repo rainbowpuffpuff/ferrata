@@ -1,0 +1,10 @@
+prove START 2026-12-23T23:09:15Z checkpoint-a 14 threads of 20, load 47.49 54.68 52.85
+id exit 0 0.1 s 23:09:15 load 47.49 54.68 52.85
+exec exit 0 9.8 s 23:09:25 load 49.70 54.90 52.95
+gpu skipped: 6166 MiB free
+prove exit 0 23765.4 s 05:45:31 load 145.58 137.35 118.24
+p254 exit 0 4.0 s 05:45:35 load 144.57 137.28 118.32
+wrap exit 0 48.6 s 05:46:24 load 155.25 140.71 120.45
+groth16 exit 0 0.0 s 05:46:24 load 155.25 140.71 120.45
+verify exit 0 0.0 s 05:46:24 load 155.25 140.71 120.45
+prove DONE 2026-12-24T05:46:24Z

@@ -111,7 +111,7 @@ for k in "$W/keys/rfp022" "$W/keys/rfp022-roles"; do
   [ -d "$k" ] || continue
   "$BIN/ferrata-day1" secrets-check --keys "$k" --dir "$N" > "$O/raw/secrets-check-$(basename "$k").txt" 2>&1 || rc=1
 done
-WL=/nix/store/ng7cdn3mbldnxr1sb9dffmh974mh1xdy-coins-bip39-0.12.0/src/wordlist/words/english.txt
+WL=$O/tools/bip39-english.txt   # BIP-39s own list, sha256 2f5eed53…dbda (the Nix copy used before was cleaned away)
 python3 -I "$W/out/run022/bin/mnemonic-check.py" "$N" "$WL" > "$O/raw/mnemonic-check.txt" 2>&1 || rc=1
 # no release input (a burn's note) and no key file came along
 if find "$N" -name '*.input' -o -name 'seed.txt' -o -name '*.pass' -o -name 'lez-wallet' | grep -q .; then echo "an input or key file is in the record" >> "$O/raw/scrub-check.txt"; rc=1; fi

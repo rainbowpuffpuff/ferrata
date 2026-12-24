@@ -111,3 +111,6 @@ amount 1000000000000000 wei
 2026-12-22T18:22:32Z [release-prep] release U-b05: 0x00000000 denom 0, recipient 0xb939375a586209441bc540752cd5052d043c4219, relay fee 2000000000000, nullifier 0xedb493e9f0eb4b6e…; the verifier accepts its seal
 2026-12-22T18:22:33Z [release-prep] releases prepared: 18, not yet: 0
 2026-12-22T18:22:33Z [release-prep] the early runs finished: 0 releases not prepared
+## 2026-12-23T11:03:38Z release-prep start
+2026-12-23T11:03:38Z [release-prep] releases prepared: 18, not yet: 0
+2026-12-23T11:03:38Z [release-prep] done

@@ -1,0 +1,5 @@
+## 2026-12-24T05:51:19Z release-U-b10 start
+0x5c7b0b4d071e2e8bc3d7cb2eec4f37b6fab6aa85f746a60a3d12ed08303a9b42
+2026-12-24T05:51:20Z [release-U-b10] release-U-b10: sent 0x5c7b0b4d071e2e8bc3d7cb2eec4f37b6fab6aa85f746a60a3d12ed08303a9b42 (relayer nonce 17)
+2026-12-24T05:51:26Z [release-U-b10] release-U-b10: 0x5c7b0b4d071e2e8bc3d7cb2eec4f37b6fab6aa85f746a60a3d12ed08303a9b42 in block 12401100 (time 1798091484), status 1, 657400 gas
+2026-12-24T05:51:32Z [release-U-b10] release U-b10: recipient 0x29704871237acda1c4965b6a4e546fc00d3968e8 0 -> 99650000 of 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F (+99650000; expected +99650000: amount less burn fee 0, checkpoint fee 100000 and relay fee)
