@@ -85,7 +85,12 @@ FERRATA_DEVNET_DIR="$out/devnet" FERRATA_DEVNET_PORT=$PORT FERRATA_DEVNET_ANVIL_
   "$repo/cli/target/debug/examples/miniapp_devnet" > "$out/devnet.log" 2>&1 &
 devnet=$!
 trap 'curl -s -d "{\"method\":\"shutdown\",\"params\":{}}" "http://127.0.0.1:$PORT/rpc" > /dev/null 2>&1 || true; sleep 1; kill $devnet 2>/dev/null || true' EXIT
-for _ in $(seq 1 480); do curl -sf "http://127.0.0.1:$PORT/" > /dev/null && break; sleep 0.5; done
+# It took more than four minutes to start on a busy GitHub Mac (run 51352071520): wait while it runs, 20 minutes at most.
+for _ in $(seq 1 2400); do
+  curl -sf "http://127.0.0.1:$PORT/" > /dev/null && break
+  kill -0 "$devnet" 2>/dev/null || { echo "the devnet ended before it answered: $(tail -n 20 "$out/devnet.log")" >&2; exit 1; }
+  sleep 0.5
+done
 dev info info
 
 # Two deposits to the devnet user's private account /0 (the tool's deposit, as the mini-app sends it).

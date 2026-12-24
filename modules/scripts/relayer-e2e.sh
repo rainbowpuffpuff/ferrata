@@ -117,7 +117,12 @@ if case " $PARTS " in *" roots "*) true ;; *) false ;; esac; then
     if [ -n "${own_core:-}" ]; then "$LOGOSCTL" --config-dir "$SESSION" daemon stop > /dev/null 2>&1 || true; fi
   }
   trap stop_all EXIT
-  for _ in $(seq 1 480); do curl -sf "http://127.0.0.1:$PORT/" > /dev/null && break; sleep 0.5; done
+  # (while it runs, 20 minutes at most, as in bridge_e2e.sh)
+  for _ in $(seq 1 2400); do
+    curl -sf "http://127.0.0.1:$PORT/" > /dev/null && break
+    kill -0 "$devnet" 2>/dev/null || { bad "the devnet ended before it answered: $(tail -n 5 "$out/devnet.log" | tr '\n' ' ')"; break; }
+    sleep 0.5
+  done
   # dev NAME METHOD [PARAMS_JSON]: the devnet's result in rep/NAME.json (a failure stops the part)
   dev() {
     local body
