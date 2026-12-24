@@ -1,8 +1,9 @@
 # Ferrata's run on LEZ's public testnet and Sepolia, read back from public endpoints every six hours: the light client's
 # newest slot against two beacon APIs, the deposits, claims, burns and releases, what the vault holds
-# (scripts/live-testnet041.py --text, the same reading as the README's local page). Read-only: nothing is signed or sent and
-# no secret is used. The job's summary is the report. Red means that something read disagrees, or that an endpoint did not
-# answer in three tries a minute apart: the report's end names it.
+# (scripts/live-testnet041.py --text, the same reading as the README's local page), first for the first vault, then for
+# the second (--vault 2; RISC Zero's verifier 3.2.0). Read-only: nothing is signed or sent and no secret is used. The
+# job's summary is the report. Red means that something read disagrees, or that an endpoint did not answer in three
+# tries a minute apart: the report's end names it.
 name: public-testnet
 
 on:
@@ -22,13 +23,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: The light client, the bridge and the vault, read now (read-only)
+      - name: The light client, the bridge and both vaults, read now (read-only)
         run: |
-          for try in 1 2 3; do
-            rc=0; python3 -I scripts/live-testnet041.py --text > report.txt || rc=$?
-            [ "$rc" = 2 ] && [ "$try" != 3 ] || break
-            sleep 60
+          worst=0
+          for vault in 1 2; do
+            for try in 1 2 3; do
+              rc=0; python3 -I scripts/live-testnet041.py --text --vault "$vault" > report.txt || rc=$?
+              [ "$rc" = 2 ] && [ "$try" != 3 ] || break
+              sleep 60
+            done
+            { echo '```text'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            cat report.txt
+            [ "$rc" = 0 ] || worst=$rc
           done
-          { echo '```text'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          cat report.txt
-          exit "$rc"
+          exit "$worst"

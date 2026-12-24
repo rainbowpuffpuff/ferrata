@@ -33,8 +33,8 @@ could not confirm.
   - `lez-guests.yml`, called by both (their jobs `programs` and `at-work-programs`): `lez-guests` (the LEZ programs the
     updater module embeds, built on Linux and compared with `docs/image-ids.md`, for the Mac packages).
   - `verify-online.yml`, daily and by hand: `online` (`python3 -I scripts/verify.py --all --online`, read-only).
-  - `public-testnet.yml`, every six hours and by hand: `live` (`python3 -I scripts/live-testnet041.py --text`, read-only:
-    the run on LEZ's public testnet; the job's summary is the report).
+  - `public-testnet.yml`, every six hours and by hand: `live` (`python3 -I scripts/live-testnet041.py --text`, for each of
+    our two vaults, read-only: the run on LEZ's public testnet; the job's summary is the report).
   - "none" means no workflow runs it.
   - "map: box" and "map: local" mean `scripts/ci/row-tests.toml` lists the test as run on the build box or by hand.
 - **Network.**

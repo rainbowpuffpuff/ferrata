@@ -179,6 +179,42 @@ class TestRecordedAnswers(unittest.TestCase):
         self.assertEqual(live.state["lez"]["others"]["v"], {})
 
 
+class TestTheSecondVault(unittest.TestCase):
+    """--vault 2: the vault of 24 December 2026, on RISC Zero's verifier 3.2.0."""
+
+    def test_its_index_is_its_own_record(self):
+        one, two = LIVE.Index(), LIVE.Index(records=LIVE.VAULTS[2])
+        self.assertEqual((one.which, two.which), (1, 2))
+        self.assertEqual((one.program, one.instance, one.bridge), (two.program, two.instance, two.bridge))
+        self.assertNotEqual(one.vault, two.vault)
+        self.assertNotEqual(one.cid, two.cid)
+        self.assertEqual(two.vault, "0xd29857fbc05f5f928015219c3dd4e2ca1c485d89")
+        self.assertIn("the second vault (0xd298…5d89)", LIVE.vault_title(two))
+        self.assertEqual(two.r_deposits, ["0.001 ETH"])
+
+    def test_the_verifier_with_the_fix_is_named(self):
+        live, _ = refreshed()
+        m = model_of(live)
+        self.assertIn("verifier 3.1.0 accepts forged receipts; docs/", LIVE.render_text(m, live.ix))
+        m["sections"]["state"]["verifier"]["v"]["selector"] = LIVE.GROTH16_320
+        text = LIVE.render_text(m, live.ix)
+        self.assertIn("the vault's verifier: RISC Zero's Groth16 verifier 3.2.0 at 0x", text)
+        self.assertIn("accepts forged receipts, 3.2.0 has the fix; LEZ v0.4.1 itself still uses 3.1.0; docs/", text)
+        self.assertIn("this vault checks proofs with 3.2.0, which has the fix", LIVE.render_fragment(m, live.ix))
+
+    def test_a_token_that_is_not_registered_on_lez(self):
+        live, _ = refreshed()
+        tusd = live.ix.tusd
+        live.state["lez"]["gates"]["v"][tusd] = {"role": "none"}
+        m = model_of(live)
+        self.assertEqual((m["disagree"], m["sections"]["state"]["lez_frozen"]["v"]), ([], []))
+        self.assertIn("not registered on LEZ, so not bridged: TUSD  [read ", LIVE.render_text(m, live.ix))
+        self.assertIn("Not registered on LEZ, so not bridged", LIVE.render_fragment(m, live.ix))
+        # with claims of it on LEZ the empty account is a fault
+        live.state["lez"]["claims"]["v"] = [{"block": 1, "ts": 0.0, "tx": "t", "token": tusd, "amount": 1, "public": False}]
+        self.assertIn("claims of TUSD on LEZ, but its account there holds nothing", model_of(live)["disagree"])
+
+
 class TestAnotherVault(unittest.TestCase):
     """One bridge program on LEZ serves every vault: this view counts the claims, burns and imports of its own
     configuration only (24 December 2026: a second vault's claim made the first one's claims exceed its deposits)."""

@@ -4,6 +4,7 @@ client and the bridge hold right now. Python 3.11+ standard library only; it nee
 
     python3 -I scripts/live-testnet041.py            # serves one page on 127.0.0.1 at a free port; prints its address
     python3 -I scripts/live-testnet041.py --text     # prints the same facts once, then exits
+    python3 -I scripts/live-testnet041.py --vault 2  # the second vault (24 December 2026, RISC Zero's verifier 3.2.0)
 
 Exit status of --text: 0 when everything read agrees, 1 when something read disagrees (named in the output), 2 when
 nothing disagrees but an endpoint did not answer (named too).
@@ -54,9 +55,12 @@ VT = _verifier_module()
 Unavailable, Answer = VT.Unavailable, VT.Answer
 
 RECORDS = ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-1", "e2e/runs/testnet041-return-1")
+# --vault: the light client's record, the vault's own with its way into LEZ, and its way back's (none until it is written)
+VAULTS = {1: RECORDS, 2: ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-2", "e2e/runs/testnet041-return-2")}
 BRIDGE_DOMAIN = "ferrata-lez/v1/bridge/"
 ETH = "0x" + "00" * 20
 GROTH16_310 = "0xe71e6620"  # RISC Zero 3.1.0's Groth16 verifier SELECTOR() (vault/script/params/verifier-31.json)
+GROTH16_320 = "0x2f34b762"  # RISC Zero 3.2.0's, the first release with the advisory's fix (ADR 0070)
 ADVISORY = "https://github.com/risc0/risc0/security/advisories/GHSA-2hwm-f3w3-mqh4"
 ADVISORY_DOC = "docs/security/risc0-advisory-2026-12-15/README.md"
 ETHERSCAN = "https://sepolia.etherscan.io"
@@ -228,6 +232,8 @@ class Index:
 
     def __init__(self, root: Path = ROOT, records=RECORDS):
         dirs = [root / d for d in records]
+        self.names = records
+        self.which = next((n for n, r in VAULTS.items() if tuple(records) == r), 1)
         self.rec = VT.Record(dirs)
         run = self.rec.run
         self.program = run["program"]
@@ -375,6 +381,7 @@ class Live:
         self.state = {"lez": {}, "sepolia": {}, "beacon": {}, "errors": {}, "done": set()}
         self.accounts = self._load_accounts()  # account (b58) -> decoded role, for the write-once ones
         self.summaries = {}  # block id -> (hash, summary) of decoded blocks
+        self.logs_name = "vault-logs.json" if index.which == 1 else f"vault-logs-{index.which}.json"
         self.logs = self._load_logs()
         self.immutables = {}
 
@@ -390,7 +397,7 @@ class Live:
             return {}
 
     def _load_logs(self):
-        f = self._cfile("vault-logs.json")
+        f = self._cfile(self.logs_name)
         try:
             d = json.loads(f.read_text()) if f and f.is_file() else None
         except ValueError:
@@ -750,7 +757,7 @@ class Live:
         logs = self.logs["logs"] + [lg for lg in got if not lg.get("removed")]
         keep = [lg for lg in logs if int(lg["blockNumber"], 16) <= fin]
         self.logs = {"to": min(fin, head), "logs": keep}
-        self._save("vault-logs.json", {"vault": v, "to": self.logs["to"], "logs": keep})
+        self._save(self.logs_name, {"vault": v, "to": self.logs["to"], "logs": keep})
         ev = {name: [] for name in EVENTS}
         names = {t: n for n, t in EVENTS.items()}
         for lg in logs:
@@ -878,24 +885,24 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
             m["disagree"].append(f"the vault's events hold {len(dep['v'])} deposits; its nextLeafIndex() says "
                                  f"{vault['v']['leaves']}")
     else:
-        br["deposits"] = rec(ix.r_deposits, "e2e/runs/testnet041-bridge-1")
+        br["deposits"] = rec(ix.r_deposits, ix.names[1])
     if vault:
         br["leaves"] = {**vault, "v": vault["v"]["leaves"]}
     imp = lz.get("imports")
     if imp and imp["v"]:
         br["imported"] = {**imp, "v": max(x[1] for x in imp["v"]), "note": f"{len(imp['v'])} ImportRoot transactions"}
     elif not imp:
-        br["imported"] = rec(ix.r_imported, "e2e/runs/testnet041-bridge-1")
+        br["imported"] = rec(ix.r_imported, ix.names[1])
     partial = bool(s.get("lez_from")) and s["lez_from"] > ix.lez_first  # --lez-from: only part of LEZ was read
     for side, key, r_val in (("claims", "claims", ix.r_claims), ("burns", "burns", ix.r_burns)):
         got = lz.get(key)
-        br[side] = got if got else rec(r_val, "e2e/runs/testnet041-bridge-1")
+        br[side] = got if got else rec(r_val, ix.names[1])
         if got and partial:
             br[side] = {**got, "note": f"only LEZ blocks from {s['lez_from']:,} (--lez-from)"}
     if lz.get("others") and lz["others"]["v"]:
         br["others"] = lz["others"]
     rel = sp.get("releases")
-    br["releases"] = rel if rel else rec([r[1] for r in ix.r_releases], "e2e/runs/testnet041-return-1")
+    br["releases"] = rel if rel else rec([r[1] for r in ix.r_releases], ix.names[2])
     if vault:
         bal = {ETH: vault["v"]["eth_balance"]}
         if "tusd_balance" in vault["v"]:
@@ -930,7 +937,7 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
     else:
         rt["checkpoint"] = rec({"index": len(ix.r_finalized) - 1, "finalized_at": None,
                                 "when": ix.r_finalized[-1][0] if ix.r_finalized else None},
-                               "e2e/runs/testnet041-return-1")
+                               ix.names[2])
     if sp.get("candidates") is not None:
         rt["candidates"] = sp["candidates"]
     if sp.get("beacon"):
@@ -954,9 +961,14 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
         stt["vault_frozen"] = {**vault, "v": frozen}
     gates = lz.get("gates")
     if gates:
-        frozen, now_ms = [], now * 1000
+        frozen, unregistered, now_ms = [], [], now * 1000
         for name, g in gates["v"].items():
             label = "the whole configuration" if name == "config" else tokname(m, name)
+            if name != "config" and g.get("role") == "none":
+                unregistered.append(label)
+                if any(c["token"] == name for c in (lz.get("claims") or {}).get("v", [])):
+                    m["disagree"].append(f"claims of {label} on LEZ, but its account there holds nothing")
+                continue
             if "gate" not in g:
                 frozen.append(f"{label}: its gate could not be read ({g.get('role')})")
                 continue
@@ -966,6 +978,8 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
             if g.get("sunset"):
                 frozen.append("the configuration is sunset")
         stt["lez_frozen"] = {**gates, "v": frozen}
+        if unregistered:
+            stt["unregistered"] = {**gates, "v": unregistered}
     ver = sp.get("verifier")
     if ver:
         stt["verifier"] = ver
@@ -987,6 +1001,8 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
 def verifier_name(v: dict) -> str:
     if v["selector"] == GROTH16_310:
         return "RISC Zero's Groth16 verifier 3.1.0"
+    if v["selector"] == GROTH16_320:
+        return "RISC Zero's Groth16 verifier 3.2.0"
     return f"a Groth16 verifier with selector {v['selector']} (not 3.1.0's {GROTH16_310})"
 
 
@@ -1021,8 +1037,12 @@ def amounts(model, items) -> str:
                      f"{tokname(model, t)}" for t, d in sorted(pt.items(), key=lambda kv: tokname(model, kv[0])))
 
 
+def vault_title(ix: Index) -> str:
+    return f"{'the second' if ix.which == 2 else 'the first'} vault ({ix.vault[:6]}…{ix.vault[-4:]})"
+
+
 def render_text(m: dict, ix: Index) -> str:
-    out = [f"Ferrata on the public LEZ testnet (v0.4.1), read {utc(m['now'])}. Nothing was sent.", ""]
+    out = [f"Ferrata on the public LEZ testnet (v0.4.1), {vault_title(ix)}, read {utc(m['now'])}. Nothing was sent.", ""]
     L, B, R, S = (m["sections"][k] for k in ("lc", "bridge", "return", "state"))
     out.append("1. The light client (RFP-021)")
     if "slot" in L:
@@ -1094,7 +1114,11 @@ def render_text(m: dict, ix: Index) -> str:
         v = S["verifier"]["v"]
         out.append(f"   the vault's verifier: {verifier_name(v)} at {v['groth16']}, behind an emergency stop "
                    f"({'tripped' if v['paused'] else 'not tripped'}, {'no owner' if int(v['owner'], 16) == 0 else 'owner ' + v['owner']})")
-    out.append(f"   RISC Zero's advisory of 15 December 2026: verifier 3.1.0 accepts forged receipts; {ADVISORY_DOC}")
+    if "unregistered" in S:
+        out.append(f"   not registered on LEZ, so not bridged: {', '.join(S['unregistered']['v'])}  [{src_text(S['unregistered'])}]")
+    fixed = "verifier" in S and S["verifier"]["v"]["selector"] == GROTH16_320
+    out.append("   RISC Zero's advisory of 15 December 2026: verifier 3.1.0 accepts forged receipts"
+               + (", 3.2.0 has the fix; LEZ v0.4.1 itself still uses 3.1.0" if fixed else "") + f"; {ADVISORY_DOC}")
     out.append("")
     for e in m["unanswered"]:
         out.append(f"NOT ANSWERED: {e}")
@@ -1288,8 +1312,14 @@ def render_fragment(m: dict, ix: Index) -> str:
         rows.append(row("The vault's verifier", E(f"{verifier_name(v)} at ") + a_ext(f"{ETHERSCAN}/address/{v['groth16']}",
                         v["groth16"][:10] + "…") + E(f", behind an emergency stop: {'tripped' if v['paused'] else 'not tripped'}"
                         f", {'no owner' if int(v['owner'], 16) == 0 else 'owner ' + v['owner']}"), S["verifier"]))
+    if "unregistered" in S:
+        rows.append(row("Not registered on LEZ, so not bridged", E(", ".join(S["unregistered"]["v"])), S["unregistered"]))
+    fixed = "verifier" in S and S["verifier"]["v"]["selector"] == GROTH16_320
     rows.append(row("RISC Zero's advisory of 15 December 2026", "In RISC Zero 3.1.0 and earlier a prover can forge "
-                    "receipts; the vault checks proofs with 3.1.0, and LEZ v0.4.1 checks private transactions with it. "
+                    "receipts; " + ("this vault checks proofs with 3.2.0, which has the fix, but LEZ v0.4.1 still checks "
+                                    "private transactions with 3.1.0. " if fixed else
+                                    "the vault checks proofs with 3.1.0, and LEZ v0.4.1 checks private transactions with it. ")
+                    +
                     f"What it means here: <code>{E(ADVISORY_DOC)}</code>; the advisory: "
                     + a_ext(ADVISORY, "GHSA-2hwm-f3w3-mqh4") + ".", None))
     out.append('<section aria-labelledby="h-st"><h2 id="h-st">4. State</h2>' + table("Freezes and the verifier", rows)
@@ -1498,6 +1528,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--text", action="store_true", help="print the facts once and exit (0 agree, 1 disagree, 2 an "
                     "endpoint did not answer)")
+    ap.add_argument("--vault", type=int, choices=sorted(VAULTS), default=1, help="which of our two vaults: 1 (default; "
+                    "RISC Zero's verifier 3.1.0) or 2 (3.2.0, deployed on 24 December 2026)")
     ap.add_argument("--port", type=int, default=0, help="the local port (default: a free one)")
     ap.add_argument("--open", action="store_true", help="open the page in the default browser")
     ap.add_argument("--lez", default=VT.LEZ_URL, help=f"the LEZ testnet's JSON-RPC (default {VT.LEZ_URL})")
@@ -1515,7 +1547,7 @@ def main(argv=None) -> int:
     a.sepolia_rpc = a.sepolia_rpc or ep["rpc"][:3]
     a.beacon = a.beacon or ep["beacon"][:3]
     VT.PACE = LockedPacer(a.rate)
-    ix = Index()
+    ix = Index(records=VAULTS[a.vault])
     live = Live(a, Net(timeout=a.timeout), ix)
     view = View(live, ix)
     if a.text:

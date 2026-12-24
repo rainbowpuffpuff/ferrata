@@ -16,10 +16,10 @@ its results: [docs/testnet041.md](docs/testnet041.md).
 
 To see it now, run `python3 -I scripts/live-testnet041.py`: one page on 127.0.0.1 that reads both chains from
 public endpoints. It shows the light client's newest Sepolia slot against two beacon APIs, the deposits, claims,
-burns and releases, and the return leg. It needs no key and sends nothing. GitHub makes the same reading every six
-hours: the newest report is the summary of the last
-[public-testnet run](https://github.com/rainbowpuffpuff/ferrata/actions/workflows/public-testnet.yml). To move test
-funds across yourself, see [docs/guides/try-public-testnet.md](docs/guides/try-public-testnet.md).
+burns and releases, and the return leg. It needs no key and sends nothing. `--vault 2` shows the second vault, the
+one with RISC Zero's verifier 3.2.0. GitHub makes both readings every six hours: the newest report is the summary of
+the last [public-testnet run](https://github.com/rainbowpuffpuff/ferrata/actions/workflows/public-testnet.yml). To
+move test funds across yourself, see [docs/guides/try-public-testnet.md](docs/guides/try-public-testnet.md).
 
 | What ran | Result | Record |
 |---|---|---|

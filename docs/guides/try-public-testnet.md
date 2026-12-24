@@ -20,7 +20,8 @@ python3 -I scripts/live-testnet041.py      # serves a page on 127.0.0.1 and prin
 
 It reads both chains live: the light client, the deposits, claims, burns and releases, and the return leg
 ([`scripts/live-testnet041.py`](../../scripts/live-testnet041.py)). Your crossing shows there as one more deposit,
-claim and burn. [`docs/testnet041.md`](../testnet041.md) re-checks the recorded runs.
+claim and burn. The page is of the first vault, the one this guide uses; `--vault 2` shows the second one, with RISC
+Zero's verifier 3.2.0. [`docs/testnet041.md`](../testnet041.md) re-checks the recorded runs.
 
 ![The live view of the public testnet run, 390 pixels wide](live-testnet041.png)
 
