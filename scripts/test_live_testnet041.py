@@ -192,6 +192,33 @@ class TestTheSecondVault(unittest.TestCase):
         self.assertIn("the second vault (0xd298…5d89)", LIVE.vault_title(two))
         self.assertEqual(two.r_deposits, ["0.001 ETH"])
 
+    def test_each_way_back_is_of_its_own_vault(self):
+        """The third record of --vault N is a trip through vault N: its page names that vault and not the other."""
+        vaults = {n: LIVE.Index(records=r).vault for n, r in LIVE.VAULTS.items()}
+        for n, names in LIVE.VAULTS.items():
+            page = ROOT / names[2] / "README.md"
+            if page.is_file():
+                text = page.read_text().lower()
+                self.assertIn(vaults[n], text, names[2])
+                self.assertFalse([v for m, v in vaults.items() if m != n and f"| vault | `{v}`" in text], names[2])
+
+    def test_from_the_record_alone(self):
+        """No endpoint answers: each vault's page says what its own record says, and no more."""
+        said = {}
+        for n, names in LIVE.VAULTS.items():
+            live = LIVE.Live(args(), LIVE.Net(transport=Replay({})), LIVE.Index(records=names))
+            live.refresh()
+            m = model_of(live)
+            self.assertEqual(exit_status(m), 2)
+            said[n] = LIVE.render_text(m, live.ix), LIVE.render_fragment(m, live.ix)
+        self.assertIn("deposits on Sepolia: 1 (0.001 ETH)  [from the record (e2e/runs/testnet041-bridge-2)]", said[2][0])
+        self.assertIn("this vault checks proofs with 3.2.0, which has the fix", said[2][1])
+        self.assertIn("the vault checks proofs with 3.1.0", said[1][1])
+        self.assertNotIn("None", said[1][0] + said[2][0])
+        if not (ROOT / LIVE.VAULTS[2][2]).is_dir():
+            self.assertIn("releases on Sepolia: 0  [from the record (no way back recorded yet)]", said[2][0])
+            self.assertIn("no checkpoint finalised yet  [from the record (no way back recorded yet)]", said[2][0])
+
     def test_the_verifier_with_the_fix_is_named(self):
         live, _ = refreshed()
         m = model_of(live)

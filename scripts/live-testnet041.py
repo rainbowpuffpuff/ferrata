@@ -55,8 +55,9 @@ VT = _verifier_module()
 Unavailable, Answer = VT.Unavailable, VT.Answer
 
 RECORDS = ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-1", "e2e/runs/testnet041-return-1")
-# --vault: the light client's record, the vault's own with its way into LEZ, and its way back's (none until it is written)
-VAULTS = {1: RECORDS, 2: ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-2", "e2e/runs/testnet041-return-2")}
+# --vault: the light client's record, the vault's own with its way into LEZ, and its way back's (none until it is written;
+# testnet041-return-2 is the first vault's second trip)
+VAULTS = {1: RECORDS, 2: ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-2", "e2e/runs/testnet041-return-3")}
 BRIDGE_DOMAIN = "ferrata-lez/v1/bridge/"
 ETH = "0x" + "00" * 20
 GROTH16_310 = "0xe71e6620"  # RISC Zero 3.1.0's Groth16 verifier SELECTOR() (vault/script/params/verifier-31.json)
@@ -234,7 +235,8 @@ class Index:
         dirs = [root / d for d in records]
         self.names = records
         self.which = next((n for n, r in VAULTS.items() if tuple(records) == r), 1)
-        self.rec = VT.Record(dirs)
+        self.back = records[2] if dirs[2].is_dir() else "no way back recorded yet"
+        self.rec = VT.Record(dirs[:2] + [d for d in dirs[2:] if d.is_dir()])
         run = self.rec.run
         self.program = run["program"]
         self.instance = run["instance"]
@@ -902,7 +904,7 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
     if lz.get("others") and lz["others"]["v"]:
         br["others"] = lz["others"]
     rel = sp.get("releases")
-    br["releases"] = rel if rel else rec([r[1] for r in ix.r_releases], ix.names[2])
+    br["releases"] = rel if rel else rec([r[1] for r in ix.r_releases], ix.back)
     if vault:
         bal = {ETH: vault["v"]["eth_balance"]}
         if "tusd_balance" in vault["v"]:
@@ -935,9 +937,8 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
     elif vault and vault["v"]["checkpoint_count"] == 0:
         rt["checkpoint"] = {**vault, "v": None}
     else:
-        rt["checkpoint"] = rec({"index": len(ix.r_finalized) - 1, "finalized_at": None,
-                                "when": ix.r_finalized[-1][0] if ix.r_finalized else None},
-                               ix.names[2])
+        rt["checkpoint"] = rec({"index": len(ix.r_finalized) - 1, "finalized_at": None, "when": ix.r_finalized[-1][0]}
+                               if ix.r_finalized else None, ix.back)
     if sp.get("candidates") is not None:
         rt["candidates"] = sp["candidates"]
     if sp.get("beacon"):
@@ -996,6 +997,11 @@ def build(s: dict, ix: Index, tokens: dict, now: float | None = None) -> dict:
     m["head"] = lz.get("head")
     m["last_refresh"] = s.get("last_refresh")
     return m
+
+
+def has_the_fix(state: dict, ix: Index) -> bool:
+    """Whether the vault's verifier is RISC Zero 3.2.0's: as Sepolia says, or, until it answers, as the vault was deployed."""
+    return state["verifier"]["v"]["selector"] == GROTH16_320 if "verifier" in state else ix.which == 2
 
 
 def verifier_name(v: dict) -> str:
@@ -1072,7 +1078,7 @@ def render_text(m: dict, ix: Index) -> str:
         if f["src"] == "chain":
             val = amounts(m, f["v"])
         elif isinstance(f["v"], list):
-            val = f"{len(f['v'])} ({', '.join(f['v'])})"
+            val = f"{len(f['v'])}" + (f" ({', '.join(f['v'])})" if f["v"] else "")
         else:
             val = str(f["v"])
         out.append(f"   {label}: {val}  [{src_text(f)}]")
@@ -1093,7 +1099,7 @@ def render_text(m: dict, ix: Index) -> str:
     if f and f["v"] and f["src"] == "chain":
         out.append(f"   newest finalised checkpoint: #{f['v']['index']}, finalised {utc(f['v']['finalized_at'])}, "
                    f"{f['v']['burn_count']} burns, {f['v']['imported']} deposits imported  [{src_text(f)}]")
-    elif f and f["src"] == "record":
+    elif f and f["v"] and f["src"] == "record":
         out.append(f"   newest finalised checkpoint: #{f['v']['index']} ({f['v']['when']})  [{src_text(f)}]")
     elif f:
         out.append(f"   no checkpoint finalised yet  [{src_text(f)}]")
@@ -1116,7 +1122,7 @@ def render_text(m: dict, ix: Index) -> str:
                    f"({'tripped' if v['paused'] else 'not tripped'}, {'no owner' if int(v['owner'], 16) == 0 else 'owner ' + v['owner']})")
     if "unregistered" in S:
         out.append(f"   not registered on LEZ, so not bridged: {', '.join(S['unregistered']['v'])}  [{src_text(S['unregistered'])}]")
-    fixed = "verifier" in S and S["verifier"]["v"]["selector"] == GROTH16_320
+    fixed = has_the_fix(S, ix)
     out.append("   RISC Zero's advisory of 15 December 2026: verifier 3.1.0 accepts forged receipts"
                + (", 3.2.0 has the fix; LEZ v0.4.1 itself still uses 3.1.0" if fixed else "") + f"; {ADVISORY_DOC}")
     out.append("")
@@ -1276,7 +1282,7 @@ def render_fragment(m: dict, ix: Index) -> str:
         link = f" ({tx_link(R['checkpoint_tx'])})" if R.get("checkpoint_tx") else ""
         rows.append(row("Newest finalised checkpoint", f"#{v['index']}, finalised {E(utc(v['finalized_at']))}: "
                         f"{v['burn_count']} burns, {v['imported']} deposits imported{link}", f))
-    elif f and f["src"] == "record":
+    elif f and f["v"] and f["src"] == "record":
         rows.append(row("Newest finalised checkpoint", f"#{f['v']['index']} ({E(str(f['v']['when']))})", f))
     elif f:
         rows.append(row("Newest finalised checkpoint", "none yet", f))
@@ -1314,7 +1320,7 @@ def render_fragment(m: dict, ix: Index) -> str:
                         f", {'no owner' if int(v['owner'], 16) == 0 else 'owner ' + v['owner']}"), S["verifier"]))
     if "unregistered" in S:
         rows.append(row("Not registered on LEZ, so not bridged", E(", ".join(S["unregistered"]["v"])), S["unregistered"]))
-    fixed = "verifier" in S and S["verifier"]["v"]["selector"] == GROTH16_320
+    fixed = has_the_fix(S, ix)
     rows.append(row("RISC Zero's advisory of 15 December 2026", "In RISC Zero 3.1.0 and earlier a prover can forge "
                     "receipts; " + ("this vault checks proofs with 3.2.0, which has the fix, but LEZ v0.4.1 still checks "
                                     "private transactions with 3.1.0. " if fixed else
