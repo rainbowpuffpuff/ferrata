@@ -141,7 +141,8 @@ pub fn signing_provider_with_timeout(
 /// Whether an RPC failure is the endpoint's and may pass on a retry: a transport failure (a closed connection, a
 /// timeout, an HTTP 429 or 5xx), a body that is not the JSON-RPC answer, a rate limit (-32005), or a node that lacks
 /// the block or state asked for (a load balancer's backend behind: "header not found", "block not found", "missing
-/// trie node"; -32001). A revert, or any other error the node answers, is not.
+/// trie node"; -32001; for `eth_getLogs` up to the newest block, [`behind_the_head`]). A revert, or any other error the
+/// node answers, is not.
 pub fn transient(e: &RpcError<TransportErrorKind>) -> bool {
     match e {
         RpcError::Transport(_) | RpcError::DeserError { .. } | RpcError::NullResp => true,
@@ -150,7 +151,8 @@ pub fn transient(e: &RpcError<TransportErrorKind>) -> bool {
                 return false;
             }
             let m = payload.message.to_lowercase();
-            payload.code == -32005
+            behind_the_head(e)
+                || payload.code == -32005
                 || payload.code == -32001
                 || ["header not found", "block not found", "missing trie node", "too many requests", "unknown block"]
                     .iter()
@@ -160,8 +162,16 @@ pub fn transient(e: &RpcError<TransportErrorKind>) -> bool {
     }
 }
 
+/// Whether the node refused a range of blocks because it ends at a block it does not have yet, one that another backend
+/// of the same endpoint had just named as the newest: "block range extends beyond current head block" (-32602; a burn on
+/// the public testnet stopped at it, before anything was sent, on 24 December 2026).
+fn behind_the_head(e: &RpcError<TransportErrorKind>) -> bool {
+    e.as_error_resp().is_some_and(|p| p.message.to_lowercase().contains("beyond current head"))
+}
+
 /// `f` until it succeeds or fails for good: up to four attempts, 0.1 s, 0.3 s and 0.9 s apart, while the failure is
-/// [`transient`]. One read the endpoint drops does not fail the whole round it is part of (R.06).
+/// [`transient`]. One read the endpoint drops does not fail the whole round it is part of (R.06). A node behind the head
+/// gets ten times as long, 13 s in all: the next block comes every 12 s.
 pub async fn retry_rpc<T, F, Fut>(mut f: F) -> std::result::Result<T, RpcError<TransportErrorKind>>
 where
     F: FnMut() -> Fut,
@@ -174,7 +184,8 @@ where
             Ok(v) => return Ok(v),
             Err(e) if attempt < 3 && transient(&e) => {
                 attempt += 1;
-                tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+                let wait = if behind_the_head(&e) { 10 * delay } else { delay };
+                tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
                 delay *= 3;
             }
             Err(e) => return Err(e),
@@ -318,7 +329,7 @@ pub async fn deposit_list(p: &DynProvider, vault: Address, from_block: u64, chun
             .event_signature(IVault::Deposit::SIGNATURE_HASH)
             .from_block(start)
             .to_block(end);
-        for log in p.get_logs(&filter).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
+        for log in retry_rpc(|| p.get_logs(&filter)).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
             let at = log.block_number.unwrap_or(end);
             let event = log
                 .log_decode::<IVault::Deposit>()
@@ -392,7 +403,7 @@ pub async fn accepted_roots(p: &DynProvider, vault: Address, from_block: u64, ch
             .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
             .from_block(start)
             .to_block(end);
-        for log in p.get_logs(&filter).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
+        for log in retry_rpc(|| p.get_logs(&filter)).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
             let e = log
                 .log_decode::<IVault::CheckpointFinalized>()
                 .map_err(|e| anyhow!("a CheckpointFinalized log does not decode: {e}"))?
@@ -464,7 +475,7 @@ pub async fn released_nullifiers(
             .event_signature(IVault::Release::SIGNATURE_HASH)
             .from_block(start)
             .to_block(end);
-        for log in p.get_logs(&filter).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
+        for log in retry_rpc(|| p.get_logs(&filter)).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
             let event = log
                 .log_decode::<IVault::Release>()
                 .map_err(|e| anyhow!("a Release log does not decode: {e}"))?
@@ -494,7 +505,7 @@ pub async fn refunded_leaves(
             .event_signature(IVault::Refund::SIGNATURE_HASH)
             .from_block(start)
             .to_block(end);
-        for log in p.get_logs(&filter).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
+        for log in retry_rpc(|| p.get_logs(&filter)).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
             let event = log
                 .log_decode::<IVault::Refund>()
                 .map_err(|e| anyhow!("a Refund log does not decode: {e}"))?
@@ -525,7 +536,7 @@ pub async fn accepted_burn_roots(
             .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
             .from_block(start)
             .to_block(end);
-        for log in p.get_logs(&filter).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
+        for log in retry_rpc(|| p.get_logs(&filter)).await.with_context(|| format!("eth_getLogs {start}..{end}"))? {
             let e = log
                 .log_decode::<IVault::CheckpointFinalized>()
                 .map_err(|e| anyhow!("a CheckpointFinalized log does not decode: {e}"))?
@@ -554,4 +565,43 @@ pub fn deposit_of_receipt(receipt: &TransactionReceipt) -> Option<IVault::Deposi
 /// An address from 20 bytes.
 pub fn address(bytes: [u8; 20]) -> Address {
     Address::from(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use alloy_json_rpc::ErrorPayload;
+
+    use super::*;
+
+    fn answered(code: i64, message: &'static str) -> RpcError<TransportErrorKind> {
+        RpcError::ErrorResp(ErrorPayload { code, message: message.into(), data: None })
+    }
+
+    // The public endpoint's own words of 24 December 2026, asked for the vault's events up to the block that its
+    // eth_blockNumber had just named.
+    const BEHIND: &str = "block range extends beyond current head block: requested 12404091, head 12404090";
+
+    #[test]
+    fn a_node_one_block_behind_is_asked_again_and_a_bad_request_is_not() {
+        assert!(transient(&answered(-32602, BEHIND)));
+        assert!(behind_the_head(&answered(-32602, BEHIND)));
+        assert!(!transient(&answered(-32602, "invalid params: expected a hex block number")));
+        assert!(!transient(&answered(-32602, "block range too large: at most 50000 blocks")));
+        assert!(!behind_the_head(&answered(-32005, "rate limit exceeded")));
+    }
+
+    #[tokio::test]
+    async fn a_read_up_to_the_newest_block_waits_for_the_node_to_have_it() {
+        let asked = AtomicU32::new(0);
+        let started = std::time::Instant::now();
+        let got = retry_rpc(|| {
+            let n = asked.fetch_add(1, Ordering::Relaxed);
+            async move { if n == 0 { Err(answered(-32602, BEHIND)) } else { Ok(n) } }
+        })
+        .await;
+        assert_eq!(got.unwrap(), 1);
+        assert!(started.elapsed() >= std::time::Duration::from_secs(1), "a second, not a tenth of one");
+    }
 }
