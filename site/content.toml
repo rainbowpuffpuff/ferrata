@@ -63,13 +63,13 @@ record = "e2e/runs/testnet041-1/README.md"
 recheck = "python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 e2e/runs/testnet041-return-1 --expect-delta 39660 --only config,updates"
 
 [[run]]
-id = "testnet041-bridge-2"
-title = "A second vault on Sepolia, on RISC Zero's verifier 3.2.0"
-date = "2026-12-24"
-evidence = [366]
-labels = ["Sepolia: real transactions"]
-record = "e2e/runs/testnet041-bridge-2/README.md"
-recheck = "python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 --expect-delta 39660 --only vault,deposits"
+id = "testnet041-return-3"
+title = "A round trip through a second vault, with proofs of RISC Zero 3.2.0"
+date = "2026-12-25"
+evidence = [367, 366]
+labels = ["LEZ's public testnet (v0.4.1)", "Sepolia: real transactions"]
+record = "e2e/runs/testnet041-return-3/README.md"
+recheck = "python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 e2e/runs/testnet041-return-3 --expect-delta 39660 --only vault,deposits,seals,releases"
 
 [[run]]
 id = "crown-live-4"

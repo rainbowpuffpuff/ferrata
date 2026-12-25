@@ -1,0 +1,86 @@
+2026-12-24T17:02:56Z [preflight] vault 0xD29857FbC05f5F928015219C3dD4E2CA1c485d89: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x8c8d9bdc002f71150ad75016c4085ca0a12776836b6061e62c676472bedffe5f, finalState 0x8c8d9bdc002f71150ad75016c4085ca0a12776836b6061e62c676472bedffe5f, checkpoints 0, beacons 0
+2026-12-24T17:02:56Z [preflight] burns: 1 in $W/out/vault2/return/burns.tsv (1xETH/0)
+2026-12-24T17:02:58Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.019038867491709808 ETH, nonce 26; gas price 329475470 wei; escrowed: ETH 1002000000000000 wei, token 0
+2026-12-24T17:02:58Z [preflight] our node: tip slot 6575565, last irreversible slot 6546369
+2026-12-24T17:03:03Z [preflight] parent: the state at 28394 rebuilt from T0 = 28394 is the vault's finalState 0x8c8d9bdc002f71150ad75016c4085ca0a12776836b6061e62c676472bedffe5f (0 burns, imported 0)
+2026-12-24T17:03:04Z [preflight] done
+2026-12-24T17:35:38Z [support] T = 28897, LAST = 28920
+2026-12-24T17:35:38Z [support] done
+2026-12-24T17:36:00Z [cand-build] read: {"from": 28394, "to": 28920, "blocks": 527, "bytes": 32839788, "sources": {"mine": 1, "rpc": 526}, "statusBytes": {"2": 149, "0": 378}, "rpcCalls": 10, "missing": 0, "firstMissing": []}; 1358 node blocks (slots 6538021..6577169)
+2026-12-24T17:36:03Z [cand-build] STOP: the candidate holds 0 burns; the parent's 0 and the 1 of $W/out/vault2/return/burns.tsv need 1
+driver exit 1 at 2026-12-24T17:36:03Z
+2026-12-24T17:37:47Z [support] v32b1: its burn is in block 28899 now, not 28897
+2026-12-24T17:51:53Z [support] T = 28899, LAST = 28930
+2026-12-24T17:51:53Z [support] done
+2026-12-24T17:52:20Z [cand-build] read: {"from": 28394, "to": 28930, "blocks": 537, "bytes": 36254448, "sources": {"mine": 149, "rpc": 388}, "statusBytes": {"2": 166, "0": 371}, "rpcCalls": 15, "missing": 0, "firstMissing": []}; 1396 node blocks (slots 6538021..6578119)
+2026-12-24T17:52:23Z [cand-build] candidate: T 28899, y 28899, blocks 28395..28930, newState 0x38199ab1aa8b77a81097389eab1db40170daeef85864a688084c330ffa3e1621, burnRoot 0xf98be5a9a8c35d1d0ae2acc6dc871361a16e60028bec563f89b58bfa9fac271f (1 burns: 0 before, 1 new), input 36258684 B
+2026-12-24T17:52:23Z [cand-build] done
+2026-12-24T18:13:07Z [cand-prove] proof $W/out/vault2/return/cand/checkpoint-a: exec 13.5 s prove 1190.2 s p254 1.9 s wrap 37.7 s
+2026-12-24T18:13:07Z [cand-prove] done
+2026-12-24T18:13:08Z	candidate: its burn root replaced, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-24T18:13:09Z	candidate: another prover named, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-24T18:13:09Z	candidate: an Echo nonce in a candidate	EchoNonceNotZero	EchoNonceNotZero	PASS
+2026-12-24T18:13:10Z	candidate: the real call	accepted	accepted	PASS
+2026-12-24T18:13:10Z [cand-check] done
+2026-12-24T18:13:10Z [owner-gate] the owner's answer is in $W/out/return2/APPROVED-config-change-a3c816f5 (written 2026-12-23T11:02:51Z; sha256 f3cd5c58b31d2bd2; copied to RUN/owner-approval.txt): going on
+2026-12-24T18:13:10Z [owner-gate] done
+2026-12-24T18:13:11Z	submit-candidate (eth_call first)	accepted	accepted	PASS
+2026-12-24T18:13:13Z [submit] submit-candidate: sent 0xdfac5b9f11c6aa085bf88a182672529b8596eee2fb4a67a21142e375f04494e7 (relayer nonce 26)
+2026-12-24T18:13:25Z [submit] submit-candidate: 0xdfac5b9f11c6aa085bf88a182672529b8596eee2fb4a67a21142e375f04494e7 in block 12404566 (time 1798136004), status 1, 1180409 gas
+2026-12-24T18:13:27Z	candidate: the same candidate again	CandidateAlreadySubmitted	CandidateAlreadySubmitted	PASS
+2026-12-24T18:13:27Z [submit] candidate submitted at 1798136004 (2026-12-24T18:13:24Z); t 3; W 41460 s; a beacon from 2026-12-25T05:44:24Z on
+2026-12-24T18:13:27Z [submit] done
+2026-12-24T18:14:43Z [release-prep] proof $W/out/vault2/return/release/v32b1: exec 0.1 s prove 1.9 s p254 1.4 s wrap 25.7 s
+2026-12-24T18:14:45Z [release-prep] ferrata release (v32b1, call), try 1: 
+2026-12-24T18:15:51Z [release-prep] release v32b1: 0x00000000 denom 0, recipient 0xbdd386caf4ce8431eaab7c45ceac39682fd24147, relay fee 2000000000000, nullifier 0x8a27edffb4fe92e8…; the verifier accepts its seal
+2026-12-24T18:15:52Z	release v32b1 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-24T18:15:52Z [release-prep] releases prepared: 1, not yet: 0
+2026-12-24T18:15:52Z [release-prep] done
+2026-12-25T04:17:57Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-25T04:18:08Z [wait-w] pre-sync failed (not fatal): Error: follow-head: the sequencer replaced blocks down to below the oldest state kept (block 28864; the follower was at 28864): it cannot go back
+2026-12-25T04:48:14Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-25T04:51:06Z [wait-w] pre-sync failed (not fatal): Terminated                 ( . $V/env.sh; export FERRATA_SEQUENCER_REMOTE="$LEZ_RPC" FERRATA_DAY1_MAX_FEE_CAP=100000000 FERRATA_RPC_PACE_MS=${PACE_MS:-1000} TMPDIR="$W/tmp/return2"; 
+2026-12-25T05:21:09Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-25T05:24:21Z [wait-w] pre-sync done
+2026-12-25T05:44:42Z [wait-w] W has passed: chain time 1798177476
+2026-12-25T05:44:42Z [wait-w] done
+2026-12-25T05:44:43Z	record-beacon (eth_call first)	accepted	accepted	PASS
+2026-12-25T05:44:45Z [beacon] record-beacon: sent 0x95dc7b36b14afd24f5173ba3e1b79824d92900abad88231a932acd88d9c07f41 (relayer nonce 27)
+2026-12-25T05:44:51Z [beacon] record-beacon: 0x95dc7b36b14afd24f5173ba3e1b79824d92900abad88231a932acd88d9c07f41 in block 12407778 (time 1798177488), status 1, 262068 gas
+2026-12-25T05:44:51Z [beacon] beacon 1 at 1798177488 (2026-12-25T05:44:48Z), nonce 0xf6f790f51781bbb3f936c0f14860d1d0ff8e32ad56389def1740252c37628b35
+2026-12-25T05:44:51Z [beacon] done
+2026-12-25T05:44:52Z [echo] payer-022 ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb before the Echo: 573499040 native LEZ base units
+2026-12-25T05:51:56Z [echo] payer-022 ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb after the Echo's send: 573409712
+2026-12-25T05:51:56Z [echo] Echo{0xf6f790f51781bbb3f936c0f14860d1d0ff8e32ad56389def1740252c37628b35} reported in LEZ block 29526 (tx 364ed9941af7f19f385e062fb885253f81c129b28fef7d545230129c1f012818)
+2026-12-25T05:51:56Z [echo] done
+2026-12-25T06:00:07Z [echo-find] Y = 29526 (head 29535; {"after":28899,"blocks":[29526],"readTo":29535,"y":29526})
+2026-12-25T06:00:07Z [echo-find] done
+2026-12-25T06:44:26Z [support-y] support after Y complete: LAST2 = 29564
+2026-12-25T06:44:26Z [support-y] done
+2026-12-25T06:45:50Z [final-build] read: {"from": 28394, "to": 29564, "blocks": 1171, "bytes": 71902049, "sources": {"mine": 187, "rpc": 984}, "statusBytes": {"2": 760, "0": 411}, "rpcCalls": 30, "missing": 0, "firstMissing": []}; 2949 node blocks (slots 6538021..6624834)
+2026-12-25T06:46:08Z [final-build] finalisation: Y 29526, support 29527 29540 29564, blocks 28395..29564, input 71908714 B
+2026-12-25T06:46:08Z [final-build] done
+2026-12-25T07:58:52Z [final-prove] proof $W/out/vault2/return/final/checkpoint-a: exec 70.4 s prove 4181.5 s p254 4.1 s wrap 105.0 s
+2026-12-25T07:58:52Z [final-prove] done
+2026-12-25T07:58:55Z	finalize: the candidate's own beacon (recorded at S, before S + W)	BeaconTooEarly	BeaconTooEarly	PASS
+2026-12-25T07:58:56Z	finalize: its burn root replaced, the real seal	CandidateMismatch	CandidateMismatch	PASS
+2026-12-25T07:58:57Z	finalize: the real call	accepted	accepted	PASS
+2026-12-25T07:58:57Z [final-check] done
+2026-12-25T07:58:58Z	finalize (eth_call first)	accepted	accepted	PASS
+2026-12-25T07:59:01Z [finalize] finalize: sent 0x1d633030e0a1a93c87fca90e2c8b44fca2123df20dab974607333e1167e6f44a (relayer nonce 28)
+2026-12-25T07:59:13Z [finalize] finalize: 0x1d633030e0a1a93c87fca90e2c8b44fca2123df20dab974607333e1167e6f44a in block 12408406 (time 1798185552), status 1, 1097366 gas
+2026-12-25T07:59:14Z [finalize] finalized: finalState 0x38199ab1aa8b77a81097389eab1db40170daeef85864a688084c330ffa3e1621, checkpoint 0, burn root 0xf98be5a9a8c35d1d0ae2acc6dc871361a16e60028bec563f89b58bfa9fac271f accepted at 1798185552
+2026-12-25T07:59:14Z [finalize] done
+2026-12-25T07:59:15Z [release-wait] token 0x0000000000000000000000000000000000000000: release delay 120 s: releases open at 1798185672 (2026-12-25T08:01:12Z)
+2026-12-25T07:59:16Z	release v32b1 inside its release delay (after finalize)	ReleaseDelayNotElapsed	ReleaseDelayNotElapsed	PASS
+2026-12-25T08:01:28Z [release-wait] done
+2026-12-25T08:01:30Z	release-v32b1 (eth_call first)	accepted	accepted	PASS
+2026-12-25T08:01:32Z [release-v32b1] release-v32b1: sent 0x6de364d59a6822d4ba8cd58bd6fb6a92a9a01e2818a18b889d7b5e9dc33e4279 (relayer nonce 29)
+2026-12-25T08:01:50Z [release-v32b1] release-v32b1: 0x6de364d59a6822d4ba8cd58bd6fb6a92a9a01e2818a18b889d7b5e9dc33e4279 in block 12408419 (time 1798185708), status 1, 922494 gas
+2026-12-25T08:01:57Z [release-v32b1] release v32b1: recipient 0xbdd386caf4ce8431eaab7c45ceac39682fd24147 0 -> 997000000000000 of 0x0000000000000000000000000000000000000000 (+997000000000000; expected +997000000000000: amount less burn fee 0, checkpoint fee 1000000000000 and relay fee)
+2026-12-25T08:01:57Z [releases] done
+2026-12-25T08:02:00Z	release v32b1 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-25T08:02:00Z [replay] done
+2026-12-25T08:02:00Z [done] the return leg is done: 4 vault transactions, probes 15 PASS and 0 FAIL
+2026-12-25T08:02:00Z [done] done
+driver exit 0 at 2026-12-25T08:02:00Z

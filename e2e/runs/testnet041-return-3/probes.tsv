@@ -1,0 +1,15 @@
+2026-12-24T18:13:08Z	candidate: its burn root replaced, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-24T18:13:09Z	candidate: another prover named, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-24T18:13:09Z	candidate: an Echo nonce in a candidate	EchoNonceNotZero	EchoNonceNotZero	PASS
+2026-12-24T18:13:10Z	candidate: the real call	accepted	accepted	PASS
+2026-12-24T18:13:11Z	submit-candidate (eth_call first)	accepted	accepted	PASS
+2026-12-24T18:13:27Z	candidate: the same candidate again	CandidateAlreadySubmitted	CandidateAlreadySubmitted	PASS
+2026-12-24T18:15:52Z	release v32b1 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-25T05:44:43Z	record-beacon (eth_call first)	accepted	accepted	PASS
+2026-12-25T07:58:55Z	finalize: the candidate's own beacon (recorded at S, before S + W)	BeaconTooEarly	BeaconTooEarly	PASS
+2026-12-25T07:58:56Z	finalize: its burn root replaced, the real seal	CandidateMismatch	CandidateMismatch	PASS
+2026-12-25T07:58:57Z	finalize: the real call	accepted	accepted	PASS
+2026-12-25T07:58:58Z	finalize (eth_call first)	accepted	accepted	PASS
+2026-12-25T07:59:16Z	release v32b1 inside its release delay (after finalize)	ReleaseDelayNotElapsed	ReleaseDelayNotElapsed	PASS
+2026-12-25T08:01:30Z	release-v32b1 (eth_call first)	accepted	accepted	PASS
+2026-12-25T08:02:00Z	release v32b1 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS

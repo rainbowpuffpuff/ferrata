@@ -1,0 +1,33 @@
+## 2026-12-24T18:15:52Z wait-w start
+done 6535121 6579871
+done 6535121 6581585
+done 6535121 6583400
+done 6535121 6585275
+done 6535121 6587095
+done 6535121 6588870
+done 6535121 6590698
+done 6535121 6592498
+done 6535121 6594235
+done 6535121 6596106
+done 6535121 6597920
+done 6535121 6599695
+done 6535121 6601513
+done 6535121 6603312
+done 6535121 6605152
+done 6535121 6606936
+done 6535121 6608771
+done 6535121 6610581
+done 6535121 6612395
+done 6535121 6614199
+done 6535121 6615993
+2026-12-25T04:17:57Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-25T04:18:08Z [wait-w] pre-sync failed (not fatal): Error: follow-head: the sequencer replaced blocks down to below the oldest state kept (block 28864; the follower was at 28864): it cannot go back
+done 6535121 6617817
+2026-12-25T04:48:14Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-25T04:51:06Z [wait-w] pre-sync failed (not fatal): Terminated                 ( . $V/env.sh; export FERRATA_SEQUENCER_REMOTE="$LEZ_RPC" FERRATA_DAY1_MAX_FEE_CAP=100000000 FERRATA_RPC_PACE_MS=${PACE_MS:-1000} TMPDIR="$W/tmp/return2"; 
+done 6535121 6619790
+2026-12-25T05:21:09Z [wait-w] pre-syncing the Echo's follower (read only)
+2026-12-25T05:24:21Z [wait-w] pre-sync done
+done 6535121 6621196
+2026-12-25T05:44:42Z [wait-w] W has passed: chain time 1798177476
+2026-12-25T05:44:42Z [wait-w] done

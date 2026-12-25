@@ -1,0 +1,10 @@
+prove START 2026-12-24T18:14:14Z v32b1 6 threads of 20, load 59.25 73.96 88.11
+id exit 0 0.0 s 18:14:14 load 59.25 73.96 88.11
+exec exit 0 0.1 s 18:14:14 load 59.25 73.96 88.11
+prove exit 0 1.9 s 18:14:16 load 59.25 73.96 88.11
+made on the GPU (risc0-r0vm 3.2.0, 2^19-cycle segments)
+p254 exit 0 1.4 s 18:14:17 load 59.06 73.68 87.94
+wrap exit 0 25.7 s 18:14:43 load 61.30 72.93 87.31
+groth16 exit 0 0.0 s 18:14:43 load 61.30 72.93 87.31
+verify exit 0 0.0 s 18:14:43 load 61.30 72.93 87.31
+prove DONE 2026-12-24T18:14:43Z

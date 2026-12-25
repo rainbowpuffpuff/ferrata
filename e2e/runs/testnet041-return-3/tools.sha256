@@ -1,0 +1,11 @@
+# ferrata, ferrata-day1 and ferrata_rule_a: the first vault's second trip's (e2e/runs/testnet041-return-2/tools.sha256)
+b79a79e15c07be70ccca91e5c2ceb4412e7fa2ebef0d4b75bea42694627a2d0d  ferrata
+71a3b8a66b22fea125d9febce43b07bcfe14107883289f0c0eb3b1cc45d1d400  ferrata-day1
+dc2e76a51932b18898a2631512787584f7f81a948bb0ae04a98aec69c9ea49c4  ferrata_rule_a
+# the guests, as before; the prover: ferrata-e2e and r0vm of RISC Zero 3.2.0, r0vm also built with CUDA from crates.io (--locked)
+0fbc547ff9e6c9566670ed4d28ba15d496b44310c58a2a015d896ca0de80d23c  $V/rt-programs/checkpoint_lez040.bin
+d0fdcac9fa71ee87d22014ccfbb90f4ac543ae2559838d85a9dd0315c7cae2ac  $V/rt-programs/release.bin
+d4fb95c8f38718b98640bb209ea040c134a8624ce8a65511361f213b8a996484  $V/wt-risc0-32/bridge/target/release/ferrata-e2e
+5cbe854677218af734a28f47df71daf43bf552c124a296300ef724ddb726fe6a  $W/tmp/risc0-320/r0vm
+699eb8926a1d96f9b7050d784017e8ac09d3a74a564849459719194e66697a01  $W/tmp/r0vm-cuda-32/bin/r0vm
+# image ids: checkpoint_lez040 0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f, release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd

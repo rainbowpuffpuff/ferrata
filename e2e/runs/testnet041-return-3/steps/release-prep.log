@@ -1,0 +1,7 @@
+## 2026-12-24T18:13:27Z release-prep start
+2026-12-24T18:14:43Z [release-prep] proof $W/out/vault2/return/release/v32b1: exec 0.1 s prove 1.9 s p254 1.4 s wrap 25.7 s
+2026-12-24T18:14:45Z [release-prep] ferrata release (v32b1, call), try 1: 
+amount 1000000000000000 wei
+2026-12-24T18:15:51Z [release-prep] release v32b1: 0x00000000 denom 0, recipient 0xbdd386caf4ce8431eaab7c45ceac39682fd24147, relay fee 2000000000000, nullifier 0x8a27edffb4fe92e8…; the verifier accepts its seal
+2026-12-24T18:15:52Z [release-prep] releases prepared: 1, not yet: 0
+2026-12-24T18:15:52Z [release-prep] done

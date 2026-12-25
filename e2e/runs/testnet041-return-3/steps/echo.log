@@ -1,0 +1,9 @@
+## 2026-12-25T05:44:51Z echo start
+2026-12-25T05:44:52Z [echo] payer-022 ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb before the Echo: 573499040 native LEZ base units
+364ed9941af7f19f385e062fb885253f81c129b28fef7d545230129c1f012818      473 B gas limit 3000000 max fee      100000000 bridge Echo of rule (A)'s nonce 0xf6f790f51781bbb3
+stage bridge-echo: 1 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 29; at the current base fees (8, 8) at most 24003784 if every one used its whole gas limit; the largest reserve 100000000
+[bridge-echo] 00 bridge Echo of rule (A)'s nonce 0xf6f790f51781bbb3: "applied" in block 29526 (exec gas 10693, storage gas 473, fee "89328")
+stage bridge-echo: every transaction applied in 131.8 s
+2026-12-25T05:51:56Z [echo] payer-022 ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb after the Echo's send: 573409712
+2026-12-25T05:51:56Z [echo] Echo{0xf6f790f51781bbb3f936c0f14860d1d0ff8e32ad56389def1740252c37628b35} reported in LEZ block 29526 (tx 364ed9941af7f19f385e062fb885253f81c129b28fef7d545230129c1f012818)
+2026-12-25T05:51:56Z [echo] done

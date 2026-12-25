@@ -37,13 +37,15 @@ Two more records hold 18 more crossings and their releases:
   scripts/verify-testnet041.py e2e/runs/testnet041-return-2 e2e/runs/testnet041-volume-1 e2e/runs/testnet041-bridge-1
   --expect-delta 39660 --only seals,releases`.
 
-One record is of a second vault:
+Two records are of a second vault on Sepolia, on RISC Zero's verifier 3.2.0, for the same bridge program and light client on LEZ:
 
-- `e2e/runs/testnet041-bridge-2/`: a second vault on Sepolia (2026-12-24), on RISC Zero's verifier 3.2.0, for the same bridge
-  program and light client on LEZ. Deployed in 7 transactions (blocks 12,403,494 to 12,403,504), with a first deposit of
-  0.001 ETH. Its round trip is running. It is another vault, so re-check it apart from the records above:
-  `python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 --expect-delta 39660 --only
-  vault,deposits`.
+- `e2e/runs/testnet041-bridge-2/`: the vault (2026-12-24), deployed in 7 transactions (Sepolia blocks 12,403,494 to 12,403,504), a deposit of
+  0.001 ETH, and on LEZ its `Init`, `Register`, `ImportRoot`, a private claim and a private burn (blocks 28,861 to 28,899).
+- `e2e/runs/testnet041-return-3/`: that burn's release (25 December). One checkpoint under rule (A), proven with RISC Zero 3.2.0: the candidate, the
+  wait, a beacon, the `Echo` on LEZ, the finalisation (Sepolia block 12,408,406); then 0.000997 ETH released to a fresh address (block 12,408,419).
+
+It is another vault, so re-check these two apart from the records above: `python3 -I scripts/verify-testnet041.py
+e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 e2e/runs/testnet041-return-3 --expect-delta 39660`.
 
 <!-- Later records: one line each, in the same form. -->
 
@@ -56,6 +58,7 @@ python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet04
 ```
 
 The latest results are under [Results (2026-12-24): all eight records](#results-2026-12-24-all-eight-records): 16 of the 16 checks pass.
+Those over the second vault's records are under [Results (2026-12-25): the second vault's records](#results-2026-12-25-the-second-vaults-records): 15 of the 16 pass; 1 waits for LEZ to mark blocks Finalized.
 The results over the first seven records are under [Results (2026-12-22): all seven records](#results-2026-12-22-all-seven-records). Two
 quick checks, each under a minute, are under
 [Results (2026-12-22): the two quick checks](#results-2026-12-22-the-two-quick-checks). The results over the first six
@@ -150,6 +153,22 @@ one probe at a time, because each is signed at the payer's next nonce. The retur
 
 Both attestation probes were sent on 2026-12-19, and both were refused. The record is
 `e2e/runs/testnet041-probes-1/` (see [Results](#results-2026-12-19)).
+
+## Results (2026-12-25): the second vault's records
+
+At 11:34Z on 2026-12-25 the verifier was run over the light client's record and the second vault's two: `python3 -I scripts/verify-testnet041.py
+e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-2 e2e/runs/testnet041-return-3 --expect-delta 39660`.
+It sent no transaction. Result: **16 checks, 15 PASS, 0 FAIL, 1 PENDING, 0 SKIP** (exit 0).
+
+- `vault`: its verifier is RISC Zero 3.2.0's Groth16 verifier behind its emergency stop; its configuration, images and
+  starting state are those of its record.
+- `seals`: three seals (the candidate's, the finalisation's and the release's), each accepted by the vault's own verifier,
+  each refused with a changed byte, each the one in its Sepolia transaction.
+- `releases`: the candidate and the release, the release's nullifier spent.
+- `finality`: 151 of the 152 recorded transactions are in Finalized blocks, with their recorded hashes;
+  the last one, the `Echo`, waits: LEZ marks a block Finalized about eight hours after it.
+
+`python3 -I scripts/verify.py testnet041-second-vault-online` runs the same command as one online check of `scripts/verify.py`.
 
 ## Results (2026-12-24): all eight records
 

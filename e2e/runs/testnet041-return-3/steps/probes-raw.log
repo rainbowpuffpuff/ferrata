@@ -1,0 +1,30 @@
+== 2026-12-24T18:13:08Z candidate: its burn root replaced, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== 2026-12-24T18:13:09Z candidate: another prover named, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== 2026-12-24T18:13:09Z candidate: an Echo nonce in a candidate
+Error: server returned an error response: error code 3: execution reverted, data: "0x986e96bb"
+== 2026-12-24T18:13:10Z candidate: the real call
+0x
+== 2026-12-24T18:13:11Z submit-candidate (eth_call first)
+0x
+== 2026-12-24T18:13:26Z candidate: the same candidate again
+Error: server returned an error response: error code 3: execution reverted, data: "0x6e076395"
+== 2026-12-24T18:15:51Z release v32b1 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-25T05:44:43Z record-beacon (eth_call first)
+0x0000000000000000000000000000000000000000000000000000000000000001
+== 2026-12-25T07:58:53Z finalize: the candidate's own beacon (recorded at S, before S + W)
+Error: server returned an error response: error code 3: execution reverted, data: "0xa3d09665"
+== 2026-12-25T07:58:55Z finalize: its burn root replaced, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0xf9573524"
+== 2026-12-25T07:58:57Z finalize: the real call
+0x
+== 2026-12-25T07:58:58Z finalize (eth_call first)
+0x
+== 2026-12-25T07:59:15Z release v32b1 inside its release delay (after finalize)
+Error: server returned an error response: error code 3: execution reverted, data: "0xedd7d80f"
+== 2026-12-25T08:01:30Z release-v32b1 (eth_call first)
+0x
+== 2026-12-25T08:01:58Z release v32b1 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"

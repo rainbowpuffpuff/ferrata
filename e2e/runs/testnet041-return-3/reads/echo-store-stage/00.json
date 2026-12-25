@@ -1,0 +1,14 @@
+{
+  "bytes": 473,
+  "gas_limit": 3000000,
+  "hash": "364ed9941af7f19f385e062fb885253f81c129b28fef7d545230129c1f012818",
+  "label": "bridge Echo of rule (A)'s nonce 0xf6f790f51781bbb3",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-25T05:48:49Z",
+  "signers": [
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "29"
+    }
+  ]
+}

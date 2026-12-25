@@ -1,7 +1,7 @@
 # testnet041-bridge-2: a second vault on Sepolia, on RISC Zero's verifier 3.2.0, for the bridge on LEZ's public testnet
 
-**Status, 24 December 2026: the vault is deployed; its first deposit is claimed and burned on LEZ. The way back runs: the checkpoint
-candidate is on Sepolia, and its wait ends on 25 December at 05:44:24Z.**
+**Status, 25 December 2026: the round trip is done.** The deposit was claimed and burned on LEZ, and 0.000997 ETH was released on Sepolia
+([`testnet041-return-3`](../testnet041-return-3/README.md)).
 
 RISC Zero's advisory of 15 December 2026 says that versions up to 3.1.0 accept forged proofs
 ([our note](../../../docs/security/risc0-advisory-2026-12-15/README.md)). A vault cannot change its verifier, so the vault of
@@ -36,7 +36,7 @@ RISC Zero's advisory of 15 December 2026 says that versions up to 3.1.0 accept f
    The second attempt was sent. LEZ reported it in block 28,897, then replaced its newest blocks, as it does before they are final:
    the burn is in **block 28,899**.
 
-Next: the beacon, its `Echo` on LEZ, the finalisation and the release on Sepolia, with proofs of RISC Zero 3.2.0.
+The way back, with proofs of RISC Zero 3.2.0: [`testnet041-return-3`](../testnet041-return-3/README.md).
 
 ## Limits
 
@@ -54,5 +54,5 @@ python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet04
 bash vault/script/check-verifier.sh 0xD29857FbC05f5F928015219C3dD4E2CA1c485d89 https://rpc.sepolia.ethpandaops.io
 ```
 
-On 24 December 2026 at 20:23Z, 13 of the first command's 16 checks passed and none failed. Three were waiting: two for the way back, one
-for LEZ to mark the five blocks above final, which takes about eight hours. The second command printed `ok` at 15:14Z.
+On 25 December 2026 at 11:34Z, with the way back's record (`e2e/runs/testnet041-return-3`) added to the first command, 15 of its 16 checks
+passed and none failed; 1 waited for LEZ to mark blocks final. The second command printed `ok` on 24 December at 15:14Z.

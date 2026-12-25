@@ -31,6 +31,7 @@ move test funds across yourself, see [docs/guides/try-public-testnet.md](docs/gu
 | Freezes | Every freeze on both chains set, shown refusing, and lifted. One LEZ burn was refused inside block 25,288 (code 242, `FROZEN`). Nothing is left frozen. | [testnet041-freezes-1](e2e/runs/testnet041-freezes-1/README.md), [testnet041-freezes-2](e2e/runs/testnet041-freezes-2/README.md) |
 | The crossings of 22 December | 18 more deposits on Sepolia (9 of 0.001 ETH, 9 of 100 TUSD), one `ImportRoot`, 18 private claims and 18 burns (17 private): 20 deposits, 20 claims and 20 burns in all. | [testnet041-volume-1](e2e/runs/testnet041-volume-1/README.md) |
 | Their 18 releases | One rule (A) checkpoint over the 18 burns: the candidate, the wait, a beacon, the `Echo` on LEZ, the finalisation (24 December). Then all 18 released on Sepolia, each to its own address (blocks 12,401,091 to 12,401,108). All 20 burns are paid out. | [testnet041-return-2](e2e/runs/testnet041-return-2/README.md) |
+| The second vault's round trip | On RISC Zero's verifier 3.2.0. One deposit on Sepolia, a private claim and a private burn on LEZ, one rule (A) checkpoint proven with RISC Zero 3.2.0, then 0.000997 ETH released on Sepolia (block 12,408,419, 25 December). Its replay was refused. | [testnet041-bridge-2](e2e/runs/testnet041-bridge-2/README.md), [testnet041-return-3](e2e/runs/testnet041-return-3/README.md) |
 <!-- One row per later record, in the same form. -->
 
 Where it is:
@@ -44,7 +45,7 @@ Where it is:
   rule (A), `deltaFloor` 39,660 s, RISC Zero's Groth16 verifier 3.1.0.
 - **Second vault on Sepolia**, since 24 December:
   [`0xD29857FbC05f5F928015219C3dD4E2CA1c485d89`](https://sepolia.etherscan.io/address/0xD29857FbC05f5F928015219C3dD4E2CA1c485d89):
-  the same rule, programs and wait, on RISC Zero's verifier 3.2.0.
+  the same rule, programs and wait, on RISC Zero's verifier 3.2.0. It paid its first release on 25 December.
 
 Check it in two minutes from a clone. You need Python 3.11 and nothing else: no key, and nothing is sent.
 
@@ -68,14 +69,16 @@ Limits:
 
 - **RISC Zero's advisory of 15 December 2026**
   ([GHSA-2hwm-f3w3-mqh4](https://github.com/risc0/risc0/security/advisories/GHSA-2hwm-f3w3-mqh4)): in RISC Zero
-  3.1.0 and earlier, a prover can forge receipts of every kind. The vault checks proofs with verifier 3.1.0. LEZ
-  v0.4.1 checks private transactions with risc0-zkvm 3.1.0. The fix is RISC Zero 3.2.0, and no LEZ release has it
-  (the newest is v0.4.1, of 30 November). Until both sides move, a forged proof could release what the vault holds:
-  test tokens only, 0.008049 Sepolia ETH and 103.4 TUSD after the last release (Sepolia block 12,401,108).
+  3.1.0 and earlier, a prover can forge receipts of every kind. The fix is RISC Zero 3.2.0. The first vault checks
+  proofs with verifier 3.1.0, the second with 3.2.0. LEZ v0.4.1 checks private transactions with risc0-zkvm 3.1.0,
+  and no LEZ release has the fix (the newest is v0.4.1, of 30 November). Until LEZ moves too, a forged proof could
+  release what either vault holds. That is test tokens only: 0.008049 Sepolia ETH and 103.4 TUSD in the first, and
+  0.000003 Sepolia ETH in the second (25 December).
   - **Our side.** The run's four proofs, made again with 3.2.0, pass RISC Zero's own verifier 3.2.0 on Ethereum mainnet
     and Sepolia ([record](e2e/runs/risc0-3.2.0-1/README.md)). A vault cannot change its verifier, so we deployed a second
-    vault on verifier 3.2.0 on 24 December ([record](e2e/runs/testnet041-bridge-2/README.md)). Its first round trip with
-    the LEZ testnet is running.
+    vault on verifier 3.2.0 on 24 December ([record](e2e/runs/testnet041-bridge-2/README.md)). A deposit went through it
+    to the LEZ testnet and back: it was released on 25 December against proofs of 3.2.0
+    ([record](e2e/runs/testnet041-return-3/README.md)).
   - **LEZ's side** is for Logos to move; a draft pull request does it
     ([#1240](https://github.com/logos-blockchain/logos-execution-zone/pull/1240)). We tried the change ourselves, two
     version numbers and the lock file: on a local network LEZ then refuses a 3.1.0 proof and accepts a 3.2.0 one
@@ -94,11 +97,11 @@ Limits:
 
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
    requirements of RFP-021 and the 68 of RFP-022, **54 and 59 are shown** under our strict rule; 4 and 8 in part,
-   1 and 1 not yet, 0 and 0 wait on Logos (24 December 2026). Each row gives its reason, tests and evidence.
+   1 and 1 not yet, 0 and 0 wait on Logos (25 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
-   the 174 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
+   the 175 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
    3.11, and Node or Foundry for a few, which skip without them); then `python3 -I scripts/verify.py --all --online`
-   runs the 25 online checks, read-only.
+   runs the 26 online checks, read-only.
 3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records, the one command that reads them
    back from public endpoints, what each check backs, and its results.
 4. **The run records:** [docs/EVIDENCE.md](docs/EVIDENCE.md): every run and test, where it ran, whether its proofs

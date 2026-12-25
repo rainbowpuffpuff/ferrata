@@ -1,7 +1,8 @@
 """RISC Zero 3.2.0, the fix for the forged receipts of GHSA-2hwm-f3w3-mqh4 and GHSA-q269-jqj2-29mg (15 December 2026):
 e2e/runs/risc0-3.2.0-1, the public return leg's four proofs made again with it, and RISC Zero's own deployments of its
 Groth16 verifier 3.2.0 on Ethereum mainnet and Sepolia (ADR 0070); LEZ v0.4.1 itself on 3.2.0, and the bridge's whole
-round trip with LEZ, the provers and the vault's verifier on it, both on local networks."""
+round trip with LEZ, the provers and the vault's verifier on it, both on local networks; the round trip through the second
+vault on Sepolia, whose verifier is 3.2.0, with LEZ's public testnet."""
 from __future__ import annotations
 
 import hashlib
@@ -28,10 +29,10 @@ def _hex(p) -> bytes:
     return bytes.fromhex(p.read_text().strip().removeprefix("0x"))
 
 
-def proofs(root, run=RUN) -> dict:
-    """name -> (seal, image id, journal) of the four proofs under run/proofs, the files testnet041-return-1 keeps."""
+def proofs(root, run=RUN, names=PROOFS) -> dict:
+    """name -> (seal, image id, journal) of the proofs under run/proofs, in the files testnet041-return-1 keeps."""
     out = {}
-    for name, pre in PROOFS.items():
+    for name, pre in names.items():
         base = root / run / "proofs"
         if not (base / f"{pre}seal.hex").is_file():
             raise CheckFailed(f"{run}/proofs/{pre}seal.hex: missing")
@@ -278,3 +279,71 @@ def _bridge(ctx):
             "a node on either version applies its own recorded chain whole and stops at the first private transaction proven "
             "with the other"] + list(zone.roundtrip(
                 ctx, BRIDGE_RUN, lez041.IMAGE_B_F1, zone.RELEASE_ID, require_release="3.2.0", prover=prover))
+
+
+VAULT2, BACK2 = "e2e/runs/testnet041-bridge-2", "e2e/runs/testnet041-return-3"  # the second vault, and its way back
+TRIP = {"candidate": "cand/", "finalisation": "final/", "release": "release/v32b1."}
+SENT = ["finalize", "record-beacon", "release-v32b1", "submit-candidate"]
+CHECKPOINT_FEE = 10 ** 12  # wei a burn, in force on the vault; the relay fee is the release journal's last word
+
+
+@check(id="testnet041-second-vault", family="record", mode="offline", evidence=(366, 367),
+       rows=("RFP-022 F.7", "RFP-022 R.8", "RFP-022 Sec.2", "RFP-022 Sec.3"),
+       title="The second vault's round trip with LEZ's public testnet, with proofs of RISC Zero 3.2.0",
+       what=f"{BACK2}: the candidate's, the finalisation's and the release's proofs (seal, image id, journal), the "
+            "transactions on Sepolia, the probes and the recipient's balance",
+       against=f"{VAULT2}: the vault's address, configuration id, image ids and starting state, and the burn's transaction; the "
+               "three journals against each other; verifylib/groth16.py: each seal verifies with 3.2.0's key, and not with "
+               "3.1.0's or with one byte changed",
+       inputs=(VAULT2, BACK2))
+def _second_vault(ctx):
+    def rows(run, name):
+        return [ln.split("\t") for ln in (ctx.root / run / name).read_text().splitlines() if ln]
+
+    def word(x) -> bytes:
+        return int(x).to_bytes(32, "big") if isinstance(x, int) else bytes.fromhex(x.removeprefix("0x").rjust(64, "0"))
+
+    params = json.loads((ctx.root / VAULT2 / "params/params-A.json").read_text())
+    ps = proofs(ctx.root, BACK2, TRIP)
+    c, f, r = ([j[i:i + 32] for i in range(0, len(j), 32)] for _, _, j in ps.values())
+    head, *burns = rows(BACK2, "burns.tsv")
+    burn = dict(zip(head, burns[0]))
+    lez = {t[3]: t for t in rows(VAULT2, "transactions.tsv") if t[0] == "lez"}
+    sent = {(t[1], t[2], t[6]) for t in rows(BACK2, "transactions.tsv")}
+    probes = {t[1]: t[2:5] for t in rows(BACK2, "probes.tsv")}
+    echo = json.loads((ctx.root / BACK2 / "reads/echo-store-stage/stage.json").read_text())
+    _, _, to, before, after, got, _ = rows(BACK2, "balances.tsv")[0]
+    due = int(burn["amount"]) - CHECKPOINT_FEE - int.from_bytes(r[10], "big")
+    images = [word(params["checkpointImageIdA"])] * 2 + [word(params["releaseImageId"])]
+    facts = {
+        "the vault's image ids": [i for _, i, _ in ps.values()] == images,
+        "Sepolia, this vault and its configuration in all three journals":
+            all(w[1:4] == [word(11155111), word(params["lezConfig"]["vault"]), word(params["lezConfigId"])] for w in (c, f, r)),
+        "the candidate continues the vault's starting state": c[6] == word(params["genesisState"]),
+        "one burn, one deposit imported": c[9] == c[10] == word(1),
+        "the finalisation is the candidate's, with a nonce": f[:12] + f[13:] == c[:12] + c[13:] and c[12] == word(0) != f[12],
+        "the nonce is the Echo's on LEZ": f[12] == word(echo["info"]["nonce"]),
+        "one burn, in the block the vault's record gives": len(burns) == 1 and burn["lezTx"] in lez
+            and lez[burn["lezTx"]][4] == burn["lezBlock"] and int(burn["lezBlock"]) <= int.from_bytes(c[13], "big"),
+        "the release is of the checkpoint's burn root": r[4] == c[8],
+        "the release's token, amount and recipient are the burn's":
+            r[6:9] == [word(burn["token"]), word(int(burn["amount"])), word(burn["recipient"])],
+        "four transactions on Sepolia, each successful": sorted(n for n, _, _ in sent) == SENT and {s for _, _, s in sent} == {"0x1"},
+        "every probe as expected": bool(probes) and all(p[2] == "PASS" for p in probes.values()),
+        "the release refused before the finalisation, and again after it was paid": [probes.get(f"release v32b1 {k}", [""])[0] for k in (
+            "while the candidate waits (its burn root not final)", "again (replay)")] == ["BurnRootNotAccepted", "NullifierAlreadyUsed"],
+        "the recipient got the amount less the fees": to.lower() == burn["recipient"].lower() and int(after) - int(before) == int(got) == due,
+    }
+    fail_if([f"does not hold: {k}" for k, ok in facts.items() if not ok], BACK2)   # the cheap facts first
+    problems = []
+    for name, (seal, image, journal) in ps.items():
+        digest = hashlib.sha256(journal).digest()
+        ok, rel, why = groth16.verify_seal(seal, image, digest)
+        if not ok or rel != "3.2.0":
+            problems.append(f"{name}: the seal does not verify with 3.2.0's key: {why or rel}")
+        for s, what in ((bytes.fromhex("e71e6620") + seal[4:], "3.1.0's key"), (seal[:-1] + bytes([seal[-1] ^ 1]), "one byte changed")):
+            if groth16.verify_seal(s, image, digest)[0]:
+                problems.append(f"{name}: the seal also verifies with {what}")
+    fail_if(problems, BACK2)
+    return [f"{len(facts)} of {len(facts)} facts of the trip agree; 3 of 3 seals verify with RISC Zero 3.2.0's key only",
+            f"{int(burn['amount']) / 1e18:g} ETH burned in LEZ block {int(burn['lezBlock']):,}, {due / 1e18:g} ETH paid to {burn['recipient']}"]

@@ -1,0 +1,4 @@
+## 2026-12-25T06:44:26Z final-build start
+2026-12-25T06:45:50Z [final-build] read: {"from": 28394, "to": 29564, "blocks": 1171, "bytes": 71902049, "sources": {"mine": 187, "rpc": 984}, "statusBytes": {"2": 760, "0": 411}, "rpcCalls": 30, "missing": 0, "firstMissing": []}; 2949 node blocks (slots 6538021..6624834)
+2026-12-25T06:46:08Z [final-build] finalisation: Y 29526, support 29527 29540 29564, blocks 28395..29564, input 71908714 B
+2026-12-25T06:46:08Z [final-build] done

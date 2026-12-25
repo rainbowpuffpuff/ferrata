@@ -397,6 +397,43 @@ class Risc0320Checks(unittest.TestCase):
                 mock.patch.object(r320, "CODE_HASH", mod.hx(mod.keccak256(bytes.fromhex("6001")))):
             return self._run(self.LIVE, ROOT)
 
+    def test_second_vault_and_its_tampers(self):
+        """testnet041-second-vault (EVIDENCE rows 366 and 367)."""
+        name = "testnet041-second-vault"
+        with tempfile.TemporaryDirectory(prefix="second-vault-", dir=SCRATCH) as td:
+            root = self._copy(name, Path(td))
+            r = self._run(name, root)
+            self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+            back, vault = root / r320.BACK2, root / r320.VAULT2
+            journal = (back / "proofs/final/journal.hex").read_text()
+            at = journal.index("0x") + 2 if "0x" in journal else 0
+            burn = (back / "burns.tsv").read_text().splitlines()[1].split("\t")
+            seal = (back / "proofs/release/v32b1.seal.hex").read_text().strip()
+            nonce = json.loads((back / "reads/echo-store-stage/stage.json").read_text())["info"]["nonce"]
+            for path, old, new, want in (
+                    (back / "burns.tsv", burn[7], "0x" + "11" * 20, "the release's token, amount and recipient are the burn's"),
+                    (back / "transactions.tsv", "\t0x1\n", "\t0x0\n", "four transactions on Sepolia, each successful"),
+                    (back / "probes.tsv", "\tPASS\n", "\tFAIL\n", "every probe as expected"),
+                    (back / "probes.tsv", "NullifierAlreadyUsed", "accepted", "and again after it was paid"),
+                    (back / "balances.tsv", "997000000000000", "998000000000000", "the recipient got the amount less the fees"),
+                    (back / "reads/echo-store-stage/stage.json", nonce, "0x" + "22" * 32, "the nonce is the Echo's on LEZ"),
+                    (back / "proofs/final/journal.hex", journal[at + 12 * 64:at + 13 * 64], "0" * 64, "the finalisation is the candidate's, with a nonce"),
+                    (back / "proofs/cand/exec.out", "250c31ce", "250c31cf", "the vault's image ids"),
+                    (vault / "params/params-A.json", '"lezConfigId": "0x0dd80303', '"lezConfigId": "0x0dd80304', "this vault and its configuration in all three journals"),
+                    (vault / "params/params-A.json", '"genesisState": "0x8c8d9bdc', '"genesisState": "0x8c8d9bdd', "the candidate continues the vault's starting state"),
+                    (vault / "transactions.tsv", f"{burn[5]}\t{burn[6]}", f"{burn[5]}\t28897", "one burn, in the block the vault's record gives"),
+                    (back / "proofs/release/v32b1.seal.hex", seal, seal[:-1] + ("0" if seal[-1] != "0" else "1"), "release: the seal does not verify with 3.2.0's key")):
+                with self.subTest(want):
+                    before = path.read_text()
+                    self.assertIn(old, before)
+                    path.write_text(before.replace(old, new, 1))
+                    try:
+                        got = self._run(name, root)
+                    finally:
+                        path.write_text(before)
+                    self.assertEqual(got.status, "FAIL", "\n".join(got.lines))
+                    self.assertTrue(any(want in ln for ln in got.lines), f"no line names {want!r}:\n" + "\n".join(got.lines))
+
     def test_live_against_a_stand_in(self):
         for want, contains, kw in (("PASS", "4 of 4 accepted", {}), ("FAIL", "with one byte changed: accepted", {"takes_all": True}),
                                    ("FAIL", "not the pinned verifier 3.2.0", {"code": "0x6002"}),

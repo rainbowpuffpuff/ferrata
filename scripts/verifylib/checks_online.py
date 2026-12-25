@@ -620,6 +620,8 @@ def _github_runs(ctx):
 TESTNET041_RECORDS = ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-1", "e2e/runs/testnet041-probes-1",
                       "e2e/runs/testnet041-return-1", "e2e/runs/testnet041-freezes-1", "e2e/runs/testnet041-freezes-2",
                       "e2e/runs/testnet041-volume-1", "e2e/runs/testnet041-return-2")
+# the second vault's (RISC Zero 3.2.0): a run of the checker takes one vault, so its records are read apart
+TESTNET041_SECOND = ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-2", "e2e/runs/testnet041-return-3")
 # The rows docs/testnet041.md's table names for the checks of scripts/verify-testnet041.py, every one of them.
 TESTNET041_ROWS = ("RFP-021 F.1", "RFP-021 F.2", "RFP-021 F.3", "RFP-021 F.5", "RFP-021 F.7", "RFP-021 F.9",
                    "RFP-021 F.10", "RFP-021 F.11", "RFP-021 F.13", "RFP-021 F.14", "RFP-021 P.3", "RFP-021 VS.3",
@@ -657,9 +659,25 @@ def not_passed(out: list) -> list:
                "Logos Blockchain explorer, read-only, at most 2 requests a second to each host",
        inputs=("scripts/verify-testnet041.py", "docs/testnet041.md") + TESTNET041_RECORDS, timeout=3600)
 def _testnet041(ctx):
+    return _read_back(ctx, TESTNET041_RECORDS)
+
+
+@check(id="testnet041-second-vault-online", family="lez-testnet", mode="online", evidence=(366, 367),
+       rows=("RFP-022 F.7", "RFP-022 R.8", "RFP-022 S.1", "RFP-022 Sec.2", "RFP-022 Sec.3"),
+       title="The second vault's round trip with LEZ's public testnet, read back from public endpoints",
+       what="scripts/verify-testnet041.py over the light client's record and the second vault's two: what testnet041-online "
+            "reads, for the vault on RISC Zero's verifier 3.2.0",
+       against="as testnet041-online",
+       inputs=("scripts/verify-testnet041.py", "docs/testnet041.md") + TESTNET041_SECOND, timeout=3600)
+def _testnet041_second(ctx):
+    return _read_back(ctx, TESTNET041_SECOND)
+
+
+def _read_back(ctx, records) -> list:
+    """scripts/verify-testnet041.py over the records: its summary and what did not pass; any FAIL fails."""
     cache = (ctx.cache or ctx.root / ".scratch" / "verify-cache") / "verify-testnet041"
     cache.mkdir(parents=True, exist_ok=True)
-    argv = ["python3", "-I", "scripts/verify-testnet041.py", *TESTNET041_RECORDS, "--expect-delta", "39660",
+    argv = ["python3", "-I", "scripts/verify-testnet041.py", *records, "--expect-delta", "39660",
             "--l1-max", "12", "--cache", str(cache)]
     for url in ctx.sepolia_rpc[:3]:
         argv += ["--sepolia-rpc", url]

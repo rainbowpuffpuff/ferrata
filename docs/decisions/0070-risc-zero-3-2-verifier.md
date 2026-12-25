@@ -1,7 +1,7 @@
 # ADR 0070: New vaults verify with RISC Zero's own deployed verifier 3.2.0; the Ethereum side proves with zkVM 3.2.0
 
 - **Date:** 22 December 2026
-- **Status:** accepted; built, rehearsed on local forks of Sepolia, and run as a whole round trip on a local network; the first vault on it deployed on Sepolia on 24 December 2026
+- **Status:** accepted; built, rehearsed on local forks of Sepolia, and run as a whole round trip on a local network; the first vault on it deployed on Sepolia on 24 December 2026, its first release paid on 25 December
 - **Requirements:** RFP-022 R.8, Sec.2, Sec.8, Sec.9
 
 ## Context
@@ -53,7 +53,8 @@ programs, and their transactions replayed on forks of Sepolia at the block befor
 new proofs pass with the same events, and the 3.1.0 proofs are refused. RISC Zero's deployed verifier 3.2.0 accepts
 all four on Ethereum mainnet and Sepolia (`e2e/runs/risc0-3.2.0-1`, EVIDENCE row 340). With LEZ v0.4.1 moved to 3.2.0
 as well, by a patch of ours, the bridge's whole round trip passes on a local network of four sequencers
-(`e2e/runs/zone-bridge-v041-risc0-32`, EVIDENCE row 351).
+(`e2e/runs/zone-bridge-v041-risc0-32`, EVIDENCE row 351). The first public vault on 3.2.0 took a deposit to LEZ's public
+testnet and released it again (`e2e/runs/testnet041-bridge-2`, `e2e/runs/testnet041-return-3`, EVIDENCE rows 366 and 367).
 
 The costs: every seal made with 3.1.0 is worthless to a new vault, so a burn is proven again if its vault changes. A new
 vault means a new address, a new LEZ configuration and a new deposit list; the old vault's holders leave through the old

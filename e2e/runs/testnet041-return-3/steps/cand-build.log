@@ -1,0 +1,7 @@
+## 2026-12-24T17:35:38Z cand-build start
+2026-12-24T17:36:00Z [cand-build] read: {"from": 28394, "to": 28920, "blocks": 527, "bytes": 32839788, "sources": {"mine": 1, "rpc": 526}, "statusBytes": {"2": 149, "0": 378}, "rpcCalls": 10, "missing": 0, "firstMissing": []}; 1358 node blocks (slots 6538021..6577169)
+2026-12-24T17:36:03Z [cand-build] STOP: the candidate holds 0 burns; the parent's 0 and the 1 of $W/out/vault2/return/burns.tsv need 1
+## 2026-12-24T17:51:53Z cand-build start
+2026-12-24T17:52:20Z [cand-build] read: {"from": 28394, "to": 28930, "blocks": 537, "bytes": 36254448, "sources": {"mine": 149, "rpc": 388}, "statusBytes": {"2": 166, "0": 371}, "rpcCalls": 15, "missing": 0, "firstMissing": []}; 1396 node blocks (slots 6538021..6578119)
+2026-12-24T17:52:23Z [cand-build] candidate: T 28899, y 28899, blocks 28395..28930, newState 0x38199ab1aa8b77a81097389eab1db40170daeef85864a688084c330ffa3e1621, burnRoot 0xf98be5a9a8c35d1d0ae2acc6dc871361a16e60028bec563f89b58bfa9fac271f (1 burns: 0 before, 1 new), input 36258684 B
+2026-12-24T17:52:23Z [cand-build] done
